@@ -37,6 +37,7 @@ button.small{padding:4px 8px;font-size:13px}
 #menu.show{display:flex}
 #toolopts{left:8px;bottom:calc(60px + env(safe-area-inset-bottom));padding:8px 10px;width:min(300px,calc(100vw - 16px));display:none}
 #toolopts.show{display:block}
+#toolopts.hideByFormula{display:none!important}
 #toolopts h3,#objpanel h3,#settings h3{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600}
 .row{display:grid;grid-template-columns:5.6em 1fr 3.4em;gap:6px;align-items:center;margin:5px 0}
 .row label{font-size:12px;color:var(--muted)}
@@ -53,6 +54,11 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,#f6c453,#7fd1b9)}
 #objpanel{padding:8px 10px;width:240px;display:none}
 #objpanel.show{display:block}
+#formula{left:50%;transform:translateX(-50%);bottom:calc(60px + env(safe-area-inset-bottom));width:min(560px,calc(100vw - 16px));max-height:min(46vh,420px);overflow:auto;padding:10px 12px;display:none;z-index:5}
+#formula.show{display:block}
+#formula .eq{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-size:15px;background:#10151b;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:8px 0 4px;line-height:1.5;overflow-x:auto;white-space:nowrap}
+#formula .eq b{color:#ffd36b;font-weight:600}
+#formula h3{display:flex;justify-content:space-between;align-items:center}
 #settings{left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 16px));max-height:calc(100vh - 40px);overflow:auto;padding:12px 14px;display:none;z-index:10}
 #settings.show{display:block}
 #settings .sec{margin:10px 0}
@@ -65,6 +71,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   #flyout{left:8px;right:8px;top:auto;bottom:calc(118px + env(safe-area-inset-bottom));max-width:none}
   #toolopts{bottom:calc(118px + env(safe-area-inset-bottom))}
   #hud{top:calc(84px + env(safe-area-inset-top));right:8px;width:170px;padding:6px 10px}
+  #bottombar{gap:4px;padding:5px}
+  #bottombar button{padding:6px 7px;font-size:13px}
+  #formula .eq{white-space:normal;font-size:14px}
 }
 </style>
 </head>
@@ -97,10 +106,12 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <button id="bGrav" class="on">重力</button>
   <button id="bMagic" class="on">顯示魔素</button>
   <button id="bUndo">復原</button>
+  <button id="bFormula">公式</button>
   <button id="bMenu">選單</button>
 </div>
 <div id="menu" class="float"></div>
 <input id="fileIn" type="file" accept="application/json" hidden>
+<div id="formula" class="float"></div>
 <div id="settings" class="float"></div>
 <div id="toast" class="float"></div>
 
@@ -728,7 +739,7 @@ function loadScene(k){
   undoStack=[]; redoStack=[]; syncAll();
 }
 function placePair(x1,y1,x2,y2){ const dx=P.dx, xi=1.2/Math.sqrt(P.g*Math.abs(P.rho0||1))/dx; eng.edit({mode:2,x1:x1/dx,y1:y1/dx,x2:x2/dx,y2:y2/dx,xi}); }
-function refillSpore(){ spore.E=P.sporeE; spore.Q=P.sporeQ; spore.empty=false; }
+function refillSpore(){ spore.E=P.sporeE; spore.Q=P.sporeQ; spore.empty=false; spore.warned=false; }
 
 /* ================= 工具定義 ================= */
 const GROUPS=[
@@ -762,7 +773,7 @@ const PARAM={
   condOmega:{l:'頻率 ω',min:0.2,max:3,step:0.05}, condR:{l:'半徑（ξ）',min:2,max:25,step:0.5},
   pairGap:{l:'間距（ξ）',min:2,max:20,step:0.5}, tearR:{l:'半徑（ξ）',min:3,max:30,step:0.5}, scarW:{l:'粗細（ξ）',min:0.5,max:5,step:0.1},
   rho0:{l:'背景 ρ₀',min:-1,max:2,step:0.05}, g:{l:'自作用 g',min:0.2,max:3,step:0.05}, lam:{l:'耦合 λ',min:0,max:2,step:0.05},
-  gamma:{l:'環境耗散',min:0,max:0.5,step:0.005}, noise:{l:'原生雜訊',min:0,max:0.05,step:0.001}, grav:{l:'重力',min:0,max:0.1,step:0.001},
+  gamma:{l:'環境耗散 γ',min:0,max:0.5,step:0.005}, noise:{l:'原生雜訊',min:0,max:0.05,step:0.001}, grav:{l:'重力 g重',min:0,max:1.5,step:0.005},
   sub:{l:'模擬速度',min:1,max:24,step:1}, sporeE:{l:'息孢能量',min:20,max:3000,step:10}, sporeQ:{l:'息孢魔素荷',min:20,max:5000,step:10},
   loss:{l:'熱損',min:0,max:1,step:0.05}, regen:{l:'回充速度',min:0,max:1,step:0.01}
 };
@@ -845,6 +856,20 @@ function positionObjPanel(){
   let x=sx+r+12, y=sy-h/2; if(x+w>innerWidth-8) x=sx-r-12-w; x=clamp(x,8,innerWidth-w-8); y=clamp(y,70,innerHeight-h-64);
   p.style.left=x+'px'; p.style.top=y+'px';
 }
+function buildFormula(){
+  const f=$('formula'); f.innerHTML='';
+  f.insertAdjacentHTML('beforeend','<h3><span>公式與參數（拖動即時生效）</span></h3>');
+  const sec=(eq,keys,note)=>{ f.insertAdjacentHTML('beforeend',`<div class="eq">${eq}</div>`); const box=document.createElement('div'); f.appendChild(box); keys.forEach(k=>sliderRow(k,box,()=>{ if((k==='sporeE'||k==='sporeQ')&&!spore.on) refillSpore(); })); if(note) f.insertAdjacentHTML('beforeend',`<p class="hint">${note}</p>`); };
+  sec('ℒ = |∂ψ|² − (<b>g</b>/2)(|ψ|² − <b>ρ₀</b>)² − <b>λ</b>ρ|ψ|² − W|ψ|²',['rho0','g','lam'],
+    'ρ₀＞0 是艾菲拉（背景有魔素），ρ₀＜0 是白域（真空 ψ＝0）。λ 是物質與魔素的耦合：物質把局部的魔素壓低 λρ/g。W 是構相與塑相撐起的位勢。');
+  sec('∂²ψ/∂t² = ∇²ψ − [<b>g</b>(|ψ|² − <b>ρ₀</b>) + <b>λ</b>ρ + W]ψ − <b>γ</b>∂ψ/∂t + S + <b>η</b>ξ(x,t)',['gamma','noise'],
+    'γ 是環境耗散：γ＞0 時魔素荷 Q 會按 e^(−γt) 衰減；γ＝0 時 Q 嚴格守恆（MAGIC_EFT 的原式）。S 是息孢放出的源，η 是原生雜訊。');
+  sec('m dv/dt = −m <b>g重</b> ŷ − <b>λ</b>∫ρ∇|ψ|² dA ＋ 碰撞',['grav'],
+    '第二項是魔素對物件的力：物件被推往魔素稀薄處。能不能抬起東西，看這一項與重力的比。');
+  sec('息孢付出 = 場得到的能量 × (1 + <b>L</b>)　回收 = 場還回的能量 × (1 − <b>L</b>)',['loss','sporeE','sporeQ']);
+  f.insertAdjacentHTML('beforeend','<p class="hint">息孢在手指放開時立刻回滿。</p>');
+  f.insertAdjacentHTML('beforeend','<p class="hint">切換場景時，場景會重設 ρ₀、λ、γ 為該場景的值。</p>');
+}
 function buildSettings(){
   const s=$('settings'); s.innerHTML='';
   s.insertAdjacentHTML('beforeend','<h3>世界</h3>');
@@ -855,7 +880,7 @@ function buildSettings(){
   ['rho0','g','lam','gamma','noise','grav','sub'].forEach(k=>sliderRow(k,sec));
   s.insertAdjacentHTML('beforeend','<h3>息孢</h3>');
   const sp=document.createElement('div'); sp.className='sec'; s.appendChild(sp);
-  ['sporeE','sporeQ','loss','regen'].forEach(k=>sliderRow(k,sp,()=>{ spore.E=Math.min(spore.E,P.sporeE); spore.Q=Math.min(spore.Q,P.sporeQ); }));
+  ['sporeE','sporeQ','loss'].forEach(k=>sliderRow(k,sp,()=>{ if(!spore.on) refillSpore(); }));
   const rf=document.createElement('button'); rf.className='small'; rf.textContent='補滿息孢'; rf.onclick=refillSpore; sp.appendChild(rf);
   s.insertAdjacentHTML('beforeend','<h3>圖層（只影響畫面，不影響物理）</h3>');
   const ly=document.createElement('div'); ly.className='sec'; s.appendChild(ly);
@@ -875,7 +900,7 @@ function buildMenu(){
   add('讀檔',()=>$('fileIn').click());
   add('設定',()=>{ buildSettings(); $('settings').classList.add('show'); m.classList.remove('show'); });
 }
-function syncAll(){ buildSettings(); renderToolOpts(); renderObjPanel(); syncButtons(); }
+function syncAll(){ buildSettings(); buildFormula(); renderToolOpts(); renderObjPanel(); syncButtons(); }
 function syncButtons(){ $('bPlay').textContent=running?'暫停':'播放'; $('bPlay').classList.toggle('on',running); $('bGrav').classList.toggle('on',gravOn); $('bMagic').classList.toggle('on',showMagic); }
 let toastT=0; function toast(msg,ms){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),ms||2500); }
 
@@ -960,7 +985,7 @@ function onUp(e){
     if(w>1&&h>1){ pushUndo(); bodies.push(slab((x0+x1)/2,(y0+y1)/2,w,h)); } }
   endTool();
 }
-function endTool(){ drag.body=null; ptr.down=false; ptr.start=null; ptr.id=null; spore.on=false; spore.target=null; }
+function endTool(){ if(spore.on) refillSpore(); drag.body=null; ptr.down=false; ptr.start=null; ptr.id=null; spore.on=false; spore.target=null; }
 
 /* ================= 每幀：工具、息孢記帳 ================= */
 function brushFor(dtf){
@@ -1101,7 +1126,7 @@ function updateHUD(now){
   if(selected&&!selected.fixed) rows.splice(3,0,['選取受力',Math.hypot(selected.fx,selected.fy).toFixed(2)]);
   $('hudGrid').innerHTML=rows.map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join('');
   const el=$('objF'); if(el&&selected) el.textContent=Math.hypot(selected.fx,selected.fy).toFixed(2);
-  if(spore.empty&&spore.on&&!spore.warned){ spore.warned=true; toast('息孢耗盡：放開手指讓它回充',2000); }
+  if(spore.empty&&spore.on&&!spore.warned){ spore.warned=true; toast('息孢耗盡：放開手指就會回滿',2000); }
 }
 
 /* ================= 啟動 ================= */
@@ -1122,6 +1147,7 @@ function init(){
   $('bGrav').onclick=()=>{ gravOn=!gravOn; syncButtons(); };
   $('bMagic').onclick=()=>{ showMagic=!showMagic; syncButtons(); toast(showMagic?'顯示魔素':'隱藏魔素：只看物件（物理照常運作）'); };
   $('bUndo').onclick=undo;
+  $('bFormula').onclick=()=>{ const f=$('formula'); if(!f.classList.contains('show')) buildFormula(); f.classList.toggle('show'); $('bFormula').classList.toggle('on',f.classList.contains('show')); $('toolopts').classList.toggle('hideByFormula',f.classList.contains('show')); };
   $('bMenu').onclick=()=>{ buildMenu(); $('menu').classList.toggle('show'); };
   $('fileIn').onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ try{ loadSceneData(JSON.parse(t)); }catch(err){ toast('讀檔失敗'); } }); $('menu').classList.remove('show'); e.target.value=''; };
   $('hudHd').onclick=()=>{ const h=$('hud'); h.classList.toggle('collapsed'); $('hudToggle').textContent=h.classList.contains('collapsed')?'展開':'收合'; };
