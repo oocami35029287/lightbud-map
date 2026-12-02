@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>光芽之夢｜魔素模擬器</title>
+<style>
+:root{
+  --bg:#0d1014; --panel:#161b22; --line:#2a313b; --text:#e6e9ee; --muted:#9aa4b2;
+  --accent:#7fd1b9; --warn:#f0b86e; --pos:#ff6b6b; --neg:#5aa9ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-size:15px;line-height:1.45}
+header{max-width:980px;margin:0 auto;padding:12px 14px 6px}
+header h1{margin:0;font-size:18px;font-weight:650;letter-spacing:.02em}
+header h1 small{font-weight:400;color:var(--muted);font-size:14px;margin-left:.4em}
+header .tagline{margin:4px 0 0;color:var(--muted);font-size:13px}
+main{max-width:980px;margin:0 auto;padding:0 10px 40px;display:grid;gap:12px}
+@media (min-width:900px){main{grid-template-columns:minmax(0,560px) minmax(0,1fr);align-items:start}}
+.stage{position:relative;width:100%;aspect-ratio:1/1;background:#000;border-radius:10px;overflow:hidden;touch-action:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:#3b4552}
+button.on{background:#1f3a33;border-color:var(--accent);color:#dffaf1}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.panel h2{font-size:14px;margin:0 0 8px;color:var(--muted);font-weight:600;letter-spacing:.04em}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.tools .grp{font-size:12px;color:var(--muted);width:100%;margin-top:4px}
+.row{display:grid;grid-template-columns:7.5em 1fr 4.2em;gap:8px;align-items:center;margin:6px 0}
+.row label{font-size:13px;color:var(--muted)}
+.row output{font-variant-numeric:tabular-nums;font-size:13px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.readout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;font-size:13px;font-variant-numeric:tabular-nums}
+.readout div span{color:var(--muted)}
+.note{font-size:12px;color:var(--muted);margin:6px 0 0}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid;vertical-align:-1px;margin-right:4px}
+details summary{cursor:pointer;color:var(--muted);font-size:14px}
+footer{max-width:980px;margin:0 auto;padding:0 14px 30px;color:var(--muted);font-size:12px}
+.warn{color:var(--warn)}
+</style>
+</head>
+<body>
+<header>
+  <h1>光芽之夢<small>魔素模擬器 v0.1</small></h1>
+  <p class="tagline">即使世界早已荒蕪，那些未曾被聽見的願望，仍會在某個角落，悄悄長出微光。</p>
+</header>
+<main>
+  <section>
+    <div class="stage" id="stage">
+      <canvas id="gl"></canvas>
+      <canvas id="cpu" hidden></canvas>
+      <canvas id="overlay"></canvas>
+    </div>
+    <div class="bar">
+      <button id="play" class="on">暫停</button>
+      <button id="reset">重設此情境</button>
+      <button id="world-ef" class="on">艾菲拉 ρ₀&gt;0</button>
+      <button id="world-wd">白域 ρ₀&lt;0</button>
+      <button id="conserve">守恆測試</button>
+    </div>
+    <div class="legend">
+      <span>色相＝相位 θ</span><span>亮度＝魔素密度 |ψ|²</span>
+      <span><i class="dot" style="border-color:var(--pos)"></i>暗魔素 n=+1</span>
+      <span><i class="dot" style="border-color:var(--neg)"></i>暗魔素 n=−1</span>
+      <span>灰＝物質　亮斜紋＝勢壘　暗斜紋＝勢井　虛線圓＝實體</span>
+    </div>
+  </section>
+
+  <section style="display:grid;gap:12px">
+    <div class="panel">
+      <h2>工具（在畫面上按住拖曳）</h2>
+      <div class="tools" id="tools"></div>
+      <div id="toolParams"></div>
+      <div class="row"><label for="brush">筆刷半徑</label><input id="brush" type="range" min="2" max="40" step="1" value="10"><output id="brushO"></output></div>
+    </div>
+
+    <div class="panel">
+      <h2>讀數</h2>
+      <div class="readout" id="readout"></div>
+      <p class="note" id="status"></p>
+    </div>
+
+    <div class="panel">
+      <h2>情境預設</h2>
+      <div class="tools" id="presets"></div>
+      <p class="note" id="presetNote"></p>
+    </div>
+
+    <div class="panel">
+      <details>
+        <summary>世界參數</summary>
+        <div id="worldParams"></div>
+        <p class="note">無因次單位：長度以渦核尺度 ξ＝1/√(g|ρ₀|) 計（ρ₀＝g＝1 時 ξ＝1），格距 0.4ξ（CPU 備援時 0.8ξ，畫面範圍相同）。尚未接上真實單位校準。</p>
+      </details>
+    </div>
+  </section>
+</main>
+<footer>
+  物理依據：ℒ＝|∂ψ|² − (g/2)(|ψ|²−ρ₀)² − λρ|ψ|² − W|ψ|²（構相以純量位勢 W 試作）。迴相律各工具為討論中的候選機制。模擬結果屬研究用參考，不作為設定依據。
+</footer>
+
+<script>
+"use strict";
+/* ============ 參數 ============ */
+const Q = new URLSearchParams(location.search);
+const FORCE_CPU = Q.has('cpu');
+const P = {
+  N: 256, dx: 0.4, dt: 0.05, sub: 10,
+  g: 1.0, rho0: 1.0, lam: 0.5, gamma: 0.02, noise: 0.0,
+  melt: 0.6, dampK: 0.8,
+  tauQ: 20, tauU: 6, tauD: 6, tauW: 15, wDecay: false,
+  brushS: 3.0, omega: 1.0, driveAmp: 0.6,
+  bodyM: 20, bodyR: 16, bodyRho: 1.5, bodyFric: 0.2
+};
+const WORLD = { ef: 1.0, wd: -0.5 };
+
+/* ============ 共用工具 ============ */
+const $ = id => document.getElementById(id);
+function wrapD(d, N){ return d - N*Math.round(d/N); }
+
+/* 初始場：真空、偶極渦旋、雜訊 */
+function makeState(N, opt){
+  const S = new Float32Array(N*N*4);
+  const r0 = opt.rho0;
+  const base = r0 > 0 ? Math.sqrt(r0) : 0;
+  const vort = opt.vortices || [];
+  const xi = r0 !== 0 ? 1/Math.sqrt(P.g*Math.abs(r0)) : 1;
+  const omega = opt.omega || 0;
+  let amp0 = base;
+  if (omega) amp0 = Math.sqrt(Math.max(0, r0 + omega*omega/P.g));
+  for (let j=0;j<N;j++) for (let i=0;i<N;i++){
+    let th = 0, a = amp0;
+    for (const v of vort){
+      const dxp = wrapD(i+0.5-v.x, N), dyp = wrapD(j+0.5-v.y, N);
+      th += v.s*Math.atan2(dyp, dxp);
+      const r = Math.hypot(dxp, dyp)*P.dx;
+      a *= Math.tanh(r/(1.2*xi));
+    }
+    const n = opt.noise || 0;
+    const k = (j*N+i)*4;
+    let re = a*Math.cos(th) + n*(Math.random()-0.5);
+    let im = a*Math.sin(th) + n*(Math.random()-0.5);
+    S[k]=re; S[k+1]=im;
+    S[k+2] = omega ?  omega*im : 0;   // π = −iωψ
+    S[k+3] = omega ? -omega*re : 0;
+  }
+  return S;
+}
+function makeAux(N, blobs){
+  const A = new Float32Array(N*N*4), B = new Float32Array(N*N*4);
+  for (const b of (blobs||[])){
+    for (let j=0;j<N;j++) for (let i=0;i<N;i++){
+      const d = Math.hypot(wrapD(i+0.5-b.x,N), wrapD(j+0.5-b.y,N));
+      const f = 1 - smooth(b.r-1.5, b.r+1.5, d);
+      const k=(j*N+i)*4;
+      if (b.kind==='matter') A[k] = Math.max(A[k], b.v*f);
+      if (b.kind==='W') A[k+1] += b.v*f;
+    }
+  }
+  return {A,B};
+}
+function smooth(e0,e1,x){ const t=Math.min(1,Math.max(0,(x-e0)/(e1-e0))); return t*t*(3-2*t); }
+
+/* ============ WebGL2 引擎 ============ */
+const VS = `#version 300 es
+const vec2 v[3]=vec2[3](vec2(-1.,-1.),vec2(3.,-1.),vec2(-1.,3.));
+void main(){ gl_Position=vec4(v[gl_VertexID],0.,1.); }`;
+
+const COMMON = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform int N;
+vec2 wrapv(vec2 d){ return d-float(N)*floor(d/float(N)+0.5); }
+`;
+
+const AUX_FS = COMMON + `
+uniform sampler2D A; uniform sampler2D B;
+uniform vec2 bc; uniform float br; uniform int mode; uniform float bs; uniform float dtf;
+uniform float tauQ,tauU,tauD,tauW; uniform int wDecay;
+layout(location=0) out vec4 oA; layout(location=1) out vec4 oB;
+void main(){
+  ivec2 c=ivec2(gl_FragCoord.xy);
+  vec4 a=texelFetch(A,c,0), b=texelFetch(B,c,0);
+  a.z=max(0.,a.z-dtf/tauQ); a.w=max(0.,a.w-dtf/tauU); b.x=max(0.,b.x-dtf/tauD);
+  if(wDecay==1) a.y*=exp(-dtf/tauW);
+  if(mode>0){
+    float r=length(wrapv(vec2(c)+0.5-bc));
+    float f=1.-smoothstep(br*0.6,br,r);
+    float inside=r<br?1.:0.;
+    if(mode==1) a.x=clamp(a.x+bs*f*dtf,0.,3.);
+    else if(mode==2) a.x=max(0.,a.x-2.*bs*f*dtf);
+    else if(mode==3) a.y=clamp(a.y+bs*f*dtf,-3.,3.);
+    else if(mode==4) a.y=clamp(a.y-bs*f*dtf,-3.,3.);
+    else if(mode==5) a.y*=(1.-f);
+    else if(mode==6) a.z=max(a.z,inside);
+    else if(mode==7) a.w=max(a.w,inside);
+    else if(mode==8) b.x=max(b.x,inside);
+  }
+  oA=a; oB=b;
+}`;
+
+const STEP_FS = COMMON + `
+uniform sampler2D S; uniform sampler2D A; uniform sampler2D B;
+uniform float dx,dt,g,rho0,lam,gam,melt,dampK,noise,seed,t,omega;
+uniform vec4 body; uniform vec4 drive; uniform int driveOn;
+out vec4 o;
+vec4 at(ivec2 c){ c=((c%N)+N)%N; return texelFetch(S,c,0); }
+float h1(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+vec2 gauss(vec2 p){ float u1=max(h1(p),1e-6), u2=h1(p+vec2(17.17,3.31)); float r=sqrt(-2.*log(u1)); return r*vec2(cos(6.2831853*u2),sin(6.2831853*u2)); }
+void main(){
+  ivec2 c=ivec2(gl_FragCoord.xy);
+  vec4 s=at(c); vec2 psi=s.xy, pi=s.zw;
+  vec2 lap=(at(c+ivec2(1,0)).xy+at(c-ivec2(1,0)).xy+at(c+ivec2(0,1)).xy+at(c-ivec2(0,1)).xy-4.*psi)/(dx*dx);
+  vec4 a=texelFetch(A,c,0), b=texelFetch(B,c,0);
+  float rb=0.;
+  if(body.w>0.){ float r=length(wrapv(vec2(c)+0.5-body.xy)); rb=body.w*(1.-smoothstep(body.z-1.5,body.z+1.5,r)); }
+  float rho=a.x+rb, W=a.y;
+  float r0=mix(rho0,-melt,a.z);
+  float le=lam*(1.-a.w);
+  float ge=gam+dampK*b.x;
+  float s2=dot(psi,psi);
+  vec2 F=lap-(g*(s2-r0)+le*rho+W)*psi-ge*pi;
+  if(driveOn==1){ vec2 d=wrapv(vec2(c)+0.5-drive.xy); float f=exp(-dot(d,d)/(drive.z*drive.z)); F+=drive.w*f*vec2(cos(omega*t),-sin(omega*t)); }
+  if(noise>0.) F+=noise*gauss(vec2(c)+seed)/sqrt(dt);
+  pi+=dt*F; psi+=dt*pi;
+  o=vec4(psi,pi);
+}`;
+
+const SHOW_FS = COMMON + `
+uniform sampler2D S; uniform sampler2D A; uniform vec2 res; uniform float ref;
+out vec4 o;
+vec4 at(ivec2 c){ c=((c%N)+N)%N; return texelFetch(S,c,0); }
+vec3 hsv(float h,float s,float v){ vec3 k=clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); return v*mix(vec3(1.),k,s); }
+void main(){
+  vec2 uv=gl_FragCoord.xy/res; vec2 p=uv*float(N)-0.5; ivec2 i0=ivec2(floor(p)); vec2 f=fract(p);
+  vec2 psi=mix(mix(at(i0).xy,at(i0+ivec2(1,0)).xy,f.x),mix(at(i0+ivec2(0,1)).xy,at(i0+ivec2(1,1)).xy,f.x),f.y);
+  float s2=dot(psi,psi);
+  float th=atan(psi.y,psi.x);
+  float val=1.-exp(-1.6*s2/ref);
+  vec3 col=hsv(th/6.2831853+0.5,0.72,pow(val,0.75));
+  ivec2 ci=ivec2(clamp(uv*float(N),vec2(0.),vec2(float(N)-1.)));
+  vec4 a=texelFetch(A,ci,0);
+  col=mix(col,vec3(0.78,0.76,0.70),0.45*clamp(a.x/1.5,0.,1.));
+  float hatch=step(0.5,fract((gl_FragCoord.x+gl_FragCoord.y)/(10.*res.x/600.)));
+  float hatch2=step(0.5,fract((gl_FragCoord.x-gl_FragCoord.y)/(10.*res.x/600.)));
+  col=mix(col,vec3(0.85,1.0,1.0),(0.15+0.35*hatch)*clamp(a.y/1.5,0.,1.));
+  col=mix(col,vec3(0.10,0.0,0.18),(0.15+0.45*hatch2)*clamp(-a.y/1.5,0.,1.));
+  col+=vec3(0.10,0.10,0.12)*a.z;
+  o=vec4(col,1.);
+}`;
+
+class GLEngine {
+  constructor(canvas, N){
+    const gl = canvas.getContext('webgl2', {antialias:false, preserveDrawingBuffer:false, powerPreference:'high-performance'});
+    if (!gl) throw new Error('no webgl2');
+    if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('no float render');
+    this.gl = gl; this.N = N; this.canvas = canvas;
+    this.pStep = this.prog(STEP_FS); this.pAux = this.prog(AUX_FS); this.pShow = this.prog(SHOW_FS);
+    this.vao = gl.createVertexArray();
+    this.S = [this.tex(), this.tex()]; this.A = [this.tex(), this.tex()]; this.B = [this.tex(), this.tex()];
+    this.fS = this.S.map(t=>this.fbo([t]));
+    this.fAB = [0,1].map(k=>this.fbo([this.A[k], this.B[k]]));
+    this.cur = 0; this.acur = 0;
+    this.u = new Map();
+    this.test();
+  }
+  prog(fs){
+    const gl=this.gl, p=gl.createProgram();
+    for (const [type,src] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,fs]]){
+      const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+      if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p,s);
+    }
+    gl.linkProgram(p);
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    p.loc = {};
+    return p;
+  }
+  loc(p,name){ if(!(name in p.loc)) p.loc[name]=this.gl.getUniformLocation(p,name); return p.loc[name]; }
+  tex(data){
+    const gl=this.gl, t=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,this.N,this.N,0,gl.RGBA,gl.FLOAT,data||null);
+    for (const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v);
+    return t;
+  }
+  fbo(texs){
+    const gl=this.gl, f=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,f);
+    texs.forEach((t,i)=>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,gl.TEXTURE_2D,t,0));
+    gl.drawBuffers(texs.map((_,i)=>gl.COLOR_ATTACHMENT0+i));
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw new Error('fbo incomplete');
+    return f;
+  }
+  test(){ // 確認浮點讀寫可用
+    const z=new Float32Array(this.N*this.N*4); z[0]=1.25;
+    this.upload(z,z,z); const r=this.readS(); if (Math.abs(r[0]-1.25)>1e-6) throw new Error('float readback failed');
+  }
+  upload(S,A,B){
+    const gl=this.gl, N=this.N;
+    for (const [arr,list,idx] of [[S,this.S,this.cur],[A,this.A,this.acur],[B,this.B,this.acur]]){
+      gl.bindTexture(gl.TEXTURE_2D,list[idx]); gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,N,N,gl.RGBA,gl.FLOAT,arr);
+    }
+  }
+  bindTex(unit,t){ const gl=this.gl; gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,t); }
+  aux(br){
+    const gl=this.gl, p=this.pAux, nx=1-this.acur;
+    gl.useProgram(p); gl.bindVertexArray(this.vao);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,this.fAB[nx]); gl.viewport(0,0,this.N,this.N);
+    this.bindTex(0,this.A[this.acur]); this.bindTex(1,this.B[this.acur]);
+    gl.uniform1i(this.loc(p,'A'),0); gl.uniform1i(this.loc(p,'B'),1);
+    gl.uniform1i(this.loc(p,'N'),this.N);
+    gl.uniform2f(this.loc(p,'bc'),br.x,br.y); gl.uniform1f(this.loc(p,'br'),br.r);
+    gl.uniform1i(this.loc(p,'mode'),br.mode); gl.uniform1f(this.loc(p,'bs'),br.s); gl.uniform1f(this.loc(p,'dtf'),br.dtf);
+    gl.uniform1f(this.loc(p,'tauQ'),P.tauQ); gl.uniform1f(this.loc(p,'tauU'),P.tauU); gl.uniform1f(this.loc(p,'tauD'),P.tauD); gl.uniform1f(this.loc(p,'tauW'),P.tauW);
+    gl.uniform1i(this.loc(p,'wDecay'),P.wDecay?1:0);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    this.acur = nx;
+  }
+  step(n, U){
+    const gl=this.gl, p=this.pStep;
+    gl.useProgram(p); gl.bindVertexArray(this.vao); gl.viewport(0,0,this.N,this.N);
+    gl.uniform1i(this.loc(p,'S'),0); gl.uniform1i(this.loc(p,'A'),1); gl.uniform1i(this.loc(p,'B'),2);
+    gl.uniform1i(this.loc(p,'N'),this.N);
+    for (const k of ['dx','dt','g','rho0','lam','gam','melt','dampK','noise','omega']) gl.uniform1f(this.loc(p,k),U[k]);
+    gl.uniform4f(this.loc(p,'body'),...U.body); gl.uniform4f(this.loc(p,'drive'),...U.drive); gl.uniform1i(this.loc(p,'driveOn'),U.driveOn);
+    this.bindTex(1,this.A[this.acur]); this.bindTex(2,this.B[this.acur]);
+    for (let s=0;s<n;s++){
+      const nx=1-this.cur;
+      gl.bindFramebuffer(gl.FRAMEBUFFER,this.fS[nx]);
+      this.bindTex(0,this.S[this.cur]);
+      gl.uniform1f(this.loc(p,'t'),U.t+s*U.dt); gl.uniform1f(this.loc(p,'seed'),Math.random()*997);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      this.cur=nx;
+    }
+  }
+  show(ref){
+    const gl=this.gl, p=this.pShow, c=this.canvas;
+    gl.useProgram(p); gl.bindVertexArray(this.vao);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,c.width,c.height);
+    this.bindTex(0,this.S[this.cur]); this.bindTex(1,this.A[this.acur]);
+    gl.uniform1i(this.loc(p,'S'),0); gl.uniform1i(this.loc(p,'A'),1); gl.uniform1i(this.loc(p,'N'),this.N);
+    gl.uniform2f(this.loc(p,'res'),c.width,c.height); gl.uniform1f(this.loc(p,'ref'),ref);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+  read(fb,att){
+    const gl=this.gl, out=new Float32Array(this.N*this.N*4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb); gl.readBuffer(gl.COLOR_ATTACHMENT0+att);
+    gl.readPixels(0,0,this.N,this.N,gl.RGBA,gl.FLOAT,out); return out;
+  }
+  readS(){ return this.read(this.fS[this.cur],0); }
+  readA(){ return this.read(this.fAB[this.acur],0); }
+}
+
+/* ============ CPU 備援引擎（同一套公式） ============ */
+class CPUEngine {
+  constructor(canvas, N){
+    this.N=N; this.canvas=canvas; this.ctx=canvas.getContext('2d');
+    this.S=new Float32Array(N*N*4); this.S2=new Float32Array(N*N*4);
+    this.A=new Float32Array(N*N*4); this.B=new Float32Array(N*N*4);
+    this.img=this.ctx.createImageData(N,N);
+    canvas.width=N; canvas.height=N;
+  }
+  upload(S,A,B){ this.S.set(S); this.A.set(A); this.B.set(B); }
+  aux(br){
+    const N=this.N, A=this.A, B=this.B, d=br.dtf;
+    for (let j=0;j<N;j++) for (let i=0;i<N;i++){
+      const k=(j*N+i)*4;
+      A[k+2]=Math.max(0,A[k+2]-d/P.tauQ); A[k+3]=Math.max(0,A[k+3]-d/P.tauU); B[k]=Math.max(0,B[k]-d/P.tauD);
+      if (P.wDecay) A[k+1]*=Math.exp(-d/P.tauW);
+      if (br.mode>0){
+        const r=Math.hypot(wrapD(i+0.5-br.x,N),wrapD(j+0.5-br.y,N));
+        if (r>br.r) continue;
+        const f=1-smooth(br.r*0.6,br.r,r);
+        switch(br.mode){
+          case 1: A[k]=Math.min(3,A[k]+br.s*f*d); break;
+          case 2: A[k]=Math.max(0,A[k]-2*br.s*f*d); break;
+          case 3: A[k+1]=Math.min(3,A[k+1]+br.s*f*d); break;
+          case 4: A[k+1]=Math.max(-3,A[k+1]-br.s*f*d); break;
+          case 5: A[k+1]*=(1-f); break;
+          case 6: A[k+2]=1; break;
+          case 7: A[k+3]=1; break;
+          case 8: B[k]=1; break;
+        }
+      }
+    }
+  }
+  step(n,U){
+    const N=this.N, A=this.A, B=this.B, dx2=U.dx*U.dx, dt=U.dt;
+    const [bx,by,bR,bRho]=U.body, [qx,qy,qR,qA]=U.drive;
+    for (let s=0;s<n;s++){
+      const S=this.S, O=this.S2, t=U.t+s*dt;
+      const cw=Math.cos(U.omega*t), sw=-Math.sin(U.omega*t);
+      for (let j=0;j<N;j++){
+        const jp=((j+1)%N)*N, jm=((j-1+N)%N)*N, jr=j*N;
+        for (let i=0;i<N;i++){
+          const ip=(i+1)%N, im=(i-1+N)%N, k=(jr+i)*4;
+          const pr=S[k], pi_=S[k+1];
+          const lr=(S[(jr+ip)*4]+S[(jr+im)*4]+S[(jp+i)*4]+S[(jm+i)*4]-4*pr)/dx2;
+          const li=(S[(jr+ip)*4+1]+S[(jr+im)*4+1]+S[(jp+i)*4+1]+S[(jm+i)*4+1]-4*pi_)/dx2;
+          let rb=0;
+          if (bRho>0){ const r=Math.hypot(wrapD(i+0.5-bx,N),wrapD(j+0.5-by,N)); rb=bRho*(1-smooth(bR-1.5,bR+1.5,r)); }
+          const rho=A[k]+rb, W=A[k+1];
+          const r0=U.rho0+(-U.melt-U.rho0)*A[k+2];
+          const le=U.lam*(1-A[k+3]);
+          const ge=U.gam+U.dampK*B[k];
+          const s2=pr*pr+pi_*pi_;
+          const c=U.g*(s2-r0)+le*rho+W;
+          let fr=lr-c*pr-ge*S[k+2], fi=li-c*pi_-ge*S[k+3];
+          if (U.driveOn){ const dd=wrapD(i+0.5-qx,N)**2+wrapD(j+0.5-qy,N)**2; const f=qA*Math.exp(-dd/(qR*qR)); fr+=f*cw; fi+=f*sw; }
+          if (U.noise>0){ const u1=Math.max(Math.random(),1e-6), u2=Math.random(), rr=Math.sqrt(-2*Math.log(u1))*U.noise/Math.sqrt(dt); fr+=rr*Math.cos(6.2831853*u2); fi+=rr*Math.sin(6.2831853*u2); }
+          const npr=S[k+2]+dt*fr, npi=S[k+3]+dt*fi;
+          O[k]=pr+dt*npr; O[k+1]=pi_+dt*npi; O[k+2]=npr; O[k+3]=npi;
+        }
+      }
+      this.S2=S; this.S=O;
+    }
+  }
+  show(ref){
+    const N=this.N, d=this.img.data, S=this.S, A=this.A;
+    for (let j=0;j<N;j++) for (let i=0;i<N;i++){
+      const k=(j*N+i)*4, o=((N-1-j)*N+i)*4;
+      const re=S[k], im=S[k+1], s2=re*re+im*im;
+      const h=Math.atan2(im,re)/(2*Math.PI)+0.5;
+      let v=Math.pow(1-Math.exp(-1.6*s2/ref),0.75);
+      let [r,g,b]=hsv(h,0.72,v);
+      const m=0.45*Math.min(1,A[k]/1.5); r=r*(1-m)+0.78*m; g=g*(1-m)+0.76*m; b=b*(1-m)+0.70*m;
+      const w=A[k+1];
+      if (w>0){ const q=(0.15+0.35*(((i+j)>>2)&1))*Math.min(1,w/1.5); r=r*(1-q)+0.85*q; g=g*(1-q)+1.0*q; b=b*(1-q)+1.0*q; }
+      if (w<0){ const q=(0.15+0.45*(((i-j+N)>>2)&1))*Math.min(1,-w/1.5); r=r*(1-q)+0.10*q; g=g*(1-q); b=b*(1-q)+0.18*q; }
+      r+=0.1*A[k+2]; g+=0.1*A[k+2]; b+=0.12*A[k+2];
+      d[o]=Math.min(255,r*255); d[o+1]=Math.min(255,g*255); d[o+2]=Math.min(255,b*255); d[o+3]=255;
+    }
+    this.ctx.putImageData(this.img,0,0);
+  }
+  readS(){ return this.S; }
+  readA(){ return this.A; }
+}
+function hsv(h,s,v){
+  const f=n=>{ const k=(n+h*6)%6; return v*(1-s*Math.max(0,Math.min(1,Math.min(k,4-k)))); };
+  return [f(5),f(3),f(1)];
+}
+
+/* ============ 診斷：魔素荷、能量、渦旋、塑相力 ============ */
+function diagnose(S, A, U, body){
+  const N=P.N, dx=P.dx, dA=dx*dx;
+  let Q=0, E=0, maxs=0;
+  const s2=new Float32Array(N*N), th=new Float32Array(N*N);
+  for (let n=0;n<N*N;n++){ const re=S[n*4], im=S[n*4+1]; s2[n]=re*re+im*im; th[n]=Math.atan2(im,re); if(s2[n]>maxs)maxs=s2[n]; }
+  const r0=U.rho0, Uvac = r0>0 ? 0 : 0.5*U.g*r0*r0;
+  for (let j=0;j<N;j++){
+    const jp=((j+1)%N)*N, jr=j*N;
+    for (let i=0;i<N;i++){
+      const n=jr+i, k=n*4, ip=(i+1)%N;
+      const re=S[k], im=S[k+1], pr=S[k+2], pi_=S[k+3];
+      Q += -2*(re*pi_-im*pr);
+      const gx=(S[(jr+ip)*4]-re)**2+(S[(jr+ip)*4+1]-im)**2;
+      const gy=(S[(jp+i)*4]-re)**2+(S[(jp+i)*4+1]-im)**2;
+      E += pr*pr+pi_*pi_ + (gx+gy)/(dx*dx) + 0.5*U.g*(s2[n]-r0)**2 - Uvac + (U.lam*A[k]+A[k+1])*s2[n];
+    }
+  }
+  Q*=dA; E*=dA;
+  // 渦旋：每個格子方塊沿四邊累加相位差
+  // 只在已凝聚的區域計數（避免把未凝聚的雜訊算成暗魔素）；被物質掏空的區域放寬門檻
+  const vort=[];
+  if (r0>0){
+    const box=new Float32Array(N*N), tmp=new Float32Array(N*N);
+    for (let j=0;j<N;j++){ let acc=0; for (let d=-2;d<=2;d++) acc+=s2[j*N+((d+N)%N)];
+      for (let i=0;i<N;i++){ tmp[j*N+i]=acc; acc+=s2[j*N+(i+3)%N]-s2[j*N+(i-2+N)%N]; } }
+    for (let i=0;i<N;i++){ let acc=0; for (let d=-2;d<=2;d++) acc+=tmp[((d+N)%N)*N+i];
+      for (let j=0;j<N;j++){ box[j*N+i]=acc/25; acc+=tmp[((j+3)%N)*N+i]-tmp[((j-2+N)%N)*N+i]; } }
+    const wrapA=a=>a-2*Math.PI*Math.round(a/(2*Math.PI));
+    for (let j=0;j<N;j++){
+      const jp=((j+1)%N)*N, jr=j*N;
+      for (let i=0;i<N;i++){
+        const ip=(i+1)%N, a=jr+i, b=jr+ip, c=jp+ip, d=jp+i;
+        const loc=Math.max(0, r0-U.lam*A[a*4]/U.g-A[a*4+1]/U.g);
+        if (box[a] <= 0.05*loc+1e-9) continue;
+        const w=wrapA(th[b]-th[a])+wrapA(th[c]-th[b])+wrapA(th[d]-th[c])+wrapA(th[a]-th[d]);
+        if (w>Math.PI) vort.push([i+1,j+1,1]); else if (w<-Math.PI) vort.push([i+1,j+1,-1]);
+      }
+    }
+  }
+  // 塑相力：F = −λ ∫ ρ_body (1−u) ∇|ψ|² dA
+  let Fx=0, Fy=0;
+  if (body.on){
+    const R=body.R+3;
+    for (let dj=-Math.ceil(R);dj<=Math.ceil(R);dj++) for (let di=-Math.ceil(R);di<=Math.ceil(R);di++){
+      const i=((Math.floor(body.x)+di)%N+N)%N, j=((Math.floor(body.y)+dj)%N+N)%N;
+      const r=Math.hypot(wrapD(i+0.5-body.x,N),wrapD(j+0.5-body.y,N));
+      const rb=body.rho*(1-smooth(body.R-1.5,body.R+1.5,r)); if (rb<=0) continue;
+      const n=j*N+i, u=A[n*4+3];
+      const gxs=(s2[j*N+(i+1)%N]-s2[j*N+(i-1+N)%N])/(2*dx);
+      const gys=(s2[((j+1)%N)*N+i]-s2[((j-1+N)%N)*N+i])/(2*dx);
+      Fx += -U.lam*(1-u)*rb*gxs*dA; Fy += -U.lam*(1-u)*rb*gys*dA;
+    }
+  }
+  return {Q,E,vort,Fx,Fy};
+}
+
+/* ============ 情境預設 ============ */
+const PRESETS = {
+  pin: { name:'暗魔素與物質釘住', note:'左邊兩對渦旋各自被物質（灰）釘住，會留下來；右邊一對沒有釘點，會互相靠近湮滅。試試用「迴相：解釘」刷過灰色區域。',
+    setup(){ const N=P.N; P.rho0=WORLD.ef; P.gamma=0.02; P.noise=0;
+      const v=[{x:N*0.25,y:N*0.35,s:1},{x:N*0.25,y:N*0.65,s:-1},{x:N*0.45,y:N*0.3,s:-1},{x:N*0.45,y:N*0.7,s:1},{x:N*0.72,y:N*0.47,s:1},{x:N*0.72,y:N*0.55,s:-1}];
+      const blobs=v.slice(0,4).map(q=>({kind:'matter',x:q.x,y:q.y,r:3.6/P.dx,v:2.2})); settleT=6;
+      return {S:makeState(N,{rho0:P.rho0,vortices:v,noise:0.01}),...makeAux(N,blobs)}; } },
+  quenchFast: { name:'撕裂測試（快）', note:'場在很短時間內從白域狀態切到艾菲拉狀態：相位來不及協調，冒出大量暗魔素。對照「撕裂測試（慢）」。',
+    setup(){ P.gamma=0.03; P.noise=0.004; P.sub=Math.min(P.sub,4); startQuench(WORLD.wd,WORLD.ef,4); return {S:makeState(P.N,{rho0:0,noise:0.02}),...makeAux(P.N)}; } },
+  quenchSlow: { name:'撕裂測試（慢）', note:'同樣的切換，但花較長時間慢慢變化：產生的暗魔素明顯較少。',
+    setup(){ P.gamma=0.03; P.noise=0.004; P.sub=Math.min(P.sub,4); startQuench(WORLD.wd,WORLD.ef,120); return {S:makeState(P.N,{rho0:0,noise:0.02}),...makeAux(P.N)}; } },
+  reservoir: { name:'定頻魔素庫', note:'整片相位以固定頻率 ω＝1 旋轉的凝聚。沒有耗散與雜訊，魔素荷 Q 與能量 E 應幾乎不變（實測 200 時間單位內 E 漂移約 0.05%、Q 約 0.0002%）。',
+    setup(){ P.rho0=WORLD.ef; P.gamma=0; P.noise=0; return {S:makeState(P.N,{rho0:P.rho0,omega:1,noise:0}),...makeAux(P.N)}; } },
+  shaping: { name:'塑相：推動實體', note:'中央圓盤是有質量的實體，箭頭是場施加的力。用「構相：勢壘／勢井」在旁邊改變魔素密度，看它往哪裡移：依 F＝−λ∫ρ∇|ψ|²，物質會被推往魔素密度較低處（例如勢壘）。也可用「塑相：拖曳實體」直接搬動。',
+    setup(){ P.rho0=WORLD.ef; P.gamma=0.05; P.noise=0; settleT=4; body.on=true; body.x=P.N/2; body.y=P.N/2; body.vx=body.vy=0;
+      return {S:makeState(P.N,{rho0:P.rho0,noise:0.005}),...makeAux(P.N)}; } },
+  white: { name:'白域：驅動與質量門檻', note:'白域真空 ψ≈0。用「空相：定頻驅動」在畫面上按住：ω 低於門檻 √(g|ρ₀|)≈0.71 時波傳不出去，高於門檻才會擴散。',
+    setup(){ P.rho0=WORLD.wd; P.gamma=0.01; P.noise=0; P.omega=0.4; setTool('drive'); return {S:makeState(P.N,{rho0:P.rho0,noise:0}),...makeAux(P.N)}; } }
+};
+let quench=null, settleT=0;
+function startQuench(a,b,tau){ quench={a,b,tau,t0:null}; P.rho0=a; }
+
+/* ============ 工具 ============ */
+const TOOLS = [
+  {id:'view', grp:'', name:'觀察', mode:0},
+  {id:'matter', grp:'物質', name:'加物質', mode:1, params:['brushS']},
+  {id:'erase', grp:'物質', name:'擦物質', mode:2, params:['brushS']},
+  {id:'drive', grp:'空相律（波）', name:'定頻驅動', mode:0, params:['omega','driveAmp']},
+  {id:'barrier', grp:'構相律（界）', name:'勢壘', mode:3, params:['brushS','wDecay','tauW']},
+  {id:'well', grp:'構相律（界）', name:'勢井', mode:4, params:['brushS','wDecay','tauW']},
+  {id:'wclear', grp:'構相律（界）', name:'撤除', mode:5},
+  {id:'anneal', grp:'迴相律（態）・候選機制', name:'退火', mode:6, params:['tauQ','melt']},
+  {id:'unpin', grp:'迴相律（態）・候選機制', name:'解釘', mode:7, params:['tauU']},
+  {id:'damp', grp:'迴相律（態）・候選機制', name:'阻尼湮滅', mode:8, params:['dampK','tauD']},
+  {id:'body', grp:'塑相律（力）', name:'拖曳實體', mode:0, params:['bodyM','bodyR','bodyRho','bodyFric']}
+];
+const PARAM_DEF = {
+  brushS:{label:'強度',min:0.2,max:8,step:0.1},
+  omega:{label:'驅動頻率 ω',min:0,max:3,step:0.01},
+  driveAmp:{label:'驅動振幅',min:0,max:3,step:0.05},
+  wDecay:{label:'斷供（消散）',bool:true},
+  tauW:{label:'消散時間',min:1,max:100,step:1},
+  tauQ:{label:'冷卻時間 τ',min:0.5,max:200,step:0.5},
+  melt:{label:'融化深度',min:0.1,max:2,step:0.05},
+  tauU:{label:'解釘持續',min:1,max:60,step:1},
+  dampK:{label:'阻尼強度',min:0,max:3,step:0.05},
+  tauD:{label:'阻尼持續',min:1,max:60,step:1},
+  bodyM:{label:'質量 M',min:1,max:200,step:1},
+  bodyR:{label:'半徑（格）',min:3,max:30,step:1},
+  bodyRho:{label:'密度 ρ',min:0.2,max:3,step:0.1},
+  bodyFric:{label:'摩擦',min:0,max:2,step:0.05},
+  g:{label:'自作用 g',min:0.2,max:3,step:0.05},
+  lam:{label:'耦合 λ',min:0,max:2,step:0.05},
+  gamma:{label:'環境耗散 γ',min:0,max:0.5,step:0.005},
+  noise:{label:'原生雜訊',min:0,max:0.05,step:0.001},
+  sub:{label:'模擬速度',min:1,max:40,step:1},
+  rho0:{label:'背景 ρ₀',min:-1,max:2,step:0.05}
+};
+let tool='view';
+const body={on:false,x:128,y:128,vx:0,vy:0,get R(){return P.bodyR},get rho(){return P.bodyRho}};
+
+function sliderRow(key, host){
+  const d=PARAM_DEF[key]; const row=document.createElement('div'); row.className='row';
+  if (d.bool){
+    row.innerHTML=`<label>${d.label}</label><input type="checkbox" ${P[key]?'checked':''}><output></output>`;
+    row.querySelector('input').onchange=e=>{P[key]=e.target.checked;};
+  } else {
+    row.innerHTML=`<label>${d.label}</label><input type="range" min="${d.min}" max="${d.max}" step="${d.step}" value="${P[key]}"><output>${fmt(P[key])}</output>`;
+    const inp=row.querySelector('input'), out=row.querySelector('output');
+    inp.oninput=()=>{P[key]=parseFloat(inp.value); out.textContent=fmt(P[key]); if(key==='rho0') syncWorldButtons();};
+    row.sync=()=>{inp.value=P[key]; out.textContent=fmt(P[key]);};
+  }
+  host.appendChild(row); return row;
+}
+function fmt(v){ return Math.abs(v)>=100?v.toFixed(0):Math.abs(v)>=10?v.toFixed(1):v.toFixed(2); }
+let worldRows=[];
+function buildUI(){
+  const host=$('tools'); let lastGrp=null;
+  for (const t of TOOLS){
+    if (t.grp!==lastGrp && t.grp){ const g=document.createElement('div'); g.className='grp'; g.textContent=t.grp; host.appendChild(g); }
+    lastGrp=t.grp;
+    const b=document.createElement('button'); b.textContent=t.name; b.dataset.id=t.id; b.onclick=()=>setTool(t.id); host.appendChild(b);
+  }
+  const ph=$('presets');
+  for (const [k,p] of Object.entries(PRESETS)){ const b=document.createElement('button'); b.textContent=p.name; b.dataset.id=k; b.onclick=()=>loadPreset(k); ph.appendChild(b); }
+  const wp=$('worldParams');
+  worldRows=['rho0','g','lam','gamma','noise','sub'].map(k=>sliderRow(k,wp));
+  const br=$('brush'); const bo=$('brushO');
+  br.oninput=()=>{brushR=parseFloat(br.value); bo.textContent=br.value;}; bo.textContent=br.value;
+  $('play').onclick=()=>{running=!running; $('play').textContent=running?'暫停':'播放'; $('play').classList.toggle('on',running);};
+  $('reset').onclick=()=>loadPreset(currentPreset);
+  $('world-ef').onclick=()=>{P.rho0=WORLD.ef; quench=null; syncWorld();};
+  $('world-wd').onclick=()=>{P.rho0=WORLD.wd; quench=null; syncWorld();};
+  $('conserve').onclick=()=>{P.gamma=0; P.noise=0; quench=null; syncWorld(); conserveRef=null; conserveOn=true; setStatus('守恆測試：已關閉耗散與雜訊，下方顯示 E、Q 相對漂移。');};
+}
+function syncWorld(){ worldRows.forEach(r=>r.sync&&r.sync()); syncWorldButtons(); }
+function syncWorldButtons(){ $('world-ef').classList.toggle('on',P.rho0>0); $('world-wd').classList.toggle('on',P.rho0<0); }
+function setTool(id){
+  tool=id;
+  document.querySelectorAll('#tools button').forEach(b=>b.classList.toggle('on',b.dataset.id===id));
+  const host=$('toolParams'); host.innerHTML='';
+  const t=TOOLS.find(t=>t.id===id);
+  (t.params||[]).forEach(k=>sliderRow(k,host));
+  if (id==='body' && !body.on){ body.on=true; body.x=P.N/2; body.y=P.N/2; body.vx=body.vy=0; }
+}
+function setStatus(s){ const el=$('status'); el.textContent=s; el.dataset.auto=''; }
+
+/* ============ 指標輸入 ============ */
+let brushR=10, pointer={down:false,x:0,y:0};
+const stage=$('stage');
+function toGrid(e){ const r=stage.getBoundingClientRect(); return {x:(e.clientX-r.left)/r.width*P.N, y:(1-(e.clientY-r.top)/r.height)*P.N}; }
+stage.addEventListener('pointerdown',e=>{stage.setPointerCapture(e.pointerId); pointer.down=true; Object.assign(pointer,toGrid(e)); e.preventDefault();});
+stage.addEventListener('pointermove',e=>{Object.assign(pointer,toGrid(e)); pointer.inside=true;});
+stage.addEventListener('pointerleave',()=>{pointer.inside=false;});
+for (const ev of ['pointerup','pointercancel']) stage.addEventListener(ev,()=>{pointer.down=false;});
+
+/* ============ 主迴圈 ============ */
+let eng=null, backend='', running=true, simT=0, frame=0, currentPreset='pin', diag=null, conserveRef=null, conserveOn=false;
+let fpsT=performance.now(), fpsN=0, fps=0;
+
+function init(){
+  const glc=$('gl'), cpuc=$('cpu');
+  if (!FORCE_CPU){
+    try { eng=new GLEngine(glc,P.N); backend='WebGL2（顯卡）'; }
+    catch(err){ console.warn('WebGL2 unavailable:',err); eng=null; }
+  }
+  if (!eng){
+    P.N=128; P.dx=0.8; P.sub=4; P.bodyR=8; glc.hidden=true; cpuc.hidden=false;
+    eng=new CPUEngine(cpuc,P.N); backend='CPU 備援（較慢）';
+  }
+  buildUI(); setTool('view'); loadPreset('pin'); resize();
+  window.addEventListener('resize',resize);
+  requestAnimationFrame(loop);
+}
+function loadPreset(k){
+  currentPreset=k; quench=null; settleT=0; body.on=false; conserveOn=false; conserveRef=null;
+  P.sub = (eng instanceof GLEngine) ? 10 : 4;
+  const st=PRESETS[k].setup();
+  eng.upload(st.S,st.A,st.B); simT=0; frame=0;
+  document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('on',b.dataset.id===k));
+  $('presetNote').textContent=PRESETS[k].note; setStatus('');
+  syncWorld();
+}
+function resize(){
+  const r=stage.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
+  const ov=$('overlay'); ov.width=Math.round(r.width*dpr); ov.height=Math.round(r.height*dpr);
+  if (eng instanceof GLEngine){ const c=$('gl'); c.width=Math.round(r.width*dpr); c.height=Math.round(r.height*dpr); }
+}
+function uniforms(){
+  const t=TOOLS.find(t=>t.id===tool);
+  return {dx:P.dx,dt:P.dt,g:P.g,rho0:P.rho0,lam:P.lam,gam:(simT<settleT?Math.max(P.gamma,0.6):P.gamma),melt:P.melt,dampK:P.dampK,noise:P.noise,omega:P.omega,t:simT,
+    body: body.on?[body.x,body.y,P.bodyR,P.bodyRho]:[0,0,0,0],
+    drive:[pointer.x,pointer.y,Math.max(2,brushR*0.5),P.driveAmp], driveOn:(tool==='drive'&&pointer.down)?1:0};
+}
+function loop(now){
+  if (running){
+    const dtf=P.sub*P.dt;
+    if (quench){ if(quench.t0===null) quench.t0=simT; const f=Math.min(1,(simT-quench.t0)/quench.tau); P.rho0=quench.a+(quench.b-quench.a)*f; if(f>=1){quench=null;} if(frame%10===0) syncWorld(); }
+    const t=TOOLS.find(t=>t.id===tool);
+    const brushOn=pointer.down && t.mode>0;
+    eng.aux({x:pointer.x,y:pointer.y,r:brushR,mode:brushOn?t.mode:0,s:P.brushS,dtf});
+    if (tool==='body' && pointer.down){ body.x=pointer.x; body.y=pointer.y; body.vx=body.vy=0; }
+    const U=uniforms();
+    eng.step(P.sub,U);
+    simT+=dtf; frame++;
+    const every = eng instanceof GLEngine ? 4 : 2;
+    if (frame%every===0){
+      const S=eng.readS(), A=eng.readA();
+      diag=diagnose(S,A,U,body);
+      if (body.on && !(tool==='body'&&pointer.down)){
+        const h=dtf*every/P.dx;   // 換算成格
+        body.vx += (diag.Fx/P.bodyM - P.bodyFric*body.vx)*dtf*every;
+        body.vy += (diag.Fy/P.bodyM - P.bodyFric*body.vy)*dtf*every;
+        body.x=(body.x+body.vx*h+P.N)%P.N; body.y=(body.y+body.vy*h+P.N)%P.N;
+      }
+      if (conserveOn){ if(!conserveRef) conserveRef={E:diag.E,Q:diag.Q}; }
+    }
+  }
+  eng.show(P.rho0>0?P.rho0:0.3);
+  drawOverlay(); updateReadout(now);
+  requestAnimationFrame(loop);
+}
+function drawOverlay(){
+  const ov=$('overlay'), c=ov.getContext('2d'), W=ov.width, H=ov.height, sx=W/P.N, sy=H/P.N;
+  c.clearRect(0,0,W,H);
+  const dpr=W/stage.getBoundingClientRect().width;
+  if (diag){
+    c.lineWidth=1.6*dpr;
+    for (const [i,j,s] of diag.vort){
+      c.strokeStyle=s>0?'rgba(255,107,107,.95)':'rgba(90,169,255,.95)';
+      c.beginPath(); c.arc(i*sx,H-j*sy,4.5*dpr,0,Math.PI*2); c.stroke();
+    }
+  }
+  if (body.on){
+    const x=body.x*sx, y=H-body.y*sy, r=P.bodyR*sx;
+    c.strokeStyle='rgba(255,255,255,.9)'; c.lineWidth=2*dpr; c.setLineDash([6*dpr,4*dpr]);
+    c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.stroke(); c.setLineDash([]);
+    if (diag){
+      const F=Math.hypot(diag.Fx,diag.Fy);
+      if (F>1e-4){ const L=Math.min(80,30*Math.log10(1+F*20))*dpr; const ux=diag.Fx/F, uy=diag.Fy/F;
+        c.strokeStyle='#ffd36b'; c.lineWidth=3*dpr; c.beginPath(); c.moveTo(x,y); c.lineTo(x+ux*L,y-uy*L); c.stroke();
+        c.beginPath(); c.arc(x+ux*L,y-uy*L,3.5*dpr,0,Math.PI*2); c.fillStyle='#ffd36b'; c.fill(); }
+    }
+  }
+  if (pointer.inside || pointer.down){
+    c.strokeStyle='rgba(255,255,255,.35)'; c.lineWidth=1*dpr;
+    c.beginPath(); c.arc(pointer.x*sx,H-pointer.y*sy,brushR*sx,0,Math.PI*2); c.stroke();
+  }
+}
+function updateReadout(now){
+  fpsN++; if (now-fpsT>1000){ fps=fpsN*1000/(now-fpsT); fpsN=0; fpsT=now; }
+  if (!diag) return;
+  const pos=diag.vort.filter(v=>v[2]>0).length, neg=diag.vort.length-pos;
+  let rows=[
+    ['模擬時間',simT.toFixed(1)],['背景 ρ₀',P.rho0.toFixed(2)],
+    ['魔素荷 Q',diag.Q.toFixed(2)],['總能量 E',diag.E.toFixed(1)],
+    ['暗魔素 n=+1',pos],['暗魔素 n=−1',neg],
+    ['淨拓撲荷',pos-neg],['每秒幀數',fps.toFixed(0)]
+  ];
+  if (conserveOn && conserveRef){
+    const dE=(diag.E-conserveRef.E)/Math.max(1e-9,Math.abs(conserveRef.E))*100, dQ=(diag.Q-conserveRef.Q)/Math.max(1e-9,Math.abs(conserveRef.Q))*100;
+    rows.push(['E 漂移',dE.toFixed(3)+'%'],['Q 漂移',Math.abs(conserveRef.Q)<1e-3?'Q≈0':dQ.toFixed(3)+'%']);
+  }
+  if (body.on) rows.push(['塑相力 |F|',Math.hypot(diag.Fx,diag.Fy).toFixed(3)],['實體速度',Math.hypot(body.vx,body.vy).toFixed(3)]);
+  $('readout').innerHTML=rows.map(([k,v])=>`<div><span>${k}</span>　${v}</div>`).join('');
+  if (!$('status').textContent || $('status').dataset.auto) { $('status').textContent=`運算：${backend}，網格 ${P.N}²`; $('status').dataset.auto='1'; }
+}
+init();
+</script>
+</body>
+</html>
