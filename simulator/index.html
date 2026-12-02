@@ -35,11 +35,12 @@ button.small{padding:4px 8px;font-size:13px}
 #bottombar button{white-space:nowrap}
 #menu{right:8px;bottom:calc(60px + env(safe-area-inset-bottom));padding:6px;display:none;flex-direction:column;gap:6px;min-width:120px;max-height:calc(100vh - 140px);overflow:auto}
 #menu.show{display:flex}
+#menu{z-index:8}
 #toolopts{left:8px;bottom:calc(60px + env(safe-area-inset-bottom));padding:8px 10px;width:min(300px,calc(100vw - 16px));display:none}
 #toolopts.show{display:block}
 #toolopts.hideByFormula{display:none!important}
 #toolopts h3,#objpanel h3,#settings h3{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600}
-.row{display:grid;grid-template-columns:5.6em 1fr 3.4em;gap:6px;align-items:center;margin:5px 0}
+.row{display:grid;grid-template-columns:5.6em 1fr 5em;gap:6px;align-items:center;margin:5px 0}
 .row label{font-size:12px;color:var(--muted)}
 .row output{font-variant-numeric:tabular-nums;font-size:12px;text-align:right}
 input[type=range]{width:100%;accent-color:var(--accent)}
@@ -65,6 +66,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 #settings label.chk{display:flex;gap:6px;align-items:center;font-size:13px;margin:4px 0}
 #toast{left:50%;transform:translateX(-50%);top:110px;padding:6px 12px;font-size:13px;display:none;pointer-events:none;max-width:calc(100vw - 32px)}
 #toast.show{display:block}
+@media (min-width:641px){
+  #formula,#settings{left:80px;top:96px;bottom:calc(60px + env(safe-area-inset-bottom));transform:none;width:340px;max-height:none;overflow:auto}
+}
 @media (max-width:640px){
   #toolbar{top:auto;bottom:calc(60px + env(safe-area-inset-bottom));flex-direction:row;left:auto;right:8px}
   #toolbar>button{width:56px}
@@ -124,9 +128,9 @@ const P = {
   N:256, dx:0.4, dt:0.05, sub:8,
   g:1.0, rho0:1.0, lam:0.12, gamma:0.03, noise:0.0,
   melt:0.6, dampK:0.8, tauQ:20, tauU:6, tauD:6, tauW:4, tauT:1.5,
-  grav:0.02, airDrag:0.02,
-  sporeE:800, sporeQ:500, loss:0.2, regen:0.08, maintK:0.02,
-  drvAmp:0.6, drvOmega:1.0, drvR:6,
+  gravSI:9.8, timeRate:1.0, grav:0.0196, airDrag:0.001,
+  sporeE:800, sporeQ:500, loss:0.2, maintK:0.004,
+  drvAmp:0.6, drvOmega:1.0, drvR:2.4,
   gouMode:'barrier', gouS:1.5, gouR:6,
   huiMode:'anneal', huiR:8,
   suS:2.0, suR:5,
@@ -137,7 +141,21 @@ const P = {
   newSize:8, newDensity:1.5, newFixed:false
 };
 const WORLD = { ef:1.0, wd:-0.5 };
-const LAM0 = 0.12;  // 一般物質的耦合；釘住場景另設較強耦合
+const LAM0 = 0.12;
+/* 公制換算：模擬內部用無因次量，畫面一律換成公制。
+   ell＝長度單位（預設 5 cm，約一個暗魔素核寬），c＝魔素波速，h＝二維切片厚度，物質密度 1＝1000 kg/m³ */
+const UNIT = { ell:0.05, c:5, h:0.10 };
+const U = {
+  get T0(){ return UNIT.ell/UNIT.c; },                       // 時間單位 s
+  get M0(){ return 1000*UNIT.ell*UNIT.ell*UNIT.h; },          // 質量單位 kg
+  get F0(){ return this.M0*UNIT.ell/(this.T0*this.T0); },     // 力 N
+  get E0(){ return this.F0*UNIT.ell; },                       // 能量 J
+};
+function syncGrav(){ P.grav=P.gravSI*U.T0*U.T0/UNIT.ell; }
+const CONV={ // 內部值 → 公制顯示
+  len:{f:()=>UNIT.ell*100,u:'cm'}, time:{f:()=>U.T0,u:'s'}, hz:{f:()=>1/(2*Math.PI*U.T0),u:'Hz'}, rate:{f:()=>1/U.T0,u:'/s'},
+  dens:{f:()=>1000,u:'kg/m³'}, E:{f:()=>U.E0,u:'J'}, Q:{f:()=>U.E0*U.T0,u:'J·s'}, si:{f:()=>1,u:''}
+};  // 一般物質的耦合；釘住場景另設較強耦合
 const LAYERS = { bg:true, active:true, dark:true, laws:true, scar:true, arrows:true, rings:true, phase:false };
 let showMagic = true;
 
@@ -723,7 +741,7 @@ const SCENES={
     build(){ P.lam=LAM0; P.gamma=0.03; bodies=[...groundBodies()]; const [A,B]=emptyAux(); const Lw=L();
       scarLine(A,Lw*0.2,Lw*0.6,Lw*0.8,Lw*0.5,1.2); scarLine(A,Lw*0.5,Lw*0.2,Lw*0.55,Lw*0.85,1.0);
       startQuench(WORLD.wd,WORLD.ef,4); return {S:vacuumState(0,0.02),aux:[A,B]}; } },
-  white:{name:'白域', note:'白域真空 ψ≈0，沒有背景場。用「空相」按住：頻率 ω 低於門檻 √(g|ρ₀|)≈0.71 時波傳不出去。',
+  white:{name:'白域', note:'白域真空 ψ≈0，沒有背景場。用「空相」按住：頻率低於門檻時波傳不出去（門檻見「公式」面板最下方）。',
     build(){ P.rho0=WORLD.wd; P.lam=LAM0; P.gamma=0.01; bodies=[...groundBodies()]; return {S:vacuumState(P.rho0,0),aux:emptyAux()}; } }
 };
 function startQuench(a,b,tau){ quench={a,b,tau,t0:null}; P.rho0=a; }
@@ -765,24 +783,30 @@ const TOOLOPTS={
   scar:{seg:['scarMode',[['draw','畫'],['erase','擦']]],params:['scarW'],hint:'場景佈置：畫出空間傷痕（暗魔素釘點）；四律工具不能建立或消除傷痕。'}
 };
 const PARAM={
-  newSize:{l:'大小',min:3,max:24,step:0.5}, newDensity:{l:'密度',min:0.2,max:3,step:0.1},
-  drvAmp:{l:'強度',min:0.1,max:2,step:0.05}, drvOmega:{l:'頻率 ω',min:0,max:3,step:0.01}, drvR:{l:'範圍（格）',min:2,max:20,step:1},
-  gouS:{l:'強度',min:0.2,max:4,step:0.1}, gouR:{l:'半徑（ξ）',min:2,max:20,step:0.5}, tauW:{l:'消散時間',min:0.5,max:30,step:0.5},
-  huiR:{l:'半徑（ξ）',min:2,max:25,step:0.5}, tauQ:{l:'冷卻時間',min:0.5,max:100,step:0.5}, melt:{l:'融化深度',min:0.1,max:2,step:0.05},
-  suS:{l:'強度',min:0.2,max:4,step:0.1}, suR:{l:'作用範圍',min:2,max:12,step:0.5},
-  condOmega:{l:'頻率 ω',min:0.2,max:3,step:0.05}, condR:{l:'半徑（ξ）',min:2,max:25,step:0.5},
-  pairGap:{l:'間距（ξ）',min:2,max:20,step:0.5}, tearR:{l:'半徑（ξ）',min:3,max:30,step:0.5}, scarW:{l:'粗細（ξ）',min:0.5,max:5,step:0.1},
+  newSize:{l:'大小',min:3,max:24,step:0.5,c:'len'}, newDensity:{l:'密度',min:0.2,max:3,step:0.1,c:'dens'},
+  drvAmp:{l:'強度',min:0.1,max:2,step:0.05}, drvOmega:{l:'頻率',min:0,max:3,step:0.01,c:'hz'}, drvR:{l:'範圍',min:0.8,max:8,step:0.2,c:'len'},
+  gouS:{l:'強度',min:0.2,max:4,step:0.1}, gouR:{l:'半徑',min:2,max:20,step:0.5,c:'len'}, tauW:{l:'消散時間',min:0.5,max:30,step:0.5,c:'time'},
+  huiR:{l:'半徑',min:2,max:25,step:0.5,c:'len'}, tauQ:{l:'冷卻時間',min:0.5,max:100,step:0.5,c:'time'}, melt:{l:'融化深度',min:0.1,max:2,step:0.05},
+  suS:{l:'強度',min:0.2,max:4,step:0.1}, suR:{l:'作用範圍',min:2,max:12,step:0.5,c:'len'},
+  condOmega:{l:'頻率',min:0.2,max:3,step:0.05,c:'hz'}, condR:{l:'半徑',min:2,max:25,step:0.5,c:'len'},
+  pairGap:{l:'間距',min:2,max:20,step:0.5,c:'len'}, tearR:{l:'半徑',min:3,max:30,step:0.5,c:'len'}, scarW:{l:'粗細',min:0.5,max:5,step:0.1,c:'len'},
   rho0:{l:'背景 ρ₀',min:-1,max:2,step:0.05}, g:{l:'自作用 g',min:0.2,max:3,step:0.05}, lam:{l:'耦合 λ',min:0,max:2,step:0.05},
-  gamma:{l:'環境耗散 γ',min:0,max:0.5,step:0.005}, noise:{l:'原生雜訊',min:0,max:0.05,step:0.001}, grav:{l:'重力 g重',min:0,max:1.5,step:0.005},
-  sub:{l:'模擬速度',min:1,max:24,step:1}, sporeE:{l:'息孢能量',min:20,max:3000,step:10}, sporeQ:{l:'息孢魔素荷',min:20,max:5000,step:10},
-  loss:{l:'熱損',min:0,max:1,step:0.05}, regen:{l:'回充速度',min:0,max:1,step:0.01}
+  gamma:{l:'環境耗散 γ',min:0,max:0.5,step:0.005,c:'rate'}, noise:{l:'原生雜訊 η',min:0,max:0.05,step:0.001},
+  gravSI:{l:'重力',min:0,max:20,step:0.1,c:'si',u:'m/s²',on:syncGrav}, timeRate:{l:'時間倍率',min:0.05,max:2,step:0.05,c:'si',u:'×'},
+  sporeE:{l:'息孢能量',min:20,max:3000,step:10,c:'E'}, sporeQ:{l:'息孢魔素荷',min:20,max:5000,step:10,c:'Q'},
+  loss:{l:'熱損 L',min:0,max:1,step:0.05},
+  uEll:{l:'長度單位',min:1,max:50,step:0.5,c:'si',u:'cm',get:()=>UNIT.ell*100,set:v=>{UNIT.ell=v/100;}},
+  uC:{l:'魔素波速',min:0.5,max:50,step:0.5,c:'si',u:'m/s',get:()=>UNIT.c,set:v=>{UNIT.c=v;}},
+  uH:{l:'切片厚度',min:1,max:100,step:1,c:'si',u:'cm',get:()=>UNIT.h*100,set:v=>{UNIT.h=v/100;}}
 };
-function fmt(v){ return Math.abs(v)>=100?v.toFixed(0):Math.abs(v)>=10?v.toFixed(1):v.toFixed(2); }
+function fmt(v){ const a=Math.abs(v); if(a<1e-6) return '0'; return a>=1000?v.toFixed(0):a>=100?v.toFixed(0):a>=10?v.toFixed(1):a>=1?v.toFixed(2):a>=0.01?v.toFixed(3):a===0?'0':v.toExponential(1); }
+function show(v,c,u){ const k=CONV[c||'si']; return fmt(v*k.f())+(u??k.u?' '+(u??k.u):''); }
 function sliderRow(key,host,onchange){
   const d=PARAM[key], row=document.createElement('div'); row.className='row';
-  row.innerHTML=`<label>${d.l}</label><input type="range" min="${d.min}" max="${d.max}" step="${d.step}" value="${P[key]}"><output>${fmt(P[key])}</output>`;
+  const get=d.get||(()=>P[key]), set=d.set||(v=>{P[key]=v;});
+  row.innerHTML=`<label>${d.l}</label><input type="range" min="${d.min}" max="${d.max}" step="${d.step}" value="${get()}"><output>${show(get(),d.c,d.u)}</output>`;
   const inp=row.querySelector('input'), out=row.querySelector('output');
-  inp.addEventListener('input',()=>{ P[key]=parseFloat(inp.value); out.textContent=fmt(P[key]); onchange&&onchange(); });
+  inp.addEventListener('input',()=>{ set(parseFloat(inp.value)); d.on&&d.on(); out.textContent=show(get(),d.c,d.u); onchange&&onchange(); });
   host.appendChild(row); return row;
 }
 
@@ -818,7 +842,7 @@ function renderToolOpts(){
     for(const [v,l] of opts){ const b=document.createElement('button'); b.className='small'+(P[key]===v?' on':''); b.textContent=l; b.onclick=()=>{ P[key]=v; renderToolOpts(); }; s.appendChild(b); }
     host.appendChild(s); }
   if(o.mat){ const s=document.createElement('div'); s.className='seg';
-    for(const [l,d] of [['石',1.5],['木',0.6],['金屬',2.6]]){ const b=document.createElement('button'); b.className='small'+(Math.abs(P.newDensity-d)<1e-6?' on':''); b.textContent=l; b.onclick=()=>{ P.newDensity=d; renderToolOpts(); }; s.appendChild(b); }
+    for(const [l,d] of [['石 1500',1.5],['木 600',0.6],['金屬 2600',2.6]]){ const b=document.createElement('button'); b.className='small'+(Math.abs(P.newDensity-d)<1e-6?' on':''); b.textContent=l; b.onclick=()=>{ P.newDensity=d; renderToolOpts(); }; s.appendChild(b); }
     host.appendChild(s); }
   (o.params||[]).forEach(k=>sliderRow(k,host));
   if(o.fixed){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P.newFixed?'checked':''}> 固定不動`; lab.querySelector('input').onchange=e=>P.newFixed=e.target.checked; host.appendChild(lab); }
@@ -832,19 +856,19 @@ function renderObjPanel(){
   const kindName={circle:'圓形',box:'方形',tri:'三角'}[b.kind]||'地形';
   p.insertAdjacentHTML('beforeend',`<h3>${kindName}${b.fixed?'（固定）':''}</h3>`);
   const s=document.createElement('div'); s.className='seg';
-  for(const [l,d] of [['石',1.5],['木',0.6],['金屬',2.6]]){ const bt=document.createElement('button'); bt.className='small'+(Math.abs(b.density-d)<1e-6?' on':''); bt.textContent=l; bt.onclick=()=>{ pushUndo(); b.density=d; updateMass(b); renderObjPanel(); }; s.appendChild(bt); }
+  for(const [l,d] of [['石 1500',1.5],['木 600',0.6],['金屬 2600',2.6]]){ const bt=document.createElement('button'); bt.className='small'+(Math.abs(b.density-d)<1e-6?' on':''); bt.textContent=l; bt.onclick=()=>{ pushUndo(); b.density=d; updateMass(b); renderObjPanel(); }; s.appendChild(bt); }
   p.appendChild(s);
-  const mk=(label,get,set,min,max,step)=>{ const row=document.createElement('div'); row.className='row';
-    row.innerHTML=`<label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}" value="${get()}"><output>${fmt(get())}</output>`;
+  const mk=(label,get,set,min,max,step,c)=>{ const row=document.createElement('div'); row.className='row';
+    row.innerHTML=`<label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}" value="${get()}"><output>${show(get(),c)}</output>`;
     const inp=row.querySelector('input'),out=row.querySelector('output'); inp.onpointerdown=()=>pushUndo();
-    inp.oninput=()=>{ set(parseFloat(inp.value)); out.textContent=fmt(get()); }; p.appendChild(row); };
-  if(b.kind!=='terrain') mk('大小',()=>b.size,v=>{ b.size=v; b.shape=makeShape(b.kind,v); updateMass(b); },3,24,0.5);
-  mk('密度',()=>b.density,v=>{ b.density=v; updateMass(b); },0.2,3,0.1);
+    inp.oninput=()=>{ set(parseFloat(inp.value)); out.textContent=show(get(),c); const mm=$('objM'); if(mm) mm.textContent=fmt(b.m*U.M0)+' kg'; }; p.appendChild(row); };
+  if(b.kind!=='terrain') mk('大小',()=>b.size,v=>{ b.size=v; b.shape=makeShape(b.kind,v); updateMass(b); },3,24,0.5,'len');
+  mk('密度',()=>b.density,v=>{ b.density=v; updateMass(b); },0.2,3,0.1,'dens');
   mk('摩擦',()=>b.fric,v=>b.fric=v,0,1.5,0.05);
   mk('彈性',()=>b.rest,v=>b.rest=v,0,1,0.05);
   const fx=document.createElement('label'); fx.className='hint'; fx.style.display='block'; fx.innerHTML=`<input type="checkbox" ${b.fixed?'checked':''}> 固定不動`;
   fx.querySelector('input').onchange=e=>{ pushUndo(); b.fixed=e.target.checked; b.vx=b.vy=b.w=0; updateMass(b); renderObjPanel(); }; p.appendChild(fx);
-  p.insertAdjacentHTML('beforeend',`<p class="hint">質量 ${fmt(b.m)}　場力 <span id="objF">—</span></p>`);
+  p.insertAdjacentHTML('beforeend',`<p class="hint">質量 <span id="objM">${fmt(b.m*U.M0)} kg</span>　魔素力 <span id="objF">—</span></p>`);
   const del=document.createElement('button'); del.className='small'; del.textContent='刪除'; del.onclick=()=>{ pushUndo(); bodies=bodies.filter(x=>x!==b); selected=null; renderObjPanel(); };
   p.appendChild(del);
   p.classList.add('show'); positionObjPanel();
@@ -864,12 +888,17 @@ function buildFormula(){
     'ρ₀＞0 是艾菲拉（背景有魔素），ρ₀＜0 是白域（真空 ψ＝0）。λ 是物質與魔素的耦合：物質把局部的魔素壓低 λρ/g。W 是構相與塑相撐起的位勢。');
   sec('∂²ψ/∂t² = ∇²ψ − [<b>g</b>(|ψ|² − <b>ρ₀</b>) + <b>λ</b>ρ + W]ψ − <b>γ</b>∂ψ/∂t + S + <b>η</b>ξ(x,t)',['gamma','noise'],
     'γ 是環境耗散：γ＞0 時魔素荷 Q 會按 e^(−γt) 衰減；γ＝0 時 Q 嚴格守恆（MAGIC_EFT 的原式）。S 是息孢放出的源，η 是原生雜訊。');
-  sec('m dv/dt = −m <b>g重</b> ŷ − <b>λ</b>∫ρ∇|ψ|² dA ＋ 碰撞',['grav'],
-    '第二項是魔素對物件的力：物件被推往魔素稀薄處。能不能抬起東西，看這一項與重力的比。');
+  sec('m dv/dt = −m <b>g</b><sub>重</sub> ŷ − <b>λ</b>∫ρ∇|ψ|² dA ＋ 碰撞',['gravSI','timeRate'],
+    '第二項是魔素對物件的力：物件被推往魔素稀薄處。能不能抬起東西，看這一項與重力的比。時間倍率 1× 表示畫面與真實時間同速。');
   sec('息孢付出 = 場得到的能量 × (1 + <b>L</b>)　回收 = 場還回的能量 × (1 − <b>L</b>)',['loss','sporeE','sporeQ']);
   f.insertAdjacentHTML('beforeend','<p class="hint">息孢在手指放開時立刻回滿。</p>');
-  f.insertAdjacentHTML('beforeend','<p class="hint">切換場景時，場景會重設 ρ₀、λ、γ 為該場景的值。</p>');
+  f.insertAdjacentHTML('beforeend','<div class="eq">單位：長度 ℓ、時間 ℓ/c、密度 1000 kg/m³ × 厚度 h</div>');
+  const ub=document.createElement('div'); f.appendChild(ub);
+  ['uEll','uC','uH'].forEach(k=>sliderRow(k,ub,()=>{ syncGrav(); const d=$('unitDerived'); if(d) d.innerHTML=unitText(); }));
+  f.insertAdjacentHTML('beforeend',`<p class="hint" id="unitDerived">${unitText()}</p>`);
+  f.insertAdjacentHTML('beforeend','<p class="hint">上面式子用 ℓ 與 ℓ/c 寫成無因次形式，ρ₀、g、λ、η、強度與 L 是純數；畫面上的長度、時間、質量、力、能量都已換成公制。改單位只換算顯示與重力，不改魔素本身的行為。切換場景時，場景會重設 ρ₀、λ、γ。</p>');
 }
+function unitText(){ const Lw=L()*UNIT.ell; return `時間單位 ${fmt(U.T0*1000)} ms；場地 ${fmt(Lw)} m 見方、格距 ${fmt(P.dx*UNIT.ell*100)} cm；質量單位 ${fmt(U.M0)} kg；力 ${fmt(U.F0)} N；能量 ${fmt(U.E0)} J。白域裡空相的傳播門檻約 ${fmt(Math.sqrt(P.g*Math.abs(WORLD.wd))/(2*Math.PI*U.T0))} Hz。`; }
 function buildSettings(){
   const s=$('settings'); s.innerHTML='';
   s.insertAdjacentHTML('beforeend','<h3>世界</h3>');
@@ -877,7 +906,9 @@ function buildSettings(){
   for(const [l,v] of [['艾菲拉 ρ₀>0',WORLD.ef],['白域 ρ₀<0',WORLD.wd]]){ const b=document.createElement('button'); b.className='small'+(Math.sign(P.rho0)===Math.sign(v)?' on':''); b.textContent=l; b.onclick=()=>{ P.rho0=v; quench=null; buildSettings(); }; seg.appendChild(b); }
   s.appendChild(seg);
   const sec=document.createElement('div'); sec.className='sec'; s.appendChild(sec);
-  ['rho0','g','lam','gamma','noise','grav','sub'].forEach(k=>sliderRow(k,sec));
+  ['rho0','g','lam','gamma','noise','gravSI','timeRate'].forEach(k=>sliderRow(k,sec));
+  s.insertAdjacentHTML('beforeend','<h3>單位尺度</h3>'); const us=document.createElement('div'); us.className='sec'; s.appendChild(us);
+  ['uEll','uC','uH'].forEach(k=>sliderRow(k,us,syncGrav));
   s.insertAdjacentHTML('beforeend','<h3>息孢</h3>');
   const sp=document.createElement('div'); sp.className='sec'; s.appendChild(sp);
   ['sporeE','sporeQ','loss'].forEach(k=>sliderRow(k,sp,()=>{ if(!spore.on) refillSpore(); }));
@@ -887,8 +918,8 @@ function buildSettings(){
   for(const [k,l] of [['bg','背景場'],['active','魔素活動（定頻魔素與波）'],['dark','暗魔素'],['rings','渦環剖面連線'],['laws','四律效果'],['scar','空間傷痕'],['arrows','力箭頭'],['phase','相位彩色圖（物理檢查用）']]){
     const lab=document.createElement('label'); lab.className='chk'; lab.innerHTML=`<input type="checkbox" ${LAYERS[k]?'checked':''}> ${l}`;
     lab.querySelector('input').onchange=e=>LAYERS[k]=e.target.checked; ly.appendChild(lab); }
-  s.insertAdjacentHTML('beforeend',`<p class="hint">運算：${backend}，網格 ${P.N}²，格距 ${P.dx}ξ。無因次單位，長度以渦核尺度 ξ 計。物理依據 ℒ＝|∂ψ|²−(g/2)(|ψ|²−ρ₀)²−λρ|ψ|²−W|ψ|²（構相以純量位勢 W 試作）。迴相工具為候選機制；模擬結果屬研究參考，不作為設定依據。</p>`);
-  const close=document.createElement('button'); close.textContent='關閉'; close.onclick=()=>s.classList.remove('show'); s.appendChild(close);
+  s.insertAdjacentHTML('beforeend',`<p class="hint">運算：${backend}，網格 ${P.N}²。${unitText()}物理依據 ℒ＝|∂ψ|²−(g/2)(|ψ|²−ρ₀)²−λρ|ψ|²−W|ψ|²（構相以純量位勢 W 試作）。迴相工具為候選機制；模擬結果屬研究參考，不作為設定依據。</p>`);
+  const close=document.createElement('button'); close.textContent='關閉'; close.onclick=()=>{ s.classList.remove('show'); fitCamera(); }; s.appendChild(close);
 }
 function buildMenu(){
   const m=$('menu'); m.innerHTML='';
@@ -898,7 +929,7 @@ function buildMenu(){
   add('載入場景',()=>{ m.innerHTML=''; for(const [k,s] of Object.entries(SCENES)) add(s.name,()=>{ loadScene(k); buildMenu(); m.classList.remove('show'); }); add('返回',buildMenu); });
   add('存檔',()=>{ saveScene(); m.classList.remove('show'); });
   add('讀檔',()=>$('fileIn').click());
-  add('設定',()=>{ buildSettings(); $('settings').classList.add('show'); m.classList.remove('show'); });
+  add('設定',()=>{ buildSettings(); $('formula').classList.remove('show'); $('bFormula').classList.remove('on'); $('settings').classList.add('show'); m.classList.remove('show'); fitCamera(); });
 }
 function syncAll(){ buildSettings(); buildFormula(); renderToolOpts(); renderObjPanel(); syncButtons(); }
 function syncButtons(){ $('bPlay').textContent=running?'暫停':'播放'; $('bPlay').classList.toggle('on',running); $('bGrav').classList.toggle('on',gravOn); $('bMagic').classList.toggle('on',showMagic); }
@@ -913,12 +944,12 @@ function undo(){ if(!undoStack.length) return toast('沒有可復原的動作');
 function redo(){ if(!redoStack.length) return toast('沒有可重做的動作'); undoStack.push(snapshot()); restore(redoStack.pop()); }
 function saveScene(){
   const A=eng.readA(), scars=[]; for(let n=0;n<P.N*P.N;n++) if(A[n*4]>0.01) scars.push([n,+A[n*4].toFixed(3)]);
-  const data={app:'lightbud-magic-sim',version:2,N:P.N,dx:P.dx,params:P,layers:LAYERS,showMagic,gravOn,bodies:bodies.map(serializeBody),scars};
+  const data={app:'lightbud-magic-sim',version:2,N:P.N,dx:P.dx,params:P,unit:UNIT,layers:LAYERS,showMagic,gravOn,bodies:bodies.map(serializeBody),scars};
   const blob=new Blob([JSON.stringify(data)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='魔素模擬器場景.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 function loadSceneData(data){
   if(data.app!=='lightbud-magic-sim') return toast('不是魔素模擬器的場景檔');
-  const keep={N:P.N,dx:P.dx,sub:P.sub}; Object.assign(P,data.params||{},keep); Object.assign(LAYERS,data.layers||{});
+  const keep={N:P.N,dx:P.dx,sub:P.sub}; if(data.unit) Object.assign(UNIT,data.unit); Object.assign(P,data.params||{},keep); syncGrav(); Object.assign(LAYERS,data.layers||{});
   showMagic=data.showMagic!==false; gravOn=data.gravOn!==false;
   bodies=(data.bodies||[]).map(makeBody);
   const [A,B]=emptyAux(), N0=data.N||P.N;
@@ -930,8 +961,12 @@ function loadSceneData(data){
 function fitCamera(){
   const ov=$('overlay'), W=ov.width, H=ov.height, dpr=ov.width/innerWidth;
   const mobile=innerWidth<=640, top=(mobile?84:74)*dpr, bot=(mobile?124:60)*dpr;
-  const avail=Math.min(W*0.98,H-top-bot);
-  cam.scale=avail/L(); cam.offX=(W-avail)/2; cam.offY=bot+(H-top-bot-avail)/2;
+  // 電腦版左側面板打開時，遊樂場讓到面板右邊
+  const side=!mobile&&($('formula').classList.contains('show')||$('settings').classList.contains('show'));
+  $('toolopts').classList.toggle('hideByFormula',$('formula').classList.contains('show')||$('settings').classList.contains('show'));
+  const lft=side?432*dpr:0, rgt=side?210*dpr:0, Wa=W-lft-rgt;
+  const avail=Math.min(Wa*0.98,H-top-bot);
+  cam.scale=avail/L(); cam.offX=lft+(Wa-avail)/2; cam.offY=bot+(H-top-bot-avail)/2;
 }
 function resize(){
   const dpr=Math.min(devicePixelRatio||1,2), W=Math.round(innerWidth*dpr), H=Math.round(innerHeight*dpr);
@@ -997,7 +1032,7 @@ function brushFor(dtf){
   else if(tool==='scar'){ br={...br,x:cx,y:cy,r:P.scarW/dx,mode:P.scarMode==='draw'?10:11,s:1.5}; }
   else if(tool==='cond'){ const amp=Math.sqrt(Math.max(0,P.rho0)+P.condOmega**2/P.g); eng.edit({mode:1,x1:cx,y1:cy,r:P.condR/dx,amp,omega:P.condOmega}); }
   else if(spore.on && live && !spore.empty){
-    if(tool==='kong'){ drive={on:1,x:cx,y:cy,R:P.drvR,amp:P.drvAmp}; }
+    if(tool==='kong'){ drive={on:1,x:cx,y:cy,R:P.drvR/dx,amp:P.drvAmp}; }
     else if(tool==='gou'){ br={...br,x:cx,y:cy,r:P.gouR/dx,mode:P.gouMode==='barrier'?3:4,s:P.gouS}; if(!payW([br])) br.mode=0; }
     else if(tool==='hui'){ const m={anneal:6,unpin:7,damp:8}[P.huiMode]; br={...br,x:cx,y:cy,r:P.huiR/dx,mode:m};
       const area=Math.PI*P.huiR**2, top=0.5*P.g*Math.max(P.rho0,0)**2, k={anneal:0.5*top,unpin:0.05,damp:0.05}[P.huiMode];
@@ -1045,24 +1080,33 @@ function frameStep(){
   if(live && quench){ if(quench.t0===null) quench.t0=simT; const f=Math.min(1,(simT-quench.t0)/quench.tau); P.rho0=quench.a+(quench.b-quench.a)*f; if(f>=1) quench=null; }
   if(live){
     if(drag.body){ const tx=ptr.x+drag.ox, ty=ptr.y+drag.oy; drag.body.vx=(tx-drag.body.x)/dtf; drag.body.vy=(ty-drag.body.y)/dtf; drag.body.x=tx; drag.body.y=ty; }
-    for(let s=0;s<4;s++) physicsStep(dtf/4);
+    const nsub=Math.max(4,Math.ceil(dtf/0.4)); for(let s=0;s<nsub;s++) physicsStep(dtf/nsub);
   } else if(drag.body){ drag.body.x=ptr.x+drag.ox; drag.body.y=ptr.y+drag.oy; }
   rasterize(); eng.setMatter(matter);
   const {br,br2,drive}=brushFor(dtf);
   eng.aux(br); if(br2) eng.aux(br2);
-  if(!spore.on && spore.E<P.sporeE){ spore.E=Math.min(P.sporeE,spore.E+P.regen*P.sporeE*dtf/20); spore.Q=Math.min(P.sporeQ,spore.Q+P.regen*P.sporeQ*dtf/20); if(spore.E>0.2*P.sporeE) spore.empty=false; }
   if(live){
     const U={dx:P.dx,dt:P.dt,g:P.g,rho0:P.rho0,lam:P.lam,gam:simT<settleT?Math.max(P.gamma,0.6):P.gamma,melt:P.melt,dampK:P.dampK,noise:P.noise,omega:P.drvOmega,t:simT,
       drive:[drive.x,drive.y,drive.R,drive.amp],driveOn:drive.on};
-    // 空相驅動逐子步記帳（以本幀起點與終點的平均功率）
-    let pre=null; if(drive.on){ const S0=eng.readS(); pre=driveAccount(drive,S0,dtf,simT); }
-    eng.step(P.sub,U); simT+=dtf; frame++;
-    if(drive.on){ const S1=eng.readS(); const post=driveAccount(drive,S1,dtf,simT); if(!sporePay((pre[0]+post[0])/2,(pre[1]+post[1])/2)) spore.empty=true; lastS=S1; }
+    if(!drive.on){ eng.step(P.sub,U); simT+=dtf; }
+    else {
+      // 空相驅動分段記帳：每段最多 8 個子步，以段首段尾的平均功率計
+      let left=P.sub, Sa=eng.readS();
+      while(left>0){ const n=Math.min(8,left), span=n*P.dt;
+        const pre=driveAccount(drive,Sa,span,simT); U.t=simT; eng.step(n,U); simT+=span; left-=n;
+        Sa=eng.readS(); const post=driveAccount(drive,Sa,span,simT);
+        if(!sporePay((pre[0]+post[0])/2,(pre[1]+post[1])/2)){ spore.empty=true; drive.on=0; U.driveOn=0; if(left>0){ eng.step(left,U); simT+=left*P.dt; } break; } }
+      lastS=Sa; }
+    frame++;
   }
   if(frame%2===0 || !running || drive.on || spore.on){ lastS=eng.readS(); lastA=eng.readA(); diag=diagnose(lastS,lastA); }
   stepOnce=false;
 }
+let lastNow=0, rateShown=1, SUBMAX=64;
 function loop(now){
+  const rdt=lastNow?clamp((now-lastNow)/1000,1/240,1/15):1/60; lastNow=now;
+  if(!stepOnce) P.sub=clamp(Math.round(P.timeRate*rdt/(P.dt*U.T0)),1,SUBMAX);
+  rateShown=rateShown*0.9+0.1*(running?P.sub*P.dt*U.T0/rdt:0);
   frameStep();
   const flags=(showMagic?1:0)|(LAYERS.bg?2:0)|(LAYERS.active?4:0)|(LAYERS.dark?8:0)|(LAYERS.laws?16:0)|(LAYERS.scar?32:0)|(LAYERS.phase?64:0);
   eng.show({offX:cam.offX,offY:cam.offY,scale:cam.scale,L:L(),dx:P.dx,ref:P.rho0>0?P.rho0:0.3,lam:P.lam,g:P.g,rho0:P.rho0,melt:P.melt,flags});
@@ -1111,7 +1155,7 @@ function drawOverlay(){
     if(tool==='su'&&spore.target){ c.setLineDash([5*dpr,5*dpr]); c.strokeStyle='rgba(255,255,255,.5)'; c.lineWidth=1.5*dpr; c.beginPath(); c.moveTo(X(spore.target.x),Y(spore.target.y)); c.lineTo(x,y); c.stroke(); c.setLineDash([]); }
   }
   if(ptr.hx!==undefined && ['gou','hui','cond','tear','scar','kong','su'].includes(tool)){
-    const rr={gou:P.gouR,hui:P.huiR,cond:P.condR,tear:P.tearR,scar:P.scarW,kong:P.drvR*P.dx,su:P.suR}[tool];
+    const rr={gou:P.gouR,hui:P.huiR,cond:P.condR,tear:P.tearR,scar:P.scarW,kong:P.drvR,su:P.suR}[tool];
     c.strokeStyle='rgba(255,255,255,.3)'; c.lineWidth=1*dpr; c.beginPath(); c.arc(X(ptr.hx),Y(ptr.hy),rr*cam.scale,0,Math.PI*2); c.stroke(); }
   if(tool==='terrain'&&ptr.down&&ptr.start){ const [x0,y0]=ptr.start; c.strokeStyle='#f0b86e'; c.setLineDash([6*dpr,4*dpr]); c.lineWidth=1.5*dpr; c.strokeRect(X(Math.min(x0,ptr.x)),Y(Math.max(y0,ptr.y)),Math.abs(ptr.x-x0)*cam.scale,Math.abs(ptr.y-y0)*cam.scale); c.setLineDash([]); }
 }
@@ -1120,20 +1164,22 @@ function updateHUD(now){
   $('sporeBar').style.width=(100*clamp(spore.E/P.sporeE,0,1))+'%';
   if(!diag) return;
   const pos=diag.vort.filter(v=>v[2]>0).length, neg=diag.vort.length-pos;
-  const rows=[['魔素荷 Q',diag.Q.toFixed(1)],['場能量 E',diag.E.toFixed(1)],['暗魔素 +／−',pos+'／'+neg],
-    ['息孢能量',spore.E.toFixed(0)+'／'+P.sporeE],['息孢魔素荷',spore.Q.toFixed(0)+'／'+P.sporeQ],['淨付出',spore.spentE.toFixed(1)],['其中熱損',spore.heat.toFixed(1)],
-    ['背景 ρ₀',P.rho0.toFixed(2)],['時間',simT.toFixed(0)],['幀數',fps.toFixed(0)]];
-  if(selected&&!selected.fixed) rows.splice(3,0,['選取受力',Math.hypot(selected.fx,selected.fy).toFixed(2)]);
+  const E=U.E0, Qu=U.E0*U.T0;
+  const rows=[['魔素荷 Q',fmt(diag.Q*Qu)+' J·s'],['場能量 E',fmt(diag.E*E)+' J'],['暗魔素 +／−',pos+'／'+neg],
+    ['息孢能量',fmt(spore.E*E)+'／'+fmt(P.sporeE*E)+' J'],['息孢魔素荷',fmt(spore.Q*Qu)+'／'+fmt(P.sporeQ*Qu)+' J·s'],['淨付出',fmt(spore.spentE*E)+' J'],['其中熱損',fmt(spore.heat*E)+' J'],
+    ['背景 ρ₀',P.rho0.toFixed(2)],['時間',(simT*U.T0).toFixed(2)+' s'],['時間倍率',rateShown.toFixed(2)+'×'],['幀數',fps.toFixed(0)]];
+  if(selected&&!selected.fixed) rows.splice(3,0,['選取受力',fmt(Math.hypot(selected.fx,selected.fy)*U.F0)+' N']);
   $('hudGrid').innerHTML=rows.map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join('');
-  const el=$('objF'); if(el&&selected) el.textContent=Math.hypot(selected.fx,selected.fy).toFixed(2);
+  const el=$('objF'); if(el&&selected) el.textContent=fmt(Math.hypot(selected.fx,selected.fy)*U.F0)+' N';
   if(spore.empty&&spore.on&&!spore.warned){ spore.warned=true; toast('息孢耗盡：放開手指就會回滿',2000); }
 }
 
 /* ================= 啟動 ================= */
 function init(){
+  syncGrav();
   const glc=$('gl'),cpuc=$('cpu');
   if(!FORCE_CPU){ try{ eng=new GLEngine(glc,P.N); backend='WebGL2（顯卡）'; }catch(err){ console.warn('WebGL2 unavailable',err); eng=null; } }
-  if(!eng){ P.N=128; P.dx=0.8; P.sub=4; glc.hidden=true; cpuc.hidden=false; eng=new CPUEngine(cpuc,P.N); backend='CPU 備援（較慢）'; }
+  if(!eng){ P.N=128; P.dx=0.8; P.sub=4; SUBMAX=6; glc.hidden=true; cpuc.hidden=false; eng=new CPUEngine(cpuc,P.N); backend='CPU 備援（較慢）'; }
   if(innerWidth<=640){ $('hud').classList.add('collapsed'); $('hudToggle').textContent='展開'; }
   buildToolbar(); buildMenu(); setTool('select'); resize(); loadScene('sandbox');
   addEventListener('resize',resize);
@@ -1147,14 +1193,14 @@ function init(){
   $('bGrav').onclick=()=>{ gravOn=!gravOn; syncButtons(); };
   $('bMagic').onclick=()=>{ showMagic=!showMagic; syncButtons(); toast(showMagic?'顯示魔素':'隱藏魔素：只看物件（物理照常運作）'); };
   $('bUndo').onclick=undo;
-  $('bFormula').onclick=()=>{ const f=$('formula'); if(!f.classList.contains('show')) buildFormula(); f.classList.toggle('show'); $('bFormula').classList.toggle('on',f.classList.contains('show')); $('toolopts').classList.toggle('hideByFormula',f.classList.contains('show')); };
+  $('bFormula').onclick=()=>{ const f=$('formula'); if(!f.classList.contains('show')) buildFormula(); f.classList.toggle('show'); $('bFormula').classList.toggle('on',f.classList.contains('show')); $('toolopts').classList.toggle('hideByFormula',f.classList.contains('show')); $('settings').classList.remove('show'); fitCamera(); };
   $('bMenu').onclick=()=>{ buildMenu(); $('menu').classList.toggle('show'); };
   $('fileIn').onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ try{ loadSceneData(JSON.parse(t)); }catch(err){ toast('讀檔失敗'); } }); $('menu').classList.remove('show'); e.target.value=''; };
   $('hudHd').onclick=()=>{ const h=$('hud'); h.classList.toggle('collapsed'); $('hudToggle').textContent=h.classList.contains('collapsed')?'展開':'收合'; };
   addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); e.shiftKey?redo():undo(); } else if(e.key===' '&&e.target===document.body){ e.preventDefault(); running=!running; syncButtons(); } });
   booted=true; requestAnimationFrame(loop);
 }
-window.APP={P,spore,ptr,cam,LAYERS,SCENES,get bodies(){return bodies},set bodies(v){bodies=v},get eng(){return eng},get diag(){return diag},get simT(){return simT},
+window.APP={P,UNIT,U,spore,ptr,cam,LAYERS,SCENES,get bodies(){return bodies},set bodies(v){bodies=v},get eng(){return eng},get diag(){return diag},get simT(){return simT},
   get lastA(){return lastA},get lastS(){return lastS},brushFor,get running(){return running},set running(v){running=v},get showMagic(){return showMagic},set showMagic(v){showMagic=v},get tool(){return tool},
   loadScene,setTool,screenToWorld,makeBody,placePair,frameStep,refillSpore,saveData:()=>({bodies:bodies.map(serializeBody)}),loadSceneData};
 init();
