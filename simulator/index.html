@@ -777,7 +777,7 @@ const TOOLOPTS={
   kong:{params:['drvAmp','drvOmega','drvR'],hint:'按住：息孢在手指處放出頻率 ω 的定頻魔素（相位波），會傳到遠處。'},
   gou:{seg:['gouMode',[['barrier','勢壘'],['well','勢井']]],params:['gouS','gouR','tauW'],hint:'按住：息孢撐起勢壘（壓低魔素）或勢井（聚集魔素）；放開後依消散時間散去。'},
   hui:{seg:['huiMode',[['anneal','退火'],['unpin','解釘'],['damp','阻尼湮滅']]],params:['huiR','tauQ','melt'],hint:'按住：對附近暗魔素作用（候選機制）。退火的冷卻時間太短會反生暗魔素。'},
-  su:{params:['suD','suMove','suRamp','suTip','suWall','suChW'],hint:'先點空白處放下息孢（它會一直定在那裡）。再按住遠處的物件拖動：息孢沿導槽把魔素送過去，在物件四周撐起一圈濃魔素殼把它夾住，物件跟著手指走。導槽尖端以有限速度前進；位勢緩升緩降，放開時能量照實退回息孢。'},
+  su:{params:['suD','suMove','suRamp','suTip','suWall','suChW'],hint:'先點空白處放下息孢（它會一直定在那裡）。再按住遠處的物件拖動：息孢沿導槽把魔素送過去，在物件四周撐起一圈濃魔素殼把它夾住，物件跟著手指走。導槽尖端以有限速度前進；位勢緩升緩降；放開手指時息孢立刻回滿。'},
   cond:{params:['condOmega','condR'],hint:'場景佈置（不扣息孢）：按住刷出定頻魔素。'},
   pair:{params:['pairGap'],hint:'場景佈置：點一下放入一正一反兩個暗魔素（必須成對）。'},
   tear:{params:['tearR'],hint:'場景佈置：按住在局部快速撕裂，暗魔素依物理自然生成。'},
@@ -1021,7 +1021,7 @@ function onUp(e){
     if(w>1&&h>1){ pushUndo(); bodies.push(slab((x0+x1)/2,(y0+y1)/2,w,h)); } }
   endTool();
 }
-function endTool(){ if(su.grab) suRelease(); if(spore.on) refillSpore(); drag.body=null; ptr.down=false; ptr.start=null; ptr.id=null; spore.on=false; spore.target=null; }
+function endTool(){ if(su.grab){ suRelease(); refillSpore(); } if(spore.on) refillSpore(); drag.body=null; ptr.down=false; ptr.start=null; ptr.id=null; spore.on=false; spore.target=null; }
 
 /* ================= 每幀：工具、息孢記帳 ================= */
 function brushFor(dtf){
@@ -1099,7 +1099,7 @@ function suUpdate(dtf){
   }
   if(dtf>0){ if(su.grab&&su.held) su.amp=Math.min(1,su.amp+dtf/P.suRamp); else if(!su.grab) su.amp=Math.max(0,su.amp-dtf/P.suRamp); }
   const fade=su.grab?1:su.amp; // 放開後槽壁與殼一起緩降
-  if(!su.grab && su.amp<=0){ su.path=[]; su.tip=null; su.target=null; su.held=false; return suAccount(); }
+  if(!su.grab && su.amp<=0){ const was=!!su.tip; su.path=[]; su.tip=null; su.target=null; su.held=false; suAccount(); if(was) refillSpore(); return; }
   const N=P.N, dx=P.dx, hw=P.suChW/2, th=0.8, cx=su.tip[0], cy=su.tip[1], rIn=rTrap, rOut=rTrap+2;
   // 導槽兩側槽壁
   const pts=[...su.path.map(p=>[p[0],p[1],p[2]]),[cx,cy,simT]];
@@ -1126,7 +1126,9 @@ function suAccount(){
   const maint=P.maintK*Wabs*P.sub*P.dt*0.05;
   if(dE===0&&maint===0) return;
   // lend：撐勢井時場暫時借給息孢的能量可超過上限存著，撤除時要還回去
-  if(!sporePay(dE+maint,0,true)){ toast('息孢耗盡：位勢開始消散',2000); su.grab=false; }
+  if(!su.grab){ // 放開後息孢已回滿；撤除位勢的收支只記帳，不再動能量條
+    const e=dE+maint, c=e>0?e*(1+P.loss):e*(1-P.loss); spore.spentE+=c; spore.heat+=Math.abs(e)*P.loss; spore.E=P.sporeE; spore.empty=false;
+  } else if(!sporePay(dE+maint,0,true)){ toast('息孢耗盡：位勢開始消散',2000); su.grab=false; }
   if(su.target){ su.lift=su.target.m*P.grav*(su.target.y-su.y0); su.pay=spore.spentE-su.spent0; }
 }
 
