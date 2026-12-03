@@ -1170,7 +1170,9 @@ function onUp(e){
     if(w>1&&h>1){ pushUndo(); bodies.push(slab((x0+x1)/2,(y0+y1)/2,w,h)); } }
   endTool();
 }
-function endTool(){ if(su.grab){ suRelease(); refillSpore(); } if(spore.on) refillSpore(); drag.body=null; ptr.down=false; ptr.start=null; ptr.id=null; spore.on=false; spore.target=null; }
+function endTool(){
+  // 放開手指一律回滿：包含按住途中息孢已耗盡、位勢或線圈已斷電的情況
+  const wasSu=ptr.down&&tool==='su'; if(su.grab) suRelease(); if(wasSu||spore.on) refillSpore(); drag.body=null; ptr.down=false; ptr.start=null; ptr.id=null; spore.on=false; spore.target=null; }
 
 /* ================= 每幀：工具、息孢記帳 ================= */
 function brushFor(dtf){
