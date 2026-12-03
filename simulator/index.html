@@ -133,7 +133,7 @@ const P = {
   drvAmp:0.6, drvOmega:1.0, drvR:2.4,
   gouMode:'barrier', gouS:1.5, gouR:6,
   huiMode:'anneal', huiR:8,
-  suS:2.0, suR:5,
+  suD:2.5, suWall:1.2, suRamp:25, suTip:0.5, suMove:0.05, suChW:3.0,
   condOmega:1.0, condR:8,
   pairGap:6,
   tearR:10,
@@ -154,7 +154,7 @@ const U = {
 function syncGrav(){ P.grav=P.gravSI*U.T0*U.T0/UNIT.ell; }
 const CONV={ // 內部值 → 公制顯示
   len:{f:()=>UNIT.ell*100,u:'cm'}, time:{f:()=>U.T0,u:'s'}, hz:{f:()=>1/(2*Math.PI*U.T0),u:'Hz'}, rate:{f:()=>1/U.T0,u:'/s'},
-  dens:{f:()=>1000,u:'kg/m³'}, E:{f:()=>U.E0,u:'J'}, Q:{f:()=>U.E0*U.T0,u:'J·s'}, si:{f:()=>1,u:''}
+  dens:{f:()=>1000,u:'kg/m³'}, vel:{f:()=>UNIT.c,u:'m/s'}, E:{f:()=>U.E0,u:'J'}, Q:{f:()=>U.E0*U.T0,u:'J·s'}, si:{f:()=>1,u:''}
 };  // 一般物質的耦合；釘住場景另設較強耦合
 const LAYERS = { bg:true, active:true, dark:true, laws:true, scar:true, arrows:true, rings:true, phase:false };
 let showMagic = true;
@@ -215,13 +215,13 @@ void main(){
   vec4 s=at(c); vec2 psi=s.xy, pi=s.zw;
   vec2 lap=(at(c+ivec2(1,0)).xy+at(c-ivec2(1,0)).xy+at(c+ivec2(0,1)).xy+at(c-ivec2(0,1)).xy-4.*psi)/(dx*dx);
   vec4 a=texelFetch(A,c,0), b=texelFetch(B,c,0);
-  float rho=texelFetch(M,c,0).r;
+  vec2 mw=texelFetch(M,c,0).rg; float rho=mw.x;
   float r0=rho0*(1.-0.9*clamp(a.x,0.,1.));
   r0=mix(r0,-melt,max(a.z,b.y));
   float le=lam*(1.-a.w);
   float ge=gam+dampK*b.x;
   float s2=dot(psi,psi);
-  vec2 F=lap-(g*(s2-r0)+le*rho+a.y)*psi-ge*pi;
+  vec2 F=lap-(g*(s2-r0)+le*rho+a.y+mw.y)*psi-ge*pi;
   if(driveOn==1){ vec2 d=wrapv(vec2(c)+0.5-drive.xy); float f=exp(-dot(d,d)/(drive.z*drive.z)); F+=drive.w*f*vec2(cos(omega*t),-sin(omega*t)); }
   if(noise>0.) F+=noise*gauss(vec2(c)+seed)/sqrt(dt);
   pi+=dt*F; psi+=dt*pi;
@@ -264,7 +264,7 @@ void main(){
   float s2=dot(s.xy,s.xy);
   float j0=-2.*(s.x*s.w-s.y*s.z);
   ivec2 ci=clamp(ivec2(w/dx),ivec2(0),ivec2(N-1));
-  vec4 a=texelFetch(A,ci,0), b=texelFetch(B,ci,0); float rho=texelFetch(M,ci,0).r;
+  vec4 a=texelFetch(A,ci,0), b=texelFetch(B,ci,0); vec2 mw=texelFetch(M,ci,0).rg; float rho=mw.x; float wt=a.y+mw.y;
   vec3 col=vec3(0.035,0.045,0.07);
   if((flags&64)!=0){
     float th=atan(s.y,s.x);
@@ -278,7 +278,7 @@ void main(){
     }
     if((flags&8)!=0 && rho0>0.){
       float r0=rho0*(1.-0.9*clamp(a.x,0.,1.)); r0=mix(r0,-melt,max(a.z,b.y));
-      float ex=max(0.,r0-lam*rho/g-a.y/g);
+      float ex=max(0.,r0-lam*rho/g-wt/g);
       float def=clamp((ex-s2)/max(ex,1e-3),0.,1.);
       col=mix(col,vec3(0.45,0.10,0.58),smoothstep(0.35,0.85,def)*clamp(ex/ref,0.,1.)*0.9);
     }
@@ -287,8 +287,8 @@ void main(){
     float sc=camScale/12.;
     float h1=step(0.5,fract((gl_FragCoord.x+gl_FragCoord.y)/(10.*max(sc,0.6))));
     float h2=step(0.5,fract((gl_FragCoord.x-gl_FragCoord.y)/(10.*max(sc,0.6))));
-    col=mix(col,vec3(0.75,1.0,1.0),(0.12+0.30*h1)*clamp(a.y/1.5,0.,1.));
-    col=mix(col,vec3(1.0,0.45,0.95),(0.12+0.30*h2)*clamp(-a.y/1.5,0.,1.));
+    col=mix(col,vec3(0.75,1.0,1.0),(0.12+0.30*h1)*clamp(wt/1.5,0.,1.));
+    col=mix(col,vec3(1.0,0.45,0.95),(0.12+0.30*h2)*clamp(-wt/1.5,0.,1.));
     col+=vec3(0.16,0.16,0.18)*max(a.z,b.y);
     col+=vec3(0.02,0.12,0.06)*a.w;
     col+=vec3(0.02,0.05,0.14)*b.x;
@@ -307,7 +307,7 @@ class GLEngine{
     this.pStep=this.prog(STEP_FS); this.pAux=this.prog(AUX_FS); this.pShow=this.prog(SHOW_FS); this.pEdit=this.prog(EDIT_FS);
     this.vao=gl.createVertexArray();
     this.S=[this.tex(),this.tex()]; this.A=[this.tex(),this.tex()]; this.B=[this.tex(),this.tex()];
-    this.M=this.tex(null,true);
+    this.M=this.tex(null,'rg'); this.MW=new Float32Array(N*N*2);
     this.fS=this.S.map(t=>this.fbo([t]));
     this.fAB=[0,1].map(k=>this.fbo([this.A[k],this.B[k]]));
     this.cur=0; this.acur=0;
@@ -329,7 +329,8 @@ class GLEngine{
   u1i(p,n,v){ this.gl.uniform1i(this.loc(p,n),v); }
   tex(data,red){
     const gl=this.gl,t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t);
-    if(red) gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,this.N,this.N,0,gl.RED,gl.FLOAT,data||null);
+    if(red==='rg') gl.texImage2D(gl.TEXTURE_2D,0,gl.RG32F,this.N,this.N,0,gl.RG,gl.FLOAT,data||null);
+    else if(red) gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,this.N,this.N,0,gl.RED,gl.FLOAT,data||null);
     else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,this.N,this.N,0,gl.RGBA,gl.FLOAT,data||null);
     for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v);
     return t;
@@ -348,7 +349,7 @@ class GLEngine{
     if(A){ gl.bindTexture(gl.TEXTURE_2D,this.A[this.acur]); gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,N,N,gl.RGBA,gl.FLOAT,A); }
     if(B){ gl.bindTexture(gl.TEXTURE_2D,this.B[this.acur]); gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,N,N,gl.RGBA,gl.FLOAT,B); }
   }
-  setMatter(M){ const gl=this.gl; gl.bindTexture(gl.TEXTURE_2D,this.M); gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,this.N,this.N,gl.RED,gl.FLOAT,M); }
+  setMatter(M,Ws){ const gl=this.gl,o=this.MW; for(let n=0;n<this.N*this.N;n++){ o[2*n]=M[n]; o[2*n+1]=Ws?Ws[n]:0; } gl.bindTexture(gl.TEXTURE_2D,this.M); gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,this.N,this.N,gl.RG,gl.FLOAT,o); }
   aux(br){
     const gl=this.gl,p=this.pAux,nx=1-this.acur;
     gl.useProgram(p); gl.bindVertexArray(this.vao); gl.bindFramebuffer(gl.FRAMEBUFFER,this.fAB[nx]); gl.viewport(0,0,this.N,this.N);
@@ -398,11 +399,11 @@ class CPUEngine{
   constructor(canvas,N){
     this.N=N; this.canvas=canvas; this.ctx=canvas.getContext('2d');
     this.S=new Float32Array(N*N*4); this.S2=new Float32Array(N*N*4);
-    this.A=new Float32Array(N*N*4); this.B=new Float32Array(N*N*4); this.M=new Float32Array(N*N);
+    this.A=new Float32Array(N*N*4); this.B=new Float32Array(N*N*4); this.M=new Float32Array(N*N); this.Ws=new Float32Array(N*N);
     this.off=document.createElement('canvas'); this.off.width=N; this.off.height=N; this.octx=this.off.getContext('2d'); this.img=this.octx.createImageData(N,N);
   }
   upload(S,A,B){ if(S) this.S.set(S); if(A) this.A.set(A); if(B) this.B.set(B); }
-  setMatter(M){ this.M.set(M); }
+  setMatter(M,Ws){ this.M.set(M); if(Ws) this.Ws.set(Ws); else this.Ws.fill(0); }
   aux(br){
     const N=this.N,A=this.A,B=this.B,d=br.dtf,bd=br.bdt;
     const ew=Math.exp(-d/P.tauW);
@@ -437,7 +438,7 @@ class CPUEngine{
           const li=(S[(jr+ip)*4+1]+S[(jr+im)*4+1]+S[(jp+i)*4+1]+S[(jm+i)*4+1]-4*pq)/dx2;
           let r0=U.rho0*(1-0.9*Math.min(1,A[k])); const mt=Math.max(A[k+2],B[k+1]); r0=r0+(-U.melt-r0)*mt;
           const le=U.lam*(1-A[k+3]), ge=U.gam+U.dampK*B[k];
-          const s2=pr*pr+pq*pq, c=U.g*(s2-r0)+le*M[n2]+A[k+1];
+          const s2=pr*pr+pq*pq, c=U.g*(s2-r0)+le*M[n2]+A[k+1]+this.Ws[n2];
           let fr=lr-c*pr-ge*S[k+2], fi=li-c*pq-ge*S[k+3];
           if(U.driveOn){ const dd=wrapD(i+0.5-qx,N)**2+wrapD(j+0.5-qy,N)**2; const f=qA*Math.exp(-dd/(qR*qR)); fr+=f*cw; fi+=f*sw; }
           if(U.noise>0){ const u1=Math.max(Math.random(),1e-6),u2=Math.random(),rr=Math.sqrt(-2*Math.log(u1))*U.noise/Math.sqrt(dt); fr+=rr*Math.cos(6.2831853*u2); fi+=rr*Math.sin(6.2831853*u2); }
@@ -482,10 +483,10 @@ class CPUEngine{
           if(V.flags&2){ const q=clamp(s2/V.ref,0,1.5); r+=0.03*q; g+=0.075*q; b+=0.095*q; }
           if(V.flags&4){ const q=clamp(Math.abs(j0)/(2*V.ref)*0.9,0,1.2), e=0.5*clamp(s2/V.ref-1.05,0,1); r+=1.0*q+0.9*e; g+=0.78*q+0.7*e; b+=0.30*q+0.3*e; }
           if((V.flags&8)&&V.rho0>0){ let r0=V.rho0*(1-0.9*Math.min(1,A[k])); r0=r0+(-V.melt-r0)*Math.max(A[k+2],B[k+1]);
-            const ex=Math.max(0,r0-V.lam*M[n]/V.g-A[k+1]/V.g), def=clamp((ex-s2)/Math.max(ex,1e-3),0,1), q=smooth(0.35,0.85,def)*clamp(ex/V.ref,0,1)*0.9;
+            const ex=Math.max(0,r0-V.lam*M[n]/V.g-(A[k+1]+this.Ws[n])/V.g), def=clamp((ex-s2)/Math.max(ex,1e-3),0,1), q=smooth(0.35,0.85,def)*clamp(ex/V.ref,0,1)*0.9;
             r=r*(1-q)+0.45*q; g=g*(1-q)+0.10*q; b=b*(1-q)+0.58*q; }
         }
-        if(V.flags&16){ const w=A[k+1]; if(w>0){const q=0.3*clamp(w/1.5,0,1); r=r*(1-q)+0.75*q; g=g*(1-q)+q; b=b*(1-q)+q;} if(w<0){const q=0.3*clamp(-w/1.5,0,1); r=r*(1-q)+q; g=g*(1-q)+0.45*q; b=b*(1-q)+0.95*q;}
+        if(V.flags&16){ const w=A[k+1]+this.Ws[n]; if(w>0){const q=0.3*clamp(w/1.5,0,1); r=r*(1-q)+0.75*q; g=g*(1-q)+q; b=b*(1-q)+q;} if(w<0){const q=0.3*clamp(-w/1.5,0,1); r=r*(1-q)+q; g=g*(1-q)+0.45*q; b=b*(1-q)+0.95*q;}
           const m=Math.max(A[k+2],B[k+1]); r+=0.16*m; g+=0.16*m; b+=0.18*m; g+=0.12*A[k+3]; b+=0.14*B[k]; }
         if(V.flags&32){ const q=0.75*Math.min(1,A[k]); r=r*(1-q)+q; g=g*(1-q)+0.38*q; b=b*(1-q)+0.22*q; }
       }
@@ -650,7 +651,7 @@ function diagnose(S,A){
     for(let i=0;i<N;i++){ const n=jr+i,k=n*4,ip=(i+1)%N, re=S[k],im=S[k+1],pr=S[k+2],pq=S[k+3];
       Q+=-2*(re*pq-im*pr);
       const gx=(S[(jr+ip)*4]-re)**2+(S[(jr+ip)*4+1]-im)**2, gy=(S[(jp+i)*4]-re)**2+(S[(jp+i)*4+1]-im)**2;
-      E+=pr*pr+pq*pq+(gx+gy)/(dx*dx)+0.5*P.g*(s2[n]-r0)**2-Uvac+(P.lam*matter[n]+A[k+1])*s2[n]; } }
+      E+=pr*pr+pq*pq+(gx+gy)/(dx*dx)+0.5*P.g*(s2[n]-r0)**2-Uvac+(P.lam*matter[n]+A[k+1]+suW[n])*s2[n]; } }
   Q*=dA; E*=dA;
   const vort=[];
   if(r0>0){
@@ -660,7 +661,7 @@ function diagnose(S,A){
     const wa=a=>a-2*Math.PI*Math.round(a/(2*Math.PI));
     for(let j=0;j<N;j++){ const jp=((j+1)%N)*N, jr=j*N;
       for(let i=0;i<N;i++){ const ip=(i+1)%N,a=jr+i,b=jr+ip,c=jp+ip,d=jp+i;
-        const loc=Math.max(0,r0*(1-0.9*Math.min(1,A[a*4]))-P.lam*(1-A[a*4+3])*matter[a]/P.g-A[a*4+1]/P.g);
+        const loc=Math.max(0,r0*(1-0.9*Math.min(1,A[a*4]))-P.lam*(1-A[a*4+3])*matter[a]/P.g-(A[a*4+1]+suW[a])/P.g);
         if(loc<0.15*r0||box[a]<=0.05*loc) continue;
         const w=wa(th[b]-th[a])+wa(th[c]-th[b])+wa(th[d]-th[c])+wa(th[a]-th[d]);
         if(w>Math.PI) vort.push([(i+1)*dx,(j+1)*dx,1]); else if(w<-Math.PI) vort.push([(i+1)*dx,(j+1)*dx,-1]); } }
@@ -686,11 +687,11 @@ function diagnose(S,A){
 
 /* ================= 息孢（單顆，跟著手指） ================= */
 const spore={on:false,x:0,y:0,E:P.sporeE,Q:P.sporeQ,spentE:0,spentQ:0,heat:0,empty:false,target:null,warned:false};
-function sporePay(dE,dQ){
+function sporePay(dE,dQ,lend){
   // 場得到 dE、dQ：息孢付出 dE(1+L)；場把能量還給息孢時只回收 (1−L)。魔素荷照實增減。
   const costE=dE>0?dE*(1+P.loss):dE*(1-P.loss);
   if(costE>spore.E || dQ>spore.Q){ spore.empty=true; return false; }
-  spore.E=Math.min(P.sporeE,spore.E-costE); spore.Q=Math.min(P.sporeQ,spore.Q-dQ);
+  spore.E=lend?spore.E-costE:Math.min(P.sporeE,spore.E-costE); spore.Q=Math.min(P.sporeQ,spore.Q-dQ);
   spore.spentE+=costE; spore.heat+=Math.abs(dE)*P.loss;
   spore.spentQ+=dQ;
   return true;
@@ -750,7 +751,7 @@ function loadScene(k){
   const sc=SCENES[k].build();
   eng.upload(sc.S,sc.aux[0],sc.aux[1]); simT=0; frame=0; diag=null; lastS=null;
   matter=new Float32Array(P.N*P.N); idMap=new Int32Array(P.N*P.N);
-  rasterize(); eng.setMatter(matter);
+  rasterize(); suReset(); eng.setMatter(matter,suW);
   if(sc.after) sc.after();
   refillSpore(); spore.spentE=spore.spentQ=spore.heat=0;
   toast(SCENES[k].name+'：'+SCENES[k].note,5000);
@@ -776,7 +777,7 @@ const TOOLOPTS={
   kong:{params:['drvAmp','drvOmega','drvR'],hint:'按住：息孢在手指處放出頻率 ω 的定頻魔素（相位波），會傳到遠處。'},
   gou:{seg:['gouMode',[['barrier','勢壘'],['well','勢井']]],params:['gouS','gouR','tauW'],hint:'按住：息孢撐起勢壘（壓低魔素）或勢井（聚集魔素）；放開後依消散時間散去。'},
   hui:{seg:['huiMode',[['anneal','退火'],['unpin','解釘'],['damp','阻尼湮滅']]],params:['huiR','tauQ','melt'],hint:'按住：對附近暗魔素作用（候選機制）。退火的冷卻時間太短會反生暗魔素。'},
-  su:{params:['suS','suR'],hint:'按住物件後往外拖：息孢在物件朝手指那側撐起勢壘、另一側挖出勢井，物件被推向手指（物質往魔素稀薄處移動）。強度須大於重力才抬得起。'},
+  su:{params:['suD','suMove','suRamp','suTip','suWall','suChW'],hint:'先點空白處放下息孢（它會一直定在那裡）。再按住遠處的物件拖動：息孢沿導槽把魔素送過去，在物件四周撐起一圈濃魔素殼把它夾住，物件跟著手指走。導槽尖端以有限速度前進；位勢緩升緩降，放開時能量照實退回息孢。'},
   cond:{params:['condOmega','condR'],hint:'場景佈置（不扣息孢）：按住刷出定頻魔素。'},
   pair:{params:['pairGap'],hint:'場景佈置：點一下放入一正一反兩個暗魔素（必須成對）。'},
   tear:{params:['tearR'],hint:'場景佈置：按住在局部快速撕裂，暗魔素依物理自然生成。'},
@@ -787,7 +788,7 @@ const PARAM={
   drvAmp:{l:'強度',min:0.1,max:2,step:0.05}, drvOmega:{l:'頻率',min:0,max:3,step:0.01,c:'hz'}, drvR:{l:'範圍',min:0.8,max:8,step:0.2,c:'len'},
   gouS:{l:'強度',min:0.2,max:4,step:0.1}, gouR:{l:'半徑',min:2,max:20,step:0.5,c:'len'}, tauW:{l:'消散時間',min:0.5,max:30,step:0.5,c:'time'},
   huiR:{l:'半徑',min:2,max:25,step:0.5,c:'len'}, tauQ:{l:'冷卻時間',min:0.5,max:100,step:0.5,c:'time'}, melt:{l:'融化深度',min:0.1,max:2,step:0.05},
-  suS:{l:'強度',min:0.2,max:4,step:0.1}, suR:{l:'作用範圍',min:2,max:12,step:0.5,c:'len'},
+  suD:{l:'殼深',min:0.5,max:5,step:0.1}, suWall:{l:'槽壁強度',min:0.5,max:5,step:0.1}, suRamp:{l:'升降時間',min:2,max:100,step:1,c:'time'}, suTip:{l:'鋪槽速度',min:0.05,max:1,step:0.05,c:'vel'}, suMove:{l:'搬運速度',min:0.01,max:0.5,step:0.01,c:'vel'}, suChW:{l:'槽寬',min:1.5,max:6,step:0.5,c:'len'},
   condOmega:{l:'頻率',min:0.2,max:3,step:0.05,c:'hz'}, condR:{l:'半徑',min:2,max:25,step:0.5,c:'len'},
   pairGap:{l:'間距',min:2,max:20,step:0.5,c:'len'}, tearR:{l:'半徑',min:3,max:30,step:0.5,c:'len'}, scarW:{l:'粗細',min:0.5,max:5,step:0.1,c:'len'},
   rho0:{l:'背景 ρ₀',min:-1,max:2,step:0.05}, g:{l:'自作用 g',min:0.2,max:3,step:0.05}, lam:{l:'耦合 λ',min:0,max:2,step:0.05},
@@ -992,8 +993,8 @@ function onDown(e){
   else if(tool==='pair'){ const gap=P.pairGap/2; placePair(wx-gap,wy,wx+gap,wy); ptr.down=false; }
   else if(['kong','gou','hui','su'].includes(tool)){
     if(!running) toast('模擬暫停中，息孢不會釋放');
+    if(tool==='su'){ suDown(wx,wy); return; }
     spore.on=true; spore.x=wx; spore.y=wy; spore.target=null; spore.warned=false;
-    if(tool==='su'){ let t=hitBody(wx,wy); if(!t||t.fixed) t=nearestBody(wx,wy,6); spore.target=t; if(!t) toast('塑相需要先按住一個可動物件'); }
   }
 }
 function onMove(e){
@@ -1020,7 +1021,7 @@ function onUp(e){
     if(w>1&&h>1){ pushUndo(); bodies.push(slab((x0+x1)/2,(y0+y1)/2,w,h)); } }
   endTool();
 }
-function endTool(){ if(spore.on) refillSpore(); drag.body=null; ptr.down=false; ptr.start=null; ptr.id=null; spore.on=false; spore.target=null; }
+function endTool(){ if(su.grab) suRelease(); if(spore.on) refillSpore(); drag.body=null; ptr.down=false; ptr.start=null; ptr.id=null; spore.on=false; spore.target=null; }
 
 /* ================= 每幀：工具、息孢記帳 ================= */
 function brushFor(dtf){
@@ -1037,16 +1038,6 @@ function brushFor(dtf){
     else if(tool==='hui'){ const m={anneal:6,unpin:7,damp:8}[P.huiMode]; br={...br,x:cx,y:cy,r:P.huiR/dx,mode:m};
       const area=Math.PI*P.huiR**2, top=0.5*P.g*Math.max(P.rho0,0)**2, k={anneal:0.5*top,unpin:0.05,damp:0.05}[P.huiMode];
       if(!sporePay(k*area*dtf/40,0)) br.mode=0; }
-    else if(tool==='su' && spore.target){
-      // 塑相：手指側撐起勢壘、對側挖出勢井，物件被推向手指（物質往魔素稀薄處移動）
-      const b=spore.target; let ux=ptr.x-b.x, uy=ptr.y-b.y; const d=Math.hypot(ux,uy);
-      if(d>1e-3){ ux/=d; uy/=d;
-        const sup=(sx,sy)=>b.shape.type==='circle'?b.shape.r:Math.max(...worldVerts(b).map(([x,y])=>(x-b.x)*sx+(y-b.y)*sy));
-        const s=P.suS*Math.min(1,d/(bodyRadius(b)+2)), off=P.suR*0.45;
-        const h1=sup(ux,uy)+off, h2=sup(-ux,-uy)+off;
-        br={...br,x:(b.x+ux*h1)/dx,y:(b.y+uy*h1)/dx,r:P.suR/dx,mode:3,s};
-        br2={...br,x:(b.x-ux*h2)/dx,y:(b.y-uy*h2)/dx,mode:4,dtf:0};
-        if(!payW([br,br2])){ br.mode=0; br2=null; } } }
   }
   return {br,br2,drive};
 }
@@ -1073,6 +1064,72 @@ function driveAccount(drive,S,dtSpan,tNow){
   return [PE*dtSpan,PQ*dtSpan];
 }
 
+/* ================= 塑相：定點息孢＋導槽＋包覆殼 ================= */
+// 息孢定在 anchor。導槽尖端從 anchor 以有限速度沿路前進（槽壁沿尖端走過的路徑留下），到物件處撐起一圈濃魔素殼（環形勢井）把物件夾住。
+// 位勢一律緩升緩降；息孢照實付出或收回 ΣΔW·|ψ|²（有號），付出乘 (1+L)、收回乘 (1−L)。
+let suW=null, suWprev=null;
+const su={anchor:null, path:[], target:null, grab:false, held:false, amp:0, tip:null, offx:0, offy:0, y0:0, spent0:0, lift:0, pay:0};
+function suReset(){ const NN=P.N*P.N; suW=new Float32Array(NN); suWprev=new Float32Array(NN); su.anchor=null; su.path=[]; su.target=null; su.grab=false; su.held=false; su.amp=0; su.tip=null; }
+function suDown(wx,wy){
+  let t=hitBody(wx,wy); if(!t||t.fixed) t=nearestBody(wx,wy,3);
+  if(!t){ su.anchor=[wx,wy]; su.path=[]; su.tip=null; su.amp=0; toast('息孢定在這裡。接著按住遠處的物件拖動。'); ptr.down=false; return; }
+  if(!su.anchor){ toast('先點空白處放下息孢，再拖物件'); ptr.down=false; return; }
+  if(!running) toast('模擬暫停中，息孢不會作用');
+  su.target=t; su.grab=true; su.held=false; su.offx=t.x-wx; su.offy=t.y-wy; su.y0=t.y; su.spent0=spore.spentE; spore.warned=false;
+  if(!su.tip||su.amp<=0){ su.tip=[...su.anchor]; su.path=[[...su.anchor,simT]]; }
+}
+function suRelease(){ su.grab=false; }
+function distSeg(px,py,ax,ay,bx,by){ const ex=bx-ax,ey=by-ay,l2=ex*ex+ey*ey; const t=l2>0?clamp(((px-ax)*ex+(py-ay)*ey)/l2,0,1):0; return Math.hypot(px-ax-t*ex,py-ay-t*ey); }
+function suUpdate(dtf){
+  const NN=P.N*P.N; if(!suW||suW.length!==NN){ suW=new Float32Array(NN); suWprev=new Float32Array(NN); }
+  const tmp=suWprev; suWprev=suW; suW=tmp; suW.fill(0);
+  if(!su.anchor||!su.tip){ return suAccount(); }
+  const b=su.target, rTrap=b?bodyRadius(b)+0.7:3;
+  // 尖端移動：未夾住前朝物件中心，夾住後朝手指＋偏移；速度上限 suTip
+  if(dtf>0 && su.grab && b){
+    // 夾住後先等殼升滿才移動；尖端最多領先物件 2.5 個長度單位（殼拉不動時就等物件跟上）
+    let tx=b.x, ty=b.y;
+    if(su.held && su.amp>=1){ tx=ptr.x+su.offx; ty=ptr.y+su.offy; const lx=tx-b.x, ly=ty-b.y, ld=Math.hypot(lx,ly); if(ld>2.5){ tx=b.x+lx*2.5/ld; ty=b.y+ly*2.5/ld; } }
+    let dx=tx-su.tip[0], dy=ty-su.tip[1]; const d=Math.hypot(dx,dy), step=(su.held?P.suMove:P.suTip)*dtf;
+    if(d>step){ dx*=step/d; dy*=step/d; } su.tip[0]+=dx; su.tip[1]+=dy;
+    const last=su.path[su.path.length-1]; if(Math.hypot(su.tip[0]-last[0],su.tip[1]-last[1])>1.2) su.path.push([su.tip[0],su.tip[1],simT]);
+    if(!su.held && Math.hypot(b.x-su.tip[0],b.y-su.tip[1])<0.6){ su.held=true; su.offx=b.x-ptr.x; su.offy=b.y-ptr.y; }
+    // 已鋪好的槽壁不移動（移動位勢會輻射損耗）；尖端走回舊路時剪掉迴圈
+    for(let k=0;k<su.path.length-3;k++){ const q=su.path[k]; if(Math.hypot(q[0]-su.tip[0],q[1]-su.tip[1])<1.0){ su.path.length=k+1; break; } }
+  }
+  if(dtf>0){ if(su.grab&&su.held) su.amp=Math.min(1,su.amp+dtf/P.suRamp); else if(!su.grab) su.amp=Math.max(0,su.amp-dtf/P.suRamp); }
+  const fade=su.grab?1:su.amp; // 放開後槽壁與殼一起緩降
+  if(!su.grab && su.amp<=0){ su.path=[]; su.tip=null; su.target=null; su.held=false; return suAccount(); }
+  const N=P.N, dx=P.dx, hw=P.suChW/2, th=0.8, cx=su.tip[0], cy=su.tip[1], rIn=rTrap, rOut=rTrap+2;
+  // 導槽兩側槽壁
+  const pts=[...su.path.map(p=>[p[0],p[1],p[2]]),[cx,cy,simT]];
+  for(let k=0;k<pts.length-1;k++){
+    const [ax,ay,ta]=pts[k],[bx,by]=pts[k+1]; const age=Math.min(1,(simT-ta)/P.suRamp)*fade;
+    const pad=hw+th+0.5, i0=Math.max(0,Math.floor((Math.min(ax,bx)-pad)/dx)), i1=Math.min(N-1,Math.ceil((Math.max(ax,bx)+pad)/dx)), j0=Math.max(0,Math.floor((Math.min(ay,by)-pad)/dx)), j1=Math.min(N-1,Math.ceil((Math.max(ay,by)+pad)/dx));
+    for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const px=(i+.5)*dx, py=(j+.5)*dx; if(Math.hypot(px-cx,py-cy)<rOut+0.5) continue;
+      let dmin=1e9; for(let q=Math.max(0,k-1);q<=Math.min(pts.length-2,k+1);q++) dmin=Math.min(dmin,distSeg(px,py,pts[q][0],pts[q][1],pts[q+1][0],pts[q+1][1]));
+      if(dmin>=hw && dmin<=hw+th){ const n=j*N+i, w=P.suWall*age*(1-smooth(hw+th-0.3,hw+th,dmin))*smooth(hw,hw+0.3,dmin); if(w>suW[n]) suW[n]=w; } }
+  }
+  // 包覆殼（環形勢井），在導槽出口處開一個缺口讓魔素進來
+  const A=b&&su.held?su.amp:(b?0:0);
+  if(A>0){ const R=Math.ceil((rOut+1.5)/dx), ci=Math.floor(cx/dx), cj=Math.floor(cy/dx);
+    for(let dj=-R;dj<=R;dj++) for(let di=-R;di<=R;di++){ const i=ci+di,j=cj+dj; if(i<0||j<0||i>=N||j>=N) continue;
+      const r=Math.hypot((i+.5)*dx-cx,(j+.5)*dx-cy); const f=smooth(rIn-1,rIn+0.5,r)*(1-smooth(rOut-0.5,rOut+1,r)); if(f<=0) continue;
+      const n=j*N+i; suW[n]=Math.min(suW[n],-P.suD*A*f); } }
+  return suAccount();
+}
+function suAccount(){
+  // 有號記帳：場得到 ΣΔW|ψ|² dA（固定此刻的 ψ）
+  if(!lastS){ return; } const NN=P.N*P.N, dA=P.dx*P.dx; let dE=0, Wabs=0;
+  let dSh=0; for(let n=0;n<NN;n++){ const d=suW[n]-suWprev[n]; if(d){ const e=d*(lastS[n*4]**2+lastS[n*4+1]**2)*dA; dE+=e; if(suW[n]<0||suWprev[n]<0) dSh+=e; } if(suW[n]) Wabs+=Math.abs(suW[n])*dA; }
+  su.dShell=(su.dShell||0)+dSh; su.dWall=(su.dWall||0)+dE-dSh;
+  const maint=P.maintK*Wabs*P.sub*P.dt*0.05;
+  if(dE===0&&maint===0) return;
+  // lend：撐勢井時場暫時借給息孢的能量可超過上限存著，撤除時要還回去
+  if(!sporePay(dE+maint,0,true)){ toast('息孢耗盡：位勢開始消散',2000); su.grab=false; }
+  if(su.target){ su.lift=su.target.m*P.grav*(su.target.y-su.y0); su.pay=spore.spentE-su.spent0; }
+}
+
 /* ================= 主迴圈 ================= */
 function frameStep(){
   const live=running||stepOnce;
@@ -1082,7 +1139,7 @@ function frameStep(){
     if(drag.body){ const tx=ptr.x+drag.ox, ty=ptr.y+drag.oy; drag.body.vx=(tx-drag.body.x)/dtf; drag.body.vy=(ty-drag.body.y)/dtf; drag.body.x=tx; drag.body.y=ty; }
     const nsub=Math.max(4,Math.ceil(dtf/0.4)); for(let s=0;s<nsub;s++) physicsStep(dtf/nsub);
   } else if(drag.body){ drag.body.x=ptr.x+drag.ox; drag.body.y=ptr.y+drag.oy; }
-  rasterize(); eng.setMatter(matter);
+  rasterize(); suUpdate(dtf); eng.setMatter(matter,suW);
   const {br,br2,drive}=brushFor(dtf);
   eng.aux(br); if(br2) eng.aux(br2);
   if(live){
@@ -1152,10 +1209,15 @@ function drawOverlay(){
       c.fillStyle=gr; c.beginPath(); c.arc(x,y,r*1.8,0,Math.PI*2); c.fill(); }
     c.lineWidth=3*dpr; c.strokeStyle='rgba(255,255,255,.25)'; c.beginPath(); c.arc(x,y,r*1.4,0,Math.PI*2); c.stroke();
     c.strokeStyle=spore.empty?'#ff7b6b':'#7fd1b9'; c.beginPath(); c.arc(x,y,r*1.4,-Math.PI/2,-Math.PI/2+frac*Math.PI*2); c.stroke();
-    if(tool==='su'&&spore.target){ c.setLineDash([5*dpr,5*dpr]); c.strokeStyle='rgba(255,255,255,.5)'; c.lineWidth=1.5*dpr; c.beginPath(); c.moveTo(X(spore.target.x),Y(spore.target.y)); c.lineTo(x,y); c.stroke(); c.setLineDash([]); }
   }
-  if(ptr.hx!==undefined && ['gou','hui','cond','tear','scar','kong','su'].includes(tool)){
-    const rr={gou:P.gouR,hui:P.huiR,cond:P.condR,tear:P.tearR,scar:P.scarW,kong:P.drvR,su:P.suR}[tool];
+  if(su.anchor&&(tool==='su'||su.tip)){
+    const x=X(su.anchor[0]), y=Y(su.anchor[1]), r=9*dpr, frac=clamp(spore.E/P.sporeE,0,1);
+    if(su.tip&&su.path.length){ c.strokeStyle='rgba(180,240,255,.55)'; c.lineWidth=1.5*dpr; c.setLineDash([3*dpr,4*dpr]); c.beginPath(); c.moveTo(x,y); for(const p of su.path) c.lineTo(X(p[0]),Y(p[1])); c.lineTo(X(su.tip[0]),Y(su.tip[1])); c.stroke(); c.setLineDash([]); }
+    if(showMagic){ const gr=c.createRadialGradient(x,y,0,x,y,r*1.8); gr.addColorStop(0,'rgba(255,240,180,.95)'); gr.addColorStop(1,'rgba(255,240,180,0)'); c.fillStyle=gr; c.beginPath(); c.arc(x,y,r*1.8,0,Math.PI*2); c.fill(); }
+    c.lineWidth=3*dpr; c.strokeStyle=spore.empty?'#ff7b6b':'#7fd1b9'; c.beginPath(); c.arc(x,y,r*1.4,-Math.PI/2,-Math.PI/2+frac*Math.PI*2); c.stroke();
+  }
+  if(ptr.hx!==undefined && ['gou','hui','cond','tear','scar','kong'].includes(tool)){
+    const rr={gou:P.gouR,hui:P.huiR,cond:P.condR,tear:P.tearR,scar:P.scarW,kong:P.drvR}[tool];
     c.strokeStyle='rgba(255,255,255,.3)'; c.lineWidth=1*dpr; c.beginPath(); c.arc(X(ptr.hx),Y(ptr.hy),rr*cam.scale,0,Math.PI*2); c.stroke(); }
   if(tool==='terrain'&&ptr.down&&ptr.start){ const [x0,y0]=ptr.start; c.strokeStyle='#f0b86e'; c.setLineDash([6*dpr,4*dpr]); c.lineWidth=1.5*dpr; c.strokeRect(X(Math.min(x0,ptr.x)),Y(Math.max(y0,ptr.y)),Math.abs(ptr.x-x0)*cam.scale,Math.abs(ptr.y-y0)*cam.scale); c.setLineDash([]); }
 }
@@ -1168,6 +1230,7 @@ function updateHUD(now){
   const rows=[['魔素荷 Q',fmt(diag.Q*Qu)+' J·s'],['場能量 E',fmt(diag.E*E)+' J'],['暗魔素 +／−',pos+'／'+neg],
     ['息孢能量',fmt(spore.E*E)+'／'+fmt(P.sporeE*E)+' J'],['息孢魔素荷',fmt(spore.Q*Qu)+'／'+fmt(P.sporeQ*Qu)+' J·s'],['淨付出',fmt(spore.spentE*E)+' J'],['其中熱損',fmt(spore.heat*E)+' J'],
     ['背景 ρ₀',P.rho0.toFixed(2)],['時間',(simT*U.T0).toFixed(2)+' s'],['時間倍率',rateShown.toFixed(2)+'×'],['幀數',fps.toFixed(0)]];
+  if(su.target||su.tip) rows.splice(3,0,['抬升功 mgΔz',fmt(su.lift*E)+' J'],['塑相淨付出',fmt(su.pay*E)+' J']);
   if(selected&&!selected.fixed) rows.splice(3,0,['選取受力',fmt(Math.hypot(selected.fx,selected.fy)*U.F0)+' N']);
   $('hudGrid').innerHTML=rows.map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join('');
   const el=$('objF'); if(el&&selected) el.textContent=fmt(Math.hypot(selected.fx,selected.fy)*U.F0)+' N';
@@ -1200,7 +1263,7 @@ function init(){
   addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); e.shiftKey?redo():undo(); } else if(e.key===' '&&e.target===document.body){ e.preventDefault(); running=!running; syncButtons(); } });
   booted=true; requestAnimationFrame(loop);
 }
-window.APP={P,UNIT,U,spore,ptr,cam,LAYERS,SCENES,get bodies(){return bodies},set bodies(v){bodies=v},get eng(){return eng},get diag(){return diag},get simT(){return simT},
+window.APP={P,UNIT,U,spore,su,suDown,suRelease,ptr,cam,LAYERS,SCENES,get bodies(){return bodies},set bodies(v){bodies=v},get eng(){return eng},get diag(){return diag},get simT(){return simT},
   get lastA(){return lastA},get lastS(){return lastS},brushFor,get running(){return running},set running(v){running=v},get showMagic(){return showMagic},set showMagic(v){showMagic=v},get tool(){return tool},
   loadScene,setTool,screenToWorld,makeBody,placePair,frameStep,refillSpore,saveData:()=>({bodies:bodies.map(serializeBody)}),loadSceneData};
 init();
