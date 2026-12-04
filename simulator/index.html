@@ -92,7 +92,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 </div>
 
 <div id="titlebar" class="float">
-  <h1>光芽之夢<small>魔素模擬器 v0.2.10</small></h1>
+  <h1>光芽之夢<small>魔素模擬器 v0.2.11</small></h1>
   <p>即使世界早已荒蕪，那些未曾被聽見的願望，仍會在某個角落，悄悄長出微光。</p>
 </div>
 
@@ -141,7 +141,7 @@ const P = {
   pairGap:6,
   tearR:10,
   scarMode:'draw', scarW:2.0,
-  newSize:8, newDensity:1.5, newMat:'stone', newFixed:false,
+  newSize:8, newDensity:1.5, newMat:'stone', newFixed:false, newAxle:true, newMotor:false,
   coilN:200, coilR:0.8, coilImax:100, coilPM:340, magBr:1.0, magHc:40000, magHz:3, extPower:true, ctrlW:2, magHover:1, magAcc:0.5
 };
 const WORLD = { ef:1.0, wd:-0.5 };
@@ -513,7 +513,14 @@ function makeShape(kind,size){
   if(kind==='box') return {type:'poly',verts:[[-size/2,-size/2],[size/2,-size/2],[size/2,size/2],[-size/2,size/2]]};
   if(kind==='plate'){ const h=size/10; return {type:'poly',verts:[[-size/2,-h],[size/2,-h],[size/2,h],[-size/2,h]]}; }
   if(kind==='tri'){ const h=size*Math.sqrt(3)/2; return {type:'poly',verts:[[-size/2,-h/3],[size/2,-h/3],[0,2*h/3]]}; }
+  if(kind==='gear'){ // 齒距固定 GEAR_P，齒數由直徑取整；碰撞當成外圓，寫入物質場與畫圖照齒形
+    const z=Math.max(8,Math.round(Math.PI*size/GEAR_P)), rp=z*GEAR_P/(2*Math.PI), ad=0.35*GEAR_P;
+    return {type:'circle',r:rp+ad,gear:{z,rp,ro:rp+ad,rr:rp-ad}}; }
 }
+const GEAR_P=2.0; // 齒距 2ℓ（預設 10 cm）：齒寬約一個魔素核寬，鑄模殼才咬得住
+function gearR(g,th){ // 齒形：齒頂、齒根各佔齒距約三成，中間直線過渡；節圓上齒寬 0.48 齒距、留一點側隙
+  const s=th*g.z/(2*Math.PI), f=s-Math.floor(s), d=Math.min(f,1-f), t=clamp((d-0.14)/0.20,0,1); return g.ro+(g.rr-g.ro)*t; }
+function inGear(b,px,py){ const g=b.shape.gear, dx=px-b.x, dy=py-b.y, r=Math.hypot(dx,dy); if(r<=g.rr) return true; if(r>g.ro) return false; return r<=gearR(g,Math.atan2(dy,dx)-b.a); }
 function polyMass(verts,density){
   let A=0,I=0;
   for(let i=0;i<verts.length;i++){
@@ -524,14 +531,15 @@ function polyMass(verts,density){
 }
 function makeBody(o){
   const b={id:o.id||nextId++, kind:o.kind, size:o.size, shape:o.shape||makeShape(o.kind,o.size), x:o.x, y:o.y, a:o.a||0, vx:o.vx||0, vy:o.vy||0, w:o.w||0,
-    density:o.density??1.5, mat:o.mat||null, magd:!!o.magd, fric:o.fric??0.5, rest:o.rest??0.2, fixed:!!o.fixed, linkTo:o.linkTo||null, linkD:o.linkD||0, fx:0, fy:0, tq:0, mfx:0, mfy:0, mtq:0, cells:[]};
+    density:o.density??1.5, mat:o.mat||null, magd:!!o.magd, fric:o.fric??0.5, rest:o.rest??0.2, fixed:!!o.fixed, linkTo:o.linkTo||null, linkD:o.linkD||0, axle:!!o.axle, motor:o.motor?{...o.motor}:null, mImp:0, mTq:0, mPow:0, mE:0, fx:0, fy:0, tq:0, mfx:0, mfy:0, mtq:0, cells:[]};
   if(b.id>=nextId) nextId=b.id+1;
   updateMass(b); return b;
 }
 function updateMass(b){
-  if(b.shape.type==='circle'){ b.area=Math.PI*b.shape.r**2; b.m=b.area*b.density; b.I=0.5*b.m*b.shape.r**2; }
+  if(b.shape.gear){ const r=b.shape.gear.rp; b.area=Math.PI*r*r; b.m=b.area*b.density; b.I=0.5*b.m*r*r; }
+  else if(b.shape.type==='circle'){ b.area=Math.PI*b.shape.r**2; b.m=b.area*b.density; b.I=0.5*b.m*b.shape.r**2; }
   else { const q=polyMass(b.shape.verts,b.density); b.area=q.area; b.m=q.m; b.I=q.I; }
-  b.im=b.fixed?0:1/b.m; b.iI=b.fixed?0:1/b.I;
+  b.im=(b.fixed||b.axle)?0:1/b.m; b.iI=b.fixed?0:1/b.I; // 裝軸：軸在牆上，只能轉
 }
 function worldVerts(b){ const c=Math.cos(b.a),s=Math.sin(b.a); return b.shape.verts.map(([x,y])=>[b.x+c*x-s*y,b.y+s*x+c*y]); }
 function bodyRadius(b){ return b.shape.type==='circle'?b.shape.r:Math.max(...b.shape.verts.map(([x,y])=>Math.hypot(x,y))); }
@@ -585,20 +593,37 @@ function polyPoly(A,B){
   if(!pts.length) return null;
   return {n:flip?[-nx,-ny]:[nx,ny],pts};
 }
+let meshes=[], meshKeys=new Set();
+function updateMeshes(){ // 兩個裝軸（或固定）的齒輪中心距等於節圓半徑和時自動咬合，第一次咬合時把其中一個轉到對齒
+  const gs=bodies.filter(b=>b.shape.gear&&(b.axle||b.fixed)), keep=[], keys=new Set(), TAU=2*Math.PI, frac=x=>x-Math.floor(x);
+  for(let i=0;i<gs.length;i++) for(let j=i+1;j<gs.length;j++){ const A=gs[i],B=gs[j]; if(A.fixed&&B.fixed) continue;
+    const ga=A.shape.gear, gb=B.shape.gear, d=Math.hypot(B.x-A.x,B.y-A.y), key=A.id+'-'+B.id, old=meshes.find(m=>m.key===key&&m.A===A&&m.B===B);
+    if(Math.abs(d-(ga.rp+gb.rp))>(old?0.9:0.5)) continue;
+    if(old){ old.ra=ga.rp; old.rb=gb.rp; keep.push(old); keys.add(key); continue; }
+    const phi=Math.atan2(B.y-A.y,B.x-A.x), mv=(B.fixed||B===drag.body)?A:B, ot=mv===A?B:A;
+    const phO=mv===B?phi:phi+Math.PI, phM=phO+Math.PI, sO=frac((phO-ot.a)*ot.shape.gear.z/TAU), per=TAU/mv.shape.gear.z, base=phM-(0.5-sO)*per;
+    mv.a=base+Math.round((mv.a-base)/per)*per;
+    keep.push({key,A,B,ra:ga.rp,rb:gb.rp,C:ga.rp*A.a+gb.rp*B.a}); keys.add(key); }
+  meshes=keep; meshKeys=keys;
+}
+function physicsSpan(T){ if(T<=0) return; updateMeshes(); const nsub=Math.max(4,Math.ceil(T/0.4)); for(let s=0;s<nsub;s++) physicsStep(T/nsub); }
 function physicsStep(h){
   const g=gravOn?P.grav:0; magStep(h);
   for(const b of bodies){ if(b.fixed||b===drag.body) continue;
-    b.vx+=(b.fx+b.mfx)*b.im*h; b.vy+=((b.fy+b.mfy)*b.im-g)*h; b.w+=(b.tq+b.mtq)*b.iI*h;
-    const dmp=Math.exp(-P.airDrag*h); b.vx*=dmp; b.vy*=dmp; b.w*=dmp; }
+    b.vx+=(b.fx+b.mfx)*b.im*h; b.vy+=((b.fy+b.mfy)*b.im-g)*h; b.w+=(b.tq+(b.tqK&&su.held&&su.target===b&&b.axle?b.tqK*clamp(b.a-b.tqA,-b.tqR,b.tqR):0)+b.mtq)*b.iI*h;
+    const dmp=Math.exp(-P.airDrag*h); b.vx*=dmp; b.vy*=dmp; b.w*=dmp;
+    if(b.axle){ b.vx=0; b.vy=0; } }
+  for(const b of bodies) b.mImp=0;
   const contacts=[];
   for(let i=0;i<bodies.length;i++) for(let j=i+1;j<bodies.length;j++){
-    const A=bodies[i],B=bodies[j]; if(A.im===0&&B.im===0&&A!==drag.body&&B!==drag.body) continue;
+    const A=bodies[i],B=bodies[j]; if(A.im===0&&B.im===0&&A.iI===0&&B.iI===0&&A!==drag.body&&B!==drag.body) continue;
+    if(meshKeys.has(A.id+'-'+B.id)||meshKeys.has(B.id+'-'+A.id)) continue; // 咬合的齒輪由咬合約束處理
     if(Math.hypot(A.x-B.x,A.y-B.y)>bodyRadius(A)+bodyRadius(B)) continue;
     const c=collide(A,B); if(c){ c.A=A; c.B=B; contacts.push(c); }
   }
   const imOf=b=>b===drag.body?0:b.im, iIOf=b=>b===drag.body?0:b.iI;
   for(const c of contacts){ c.p=c.pts.map(([x,y,d])=>({x,y,d,jn:0,jt:0})); c.mu=Math.sqrt(c.A.fric*c.B.fric); c.e=Math.max(c.A.rest,c.B.rest); }
-  for(let it=0;it<12;it++) for(const c of contacts){
+  for(let it=0;it<12;it++){ for(const c of contacts){
     const A=c.A,B=c.B,[nx,ny]=c.n,tx=-ny,ty=nx, ima=imOf(A),imb=imOf(B),iia=iIOf(A),iib=iIOf(B);
     for(const p of c.p){
       const rax=p.x-A.x,ray=p.y-A.y,rbx=p.x-B.x,rby=p.y-B.y;
@@ -612,8 +637,18 @@ function physicsStep(h){
       let dt2=-vt/kt; const oldt=p.jt; p.jt=clamp(oldt+dt2,-c.mu*p.jn,c.mu*p.jn); dt2=p.jt-oldt;
       applyImp(A,B,tx*dt2,ty*dt2,rax,ray,rbx,rby,ima,imb,iia,iib);
     }
+    }
+    // 齒輪咬合：r₁ω₁＋r₂ω₂＝0（外嚙合反向轉）
+    for(const m of meshes){ const ia=iIOf(m.A), ib=iIOf(m.B), k=m.ra*m.ra*ia+m.rb*m.rb*ib; if(k<=0) continue;
+      const lam=-(m.ra*m.A.w+m.rb*m.B.w)/k; m.A.w+=ia*m.ra*lam; m.B.w+=ib*m.rb*lam; }
+    // 馬達：朝目標轉速出力，扭矩不超過上限（堵轉時就停在上限）
+    for(const b of bodies){ const mo=b.motor; if(!mo||!mo.on||b.fixed||b===drag.body||!b.iI) continue;
+      const wt=mo.rpm*Math.PI/30*U.T0, jmax=mo.tq/U.E0*h, old=b.mImp; b.mImp=clamp(old+(wt-b.w)/b.iI,-jmax,jmax); b.w+=(b.mImp-old)*b.iI; }
   }
   for(const b of bodies){ if(b.fixed||b===drag.body) continue; b.x+=b.vx*h; b.y+=b.vy*h; b.a+=b.w*h; }
+  for(const m of meshes){ const ia=iIOf(m.A), ib=iIOf(m.B), k=m.ra*m.ra*ia+m.rb*m.rb*ib; if(k<=0) continue;
+    const err=m.ra*m.A.a+m.rb*m.B.a-m.C; m.A.a-=ia*m.ra*err/k*0.5; m.B.a-=ib*m.rb*err/k*0.5; }
+  for(const b of bodies) if(b.motor){ b.mTq=b.mImp/h*U.E0; b.mPow=b.mTq*b.w/U.T0; if(running) b.mE+=Math.max(0,b.mPow)*h*U.T0; }
   for(const c of contacts){ const A=c.A,B=c.B,ima=imOf(A),imb=imOf(B),sum=ima+imb; if(sum<=0) continue;
     let dmax=0; for(const p of c.p) dmax=Math.max(dmax,p.d); const corr=Math.max(0,dmax-0.02)*0.5/sum;
     A.x-=c.n[0]*corr*ima; A.y-=c.n[1]*corr*ima; B.x+=c.n[0]*corr*imb; B.y+=c.n[1]*corr*imb; }
@@ -637,23 +672,47 @@ function applyImp(A,B,jx,jy,rax,ray,rbx,rby,ima,imb,iia,iib){
 }
 // 把物件畫進物質密度場（每格 2×2 取樣，邊緣較平滑）
 let matter=null, idMap=null;
-const OFF2=[[0.25,0.25],[0.75,0.25],[0.25,0.75],[0.75,0.75]], OFF4=[]; for(let a=0;a<4;a++) for(let c=0;c<4;c++) OFF4.push([(a+0.5)/4,(c+0.5)/4]);
+const OFF2=[[0.25,0.25],[0.75,0.25],[0.25,0.75],[0.75,0.75]];
+function sdLocal(b,lx,ly){ // 物件座標下到邊界的近似有號距離（外正內負）
+  const sh=b.shape;
+  if(sh.type==='circle'){ const r=Math.hypot(lx,ly); if(!sh.gear) return r-sh.r;
+    const g=sh.gear, s=Math.atan2(ly,lx)*g.z/(2*Math.PI), f=s-Math.floor(s), d=Math.min(f,1-f), dl=0.34-0.20*clamp((r-g.rr)/(g.ro-g.rr),0,1);
+    return Math.min(r-g.rr, Math.max(r-g.ro,(d-dl)*2*Math.PI*r/g.z*0.96)); }
+  const v=sh.verts; let m=-1e9; for(let k=0;k<v.length;k++){ const [x1,y1]=v[k],[x2,y2]=v[(k+1)%v.length], ex=x2-x1, ey=y2-y1, l=Math.hypot(ex,ey); m=Math.max(m,((lx-x1)*ey-(ly-y1)*ex)/l); } return m;
+}
+function covIter(b,a,fn){ // 對物件附近每格呼叫 fn(n,覆蓋率)；覆蓋率由格心到邊界的有號距離線性過渡一格，物件移動時連續變化、不跳階
+  const N=P.N, dx=P.dx, R=bodyRadius(b)/dx+1.5, ci=b.x/dx, cj=b.y/dx, c=Math.cos(-a), sn=Math.sin(-a);
+  const i0=Math.max(0,Math.floor(ci-R)), i1=Math.min(N-1,Math.ceil(ci+R)), j0=Math.max(0,Math.floor(cj-R)), j1=Math.min(N-1,Math.ceil(cj+R));
+  for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){ const qx=(i+0.5)*dx-b.x, qy=(j+0.5)*dx-b.y, cov=clamp(0.5-sdLocal(b,c*qx-sn*qy,sn*qx+c*qy)/dx,0,1); if(cov>0) fn(j*N+i,cov); }
+}
+let rasterCache=null;
 function rasterize(){
-  const N=P.N,dx=P.dx; matter.fill(0); idMap.fill(0);
-  // 會動的物件用 4×4 取樣：2×2 取樣時物件每跨過四分之一格，排斥場就跳一階，跳階會把能量灌進物件（v0.2.10 實測：魔素矩場景 6 秒多出約 20 J）
-  bodies.forEach((b,bi)=>{ const off=b.fixed?OFF2:OFF4;
-    b.cells=[]; const R=bodyRadius(b)/dx+1, ci=b.x/dx, cj=b.y/dx;
+  const N=P.N,dx=P.dx;
+  // 固定物件（地面、牆、地形）不會動：結果快取起來，拆段時每段只重畫會動的物件
+  const key=N+'|'+bodies.map(b=>b.fixed?b.id+':'+b.x+':'+b.y+':'+b.a+':'+b.size+':'+b.density:b.id).join(';');
+  if(rasterCache&&rasterCache.key===key&&rasterCache.m.length===matter.length){ matter.set(rasterCache.m); idMap.set(rasterCache.id); rasterMoving(); return; }
+  matter.fill(0); idMap.fill(0);
+  // 會動的物件用連續覆蓋率（v0.2.11）：2×2 或 4×4 取樣時物件每跨過一個取樣點，排斥場就跳一階，跳階會把能量灌進物件（v0.2.10 實測魔素矩場景 6 秒多出約 20 J；轉動的齒輪更明顯）
+  bodies.forEach((b,bi)=>{
+    if(!b.fixed) return;
+    b.cells=[];
+    const R=bodyRadius(b)/dx+1, ci=b.x/dx, cj=b.y/dx;
     const i0=Math.max(0,Math.floor(ci-R)), i1=Math.min(N-1,Math.ceil(ci+R)), j0=Math.max(0,Math.floor(cj-R)), j1=Math.min(N-1,Math.ceil(cj+R));
     const wv=b.shape.type==='poly'?worldVerts(b):null;
     for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){
       let cov=0;
-      for(const [ox,oy] of off){ const px=(i+ox)*dx, py=(j+oy)*dx;
-        if(b.shape.type==='circle'){ if(Math.hypot(px-b.x,py-b.y)<=b.shape.r) cov++; }
+      for(const [ox,oy] of OFF2){ const px=(i+ox)*dx, py=(j+oy)*dx;
+        if(b.shape.type==='circle'){ if(Math.hypot(px-b.x,py-b.y)<=b.shape.r&&(!b.shape.gear||inGear(b,px,py))) cov++; }
         else { let ins=true; for(let k=0;k<wv.length;k++){ const [x1,y1]=wv[k],[x2,y2]=wv[(k+1)%wv.length]; if((x2-x1)*(py-y1)-(y2-y1)*(px-x1)<0){ins=false;break;} } if(ins) cov++; } }
       if(!cov) continue;
-      const n=j*N+i, v=b.density*cov/off.length; if(v>matter[n]){ matter[n]=v; idMap[n]=bi+1; } b.cells.push(n);
+      const n=j*N+i, v=b.density*cov/OFF2.length; if(v>matter[n]){ matter[n]=v; idMap[n]=bi+1; } b.cells.push(n);
     }
   });
+  rasterCache={key,m:matter.slice(),id:idMap.slice()};
+  rasterMoving();
+}
+function rasterMoving(){
+  bodies.forEach((b,bi)=>{ if(b.fixed) return; b.cells=[]; covIter(b,b.a,(n,cov)=>{ const v=b.density*cov; if(v>matter[n]){ matter[n]=v; idMap[n]=bi+1; } b.cells.push(n); }); });
 }
 
 /* ================= 診斷：魔素荷、能量、暗魔素、塑相力 ================= */
@@ -699,9 +758,17 @@ function diagnose(S,A){
       const f=-P.lam*(1-A[n*4+3])*matter[n]*dA, fx=f*gx, fy=f*gy;
       b.fx+=fx; b.fy+=fy; b.tq+=((i+0.5)*dx-b.x)*fy-((j+0.5)*dx-b.y)*fx; }
   });
+  // 力矩改用交互能對轉角的差分 τ＝−∂E/∂θ（E＝λ∫ρ|ψ|²，ρ 用跟物質場同一套覆蓋率）：
+  // 用梯度逐格加總的力矩在齒邊、角邊跟場實際看到的能量對不上，轉快時會變成假助力（v0.2.11 實測 28 齒鐵齒輪約 10 N·m）
+  // 同時存下剛度 dτ/dθ：場兩幀才讀一次，被塑相鑄模夾住的齒輪在期間照「凍結的場」的局部斜率修正力矩；否則很硬的鑄模殼會像大步長的彈簧一樣越擺越大（只用在鑄模：自由轉動時物件自己的空洞會跟著走，凍結近似會變成假阻力）
+  for(const b of bodies){ if(b.fixed||!b.iI) continue; const eps=0.5*dx/Math.max(bodyRadius(b),1), Ep=bodyEint(b,b.a+eps,s2,A), E0=bodyEint(b,b.a,s2,A), Em=bodyEint(b,b.a-eps,s2,A);
+    b.tq=-(Ep-Em)/(2*eps); b.tqK=-(Ep-2*E0+Em)/(eps*eps); b.tqA=b.a; b.tqR=4*eps; }
   return {Q,E,vort};
 }
 
+function bodyEint(b,a,s2,A){ // 物件轉到角度 a 時與魔素的交互能 λ∫ρ(1−u)|ψ|²（與物質場同一套覆蓋率）
+  let E=0; covIter(b,a,(n,cov)=>{ E+=cov*s2[n]*(1-A[n*4+3]); }); return E*P.lam*b.density*P.dx*P.dx;
+}
 /* ================= 息孢（單顆，跟著手指） ================= */
 const spore={on:false,x:0,y:0,E:P.sporeE,Q:P.sporeQ,spentE:0,spentQ:0,heat:0,empty:false,target:null,warned:false};
 function sporePay(dE,dQ,lend){
@@ -910,6 +977,12 @@ const SCENES={
       for(const [a,b] of [[a1,b1],[a2,b2]]){ a.linkTo=b.id; b.linkTo=a.id; a.linkD=b.linkD=14; }
       bodies=[...groundBodies(), slab(Lw/2,Lw-4,Lw,8), a1,b1,a2,b2, mk(47,11.1), makeBody({kind:'box',size:6,x:90,y:11.1,density:0.6,mat:'wood'})];
       return {S:vacuumState(P.rho0,0.005),aux:emptyAux(),after(){ placePair(18,11.1,32,11.1); placePair(62,11.1,76,11.1); }}; } },
+  gears:{name:'齒輪與馬達', note:'有重力。兩個鐵齒輪裝在牆上咬合，左邊接馬達（20 rpm、扭矩上限 60 N·m）。息孢已放在左上：選「四律→塑相」後按住任一個齒輪，息孢照齒形在它四周鋪一層濃魔素殼（鑄模），齒要轉進殼裡得把魔素擠開，於是齒輪被卡住，咬合的另一個也停下，馬達堵轉。放開手指，殼慢慢退掉，齒輪又轉起來。用「選取」點齒輪可以改馬達轉速、扭矩或拔掉軸。',
+    build(){ P.rho0=WORLD.ef; P.lam=LAM0; P.gamma=0.03; settleT=4;
+      const g1=makeBody({kind:'gear',size:12,x:34,y:50,density:7.87,mat:'iron',axle:true,motor:{on:true,rpm:20,tq:60}});
+      const g2=makeBody({kind:'gear',size:18,x:0,y:50,density:7.87,mat:'iron',axle:true}); g2.x=g1.x+g1.shape.gear.rp+g2.shape.gear.rp;
+      bodies=[...groundBodies(), g1, g2];
+      return {S:vacuumState(P.rho0,0.005),aux:emptyAux(),after(){ su.anchor=[16,84]; }}; } },
   white:{name:'白域', note:'白域真空 ψ≈0，沒有背景場。用「空相」按住：頻率低於門檻時波傳不出去（門檻見「公式」面板最下方）。',
     build(){ P.rho0=WORLD.wd; P.lam=LAM0; P.gamma=0.01; bodies=[...groundBodies()]; return {S:vacuumState(P.rho0,0),aux:emptyAux()}; } }
 };
@@ -953,7 +1026,7 @@ function refillSpore(){ spore.E=P.sporeE; spore.Q=P.sporeQ; spore.empty=false; s
 
 /* ================= 工具定義 ================= */
 const GROUPS=[
-  {id:'obj',name:'物件',tools:[['select','選取'],['circle','圓形'],['box','方形'],['tri','三角'],['plate','板'],['terrain','地形'],['delete','刪除']]},
+  {id:'obj',name:'物件',tools:[['select','選取'],['circle','圓形'],['box','方形'],['tri','三角'],['plate','板'],['gear','齒輪'],['terrain','地形'],['delete','刪除']]},
   {id:'law',name:'四律',tools:[['kong','空相'],['gou','構相'],['hui','迴相'],['su','塑相'],['mm','刻印']]},
   {id:'place',name:'佈置',tools:[['cond','定頻魔素'],['pair','暗魔素對'],['tear','撕裂'],['scar','空間傷痕']]}
 ];
@@ -963,6 +1036,7 @@ const TOOLOPTS={
   circle:{params:['newSize','newDensity'],mat:true,fixed:true,hint:'在畫面上點一下放置。'},
   box:{params:['newSize','newDensity'],mat:true,fixed:true,hint:'在畫面上點一下放置。'},
   tri:{params:['newSize','newDensity'],mat:true,fixed:true,hint:'在畫面上點一下放置。'},
+  gear:{params:['newSize','newDensity'],mat:true,gear:true,hint:'在畫面上點一下放置（大小是直徑，齒距固定 10 cm）。勾「裝在牆上」時軸固定、只能轉；放在另一個裝軸齒輪旁邊會自動對準咬合。之後用「選取」點齒輪可開關馬達、改轉速與扭矩。'},
   plate:{params:['newSize','newDensity'],mat:true,fixed:true,hint:'在畫面上點一下放置（寬為大小、厚為五分之一）。磁浮用的鐵板、銅板就是這種形狀。'},
   terrain:{hint:'按住拖出一個矩形，放開後成為固定地形。'},
   delete:{hint:'點一下要刪除的物件。'},
@@ -1047,6 +1121,7 @@ function renderToolOpts(){
   if(tool==='su'&&coils.length){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P.extPower?'checked':''}> 線圈接外部電源（息孢只下指令）`; lab.querySelector('input').onchange=e=>{ P.extPower=e.target.checked; }; host.appendChild(lab);
     const bt=document.createElement('button'); bt.className='small'+(coilOpen?' on':''); bt.style.margin='6px 0 2px'; bt.textContent=(coilOpen?'▾':'▸')+' 線圈地板參數（鐵、銅改用磁托）'; bt.onclick=()=>{ coilOpen=!coilOpen; renderToolOpts(); }; host.appendChild(bt);
     if(coilOpen) ['magHover','magAcc','coilPM','coilR','coilImax','coilN','magBr','magHz','ctrlW'].forEach(k=>sliderRow(k,host)); }
+  if(o.gear){ for(const [k,t] of [['newAxle','裝在牆上（軸固定，只能轉）'],['newMotor','接馬達（20 rpm、扭矩上限 60 N·m）']]){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P[k]?'checked':''}> ${t}`; lab.querySelector('input').onchange=e=>{ P[k]=e.target.checked; }; host.appendChild(lab); } }
   if(o.fixed){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P.newFixed?'checked':''}> 固定不動`; lab.querySelector('input').onchange=e=>P.newFixed=e.target.checked; host.appendChild(lab); }
   host.insertAdjacentHTML('beforeend',`<p class="hint">${o.hint}</p>`);
   host.classList.add('show'); $('hud').classList.add('withopts');
@@ -1055,8 +1130,8 @@ function renderObjPanel(){
   const p=$('objpanel');
   if(!selected||!bodies.includes(selected)){ p.classList.remove('show'); return; }
   const b=selected; p.innerHTML='';
-  const kindName={circle:'圓形',box:'方形',tri:'三角',plate:'板'}[b.kind]||'地形';
-  p.insertAdjacentHTML('beforeend',`<h3>${kindName}${b.mat&&MATS[b.mat]?'・'+MATS[b.mat].l:''}${b.mat==='iron'?(b.magd?'（已磁化）':'（未磁化）'):''}${b.fixed?'（固定）':''}</h3>`);
+  const kindName={circle:'圓形',box:'方形',tri:'三角',plate:'板',gear:'齒輪'}[b.kind]||'地形';
+  p.insertAdjacentHTML('beforeend',`<h3>${kindName}${b.mat&&MATS[b.mat]?'・'+MATS[b.mat].l:''}${b.mat==='iron'?(b.magd?'（已磁化）':'（未磁化）'):''}${b.fixed?'（固定）':b.axle?'（裝軸）':''}${b.shape.gear?'　'+b.shape.gear.z+' 齒':''}</h3>`);
   const s=document.createElement('div'); s.className='seg';
   for(const [k,m] of Object.entries(MATS)){ const bt=document.createElement('button'); bt.className='small'+(b.mat===k?' on':''); bt.textContent=m.l+' '+Math.round(m.d*1000); bt.onclick=()=>{ pushUndo(); b.mat=k; b.density=m.d; b.magd=false; updateMass(b); renderObjPanel(); }; s.appendChild(bt); }
   p.appendChild(s);
@@ -1070,6 +1145,11 @@ function renderObjPanel(){
   mk('彈性',()=>b.rest,v=>b.rest=v,0,1,0.05);
   const fx=document.createElement('label'); fx.className='hint'; fx.style.display='block'; fx.innerHTML=`<input type="checkbox" ${b.fixed?'checked':''}> 固定不動`;
   fx.querySelector('input').onchange=e=>{ pushUndo(); b.fixed=e.target.checked; b.vx=b.vy=b.w=0; updateMass(b); renderObjPanel(); }; p.appendChild(fx);
+  if(!b.fixed&&b.kind!=='terrain'){ const ax=document.createElement('label'); ax.className='hint'; ax.style.display='block'; ax.innerHTML=`<input type="checkbox" ${b.axle?'checked':''}> 裝軸（軸固定在牆上，只能轉）`;
+    ax.querySelector('input').onchange=e=>{ pushUndo(); b.axle=e.target.checked; b.vx=b.vy=0; if(!b.axle&&b.motor) b.motor.on=false; updateMass(b); renderObjPanel(); }; p.appendChild(ax);
+    if(b.axle){ const mo=document.createElement('label'); mo.className='hint'; mo.style.display='block'; mo.innerHTML=`<input type="checkbox" ${b.motor&&b.motor.on?'checked':''}> 馬達（電源在牆後，不耗息孢）`;
+      mo.querySelector('input').onchange=e=>{ pushUndo(); if(!b.motor) b.motor={on:true,rpm:20,tq:60}; b.motor.on=e.target.checked; renderObjPanel(); }; p.appendChild(mo);
+      if(b.motor&&b.motor.on){ mk('轉速 rpm',()=>b.motor.rpm,v=>b.motor.rpm=v,-120,120,1); mk('扭矩上限 N·m',()=>b.motor.tq,v=>b.motor.tq=v,0,1000,5); } } }
   p.insertAdjacentHTML('beforeend',`<p class="hint">質量 <span id="objM">${fmt(b.m*U.M0)} kg</span>　魔素力 <span id="objF">—</span></p>`);
   const del=document.createElement('button'); del.className='small'; del.textContent='刪除'; del.onclick=()=>{ pushUndo(); bodies=bodies.filter(x=>x!==b); selected=null; renderObjPanel(); };
   p.appendChild(del);
@@ -1096,6 +1176,7 @@ function buildFormula(){
   sec('魔素矩（C）：繞芯環流 n＝∮∇θ·dl／2π；渦環矩 ∝ n × 環面積，方向依右手定則沿環軸<br>不另加公式：魔素流降低周圍 |ψ|²，力由塑相律 F＝−λ∫ρ∇|ψ|² 直接給出',[],'芯若把魔素排到底（λρ/g ≥ ρ₀，例如鉛），繞它的環流在場中沒有渦核，另列為「繞芯環流」，依現行 A 仍算暗魔素，選項 (d) 待作者決定；排不到底的芯則環流容易滑脫。刻印一定成對，沒有第二塊芯時反向的一圈就成為游離暗魔素。');
   sec('魔電樁：ε = (α<sub>A</sub> − α<sub>B</sub>)(|ψ|²₁ − |ψ|²₂)，I ≤ <b>I</b><sub>max</sub><br>線圈 k 的磁場 B<sub>k</sub> ≈ (μ₀/4π)·<b>N</b>I<sub>k</sub>πa²·[3(ŷ·r)r + ŷ(2a² − r²)]/(r² + a²)^{5/2}<br>磁化鐵（N 極朝下）F = −(<b>B<sub>r</sub></b>V/μ₀)∇B<sub>y</sub>；未磁化鐵 F = +(3V/2μ₀)∇B²；銅（交流渦流）F = −(3V/4μ₀)∇B²<br>每個線圈另有永久磁鐵芯 <b>m</b><sub>芯</sub>（N 極朝上，等效電流 m<sub>芯</sub>/(Nπa²)，不耗電）<br>線圈功率 = ΣI²<b>R</b>（交流 ×1.5）＋ F·v；磁化一次付 B<sub>r</sub>·H<sub>c</sub>·V',['coilPM','coilR','coilImax','coilN','magBr','magHz'],
     '只在「室內線圈地板」場景有線圈。電流由回授控制（頻寬可調）決定：靜磁場不能讓物體穩定懸浮（恩紹定理），要靠控制器隨時調電流。磁鐵芯與磁化鐵同極相斥，扛起大部分重量，電流只負責穩住與移動：停在線圈正上方幾乎不耗電，經過兩個線圈之間、或抬得更高時要多付 I²R。磁鐵芯調到 0 就是純電磁鐵；線圈電阻調到 0 即超導。勾選「線圈接外部電源」時，線圈的電由建築電源付（讀數「電源累計付出」），息孢只透過魔電樁下指令，扣控制功率；取消勾選則全部由息孢供電。浮起高度有上限：離地越高磁力降得越快。');
+  sec('齒輪與馬達：咬合 r₁ω₁ ＋ r₂ω₂ ＝ 0；馬達 |τ| ≤ τ<sub>max</sub>，功率 P ＝ τω<br>塑相鑄模（C）：W ＝ −D·A（按下那一刻的齒形外側），齒轉進殼裡要付 λρ|ψ|²，形成反向力矩',[],'齒距固定 10 cm，兩個裝軸的齒輪中心距等於節圓半徑和時自動咬合並對齒。軸由牆承受，重力不會讓裝軸的物件掉落。鑄模殼不跟著轉；馬達扭矩超過殼撐得住的力矩時，齒會擠開魔素滑過去。');
   f.insertAdjacentHTML('beforeend','<p class="hint">息孢在手指放開時立刻回滿。</p>');
   f.insertAdjacentHTML('beforeend','<div class="eq">單位：長度 ℓ、時間 ℓ/c、密度 1000 kg/m³ × 厚度 h</div>');
   const ub=document.createElement('div'); f.appendChild(ub);
@@ -1141,7 +1222,7 @@ function syncButtons(){ $('bPlay').textContent=running?'暫停':'播放'; $('bPl
 let toastT=0; function toast(msg,ms){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),ms||2500); }
 
 /* ================= 復原、存讀檔 ================= */
-function serializeBody(b){ return {id:b.id,kind:b.kind,size:b.size,shape:b.shape,x:b.x,y:b.y,a:b.a,vx:b.vx,vy:b.vy,w:b.w,density:b.density,mat:b.mat,magd:b.magd,fric:b.fric,rest:b.rest,fixed:b.fixed,linkTo:b.linkTo,linkD:b.linkD}; }
+function serializeBody(b){ return {id:b.id,kind:b.kind,size:b.size,shape:b.shape,x:b.x,y:b.y,a:b.a,vx:b.vx,vy:b.vy,w:b.w,density:b.density,mat:b.mat,magd:b.magd,fric:b.fric,rest:b.rest,fixed:b.fixed,linkTo:b.linkTo,linkD:b.linkD,axle:b.axle,motor:b.motor?{...b.motor}:null}; }
 function snapshot(){ return JSON.stringify(bodies.map(serializeBody)); }
 function restore(js){ bodies=JSON.parse(js).map(makeBody); selected=null; renderObjPanel(); }
 function pushUndo(){ undoStack.push(snapshot()); if(undoStack.length>40) undoStack.shift(); redoStack=[]; }
@@ -1194,6 +1275,9 @@ function onDown(e){
   ptr.down=true; ptr.x=wx; ptr.y=wy; ptr.hx=wx; ptr.hy=wy; ptr.start=[wx,wy]; ptr.id=e.pointerId;
   if(tool==='select'){ const b=hitBody(wx,wy); selected=b; renderObjPanel(); if(b&&!b.fixed){ pushUndo(); drag.body=b; drag.ox=b.x-wx; drag.oy=b.y-wy; b.vx=b.vy=b.w=0; } }
   else if(tool==='circle'||tool==='box'||tool==='tri'||tool==='plate'){ pushUndo(); bodies.push(makeBody({kind:tool,size:P.newSize,x:wx,y:wy,density:P.newDensity,mat:P.newMat,fixed:P.newFixed})); ptr.down=false; }
+  else if(tool==='gear'){ pushUndo(); const sh=makeShape('gear',P.newSize); let x=wx,y=wy;
+    if(P.newAxle){ let bd=2.5; for(const o of bodies){ if(!o.shape.gear||!(o.axle||o.fixed)) continue; const d=Math.hypot(wx-o.x,wy-o.y), t=o.shape.gear.rp+sh.gear.rp; if(d>1e-6&&Math.abs(d-t)<bd){ bd=Math.abs(d-t); x=o.x+(wx-o.x)/d*t; y=o.y+(wy-o.y)/d*t; } } }
+    bodies.push(makeBody({kind:'gear',size:P.newSize,x,y,density:P.newDensity,mat:P.newMat,axle:P.newAxle,motor:P.newMotor?{on:true,rpm:20,tq:60}:null})); ptr.down=false; }
   else if(tool==='delete'){ const b=hitBody(wx,wy); if(b){ pushUndo(); bodies=bodies.filter(x=>x!==b); if(selected===b){selected=null;renderObjPanel();} } ptr.down=false; }
   else if(tool==='pair'){ const gap=P.pairGap/2; placePair(wx-gap,wy,wx+gap,wy); ptr.down=false; }
   else if(tool==='mm'){ mmTap(wx,wy); ptr.down=false; }
@@ -1305,11 +1389,11 @@ function suUpdate(dtf){
   if(dtf>0 && su.grab && b){
     // 夾住後先等殼升滿才移動；尖端最多領先物件 2.5 個長度單位（殼拉不動時就等物件跟上）
     let tx=b.x, ty=b.y;
-    if(su.held && su.amp>=1){ tx=ptr.x+su.offx; ty=ptr.y+su.offy; const lx=tx-b.x, ly=ty-b.y, ld=Math.hypot(lx,ly); if(ld>2.5){ tx=b.x+lx*2.5/ld; ty=b.y+ly*2.5/ld; } }
+    if(su.held && su.amp>=1 && !b.axle){ tx=ptr.x+su.offx; ty=ptr.y+su.offy; const lx=tx-b.x, ly=ty-b.y, ld=Math.hypot(lx,ly); if(ld>2.5){ tx=b.x+lx*2.5/ld; ty=b.y+ly*2.5/ld; } }
     let dx=tx-su.tip[0], dy=ty-su.tip[1]; const d=Math.hypot(dx,dy), step=(su.held?P.suMove:P.suTip)*dtf;
     if(d>step){ dx*=step/d; dy*=step/d; } su.tip[0]+=dx; su.tip[1]+=dy;
     const last=su.path[su.path.length-1]; if(Math.hypot(su.tip[0]-last[0],su.tip[1]-last[1])>1.2) su.path.push([su.tip[0],su.tip[1],simT]);
-    if(!su.held && Math.hypot(b.x-su.tip[0],b.y-su.tip[1])<0.6){ su.held=true; su.offx=b.x-ptr.x; su.offy=b.y-ptr.y; }
+    if(!su.held && Math.hypot(b.x-su.tip[0],b.y-su.tip[1])<0.6){ su.held=true; su.offx=b.x-ptr.x; su.offy=b.y-ptr.y; su.moldA=b.a; if(b.axle) toast('塑相鑄模：照現在的齒形鋪一層濃魔素殼，齒要轉進殼裡得擠開魔素',2500); }
     // 已鋪好的槽壁不移動（移動位勢會輻射損耗）；尖端走回舊路時剪掉迴圈
     for(let k=0;k<su.path.length-3;k++){ const q=su.path[k]; if(Math.hypot(q[0]-su.tip[0],q[1]-su.tip[1])<1.0){ su.path.length=k+1; break; } }
   }
@@ -1328,11 +1412,22 @@ function suUpdate(dtf){
   }
   // 包覆殼（環形勢井），在導槽出口處開一個缺口讓魔素進來
   const A=b&&su.held?su.amp:(b?0:0);
-  if(A>0){ const R=Math.ceil((rOut+1.5)/dx), ci=Math.floor(cx/dx), cj=Math.floor(cy/dx);
+  if(A>0&&b.axle) moldShell(b,A);
+  else if(A>0){ const R=Math.ceil((rOut+1.5)/dx), ci=Math.floor(cx/dx), cj=Math.floor(cy/dx);
     for(let dj=-R;dj<=R;dj++) for(let di=-R;di<=R;di++){ const i=ci+di,j=cj+dj; if(i<0||j<0||i>=N||j>=N) continue;
       const r=Math.hypot((i+.5)*dx-cx,(j+.5)*dx-cy); const f=smooth(rIn-1,rIn+0.5,r)*(1-smooth(rOut-0.5,rOut+1,r)); if(f<=0) continue;
       const n=j*N+i; suW[n]=Math.min(suW[n],-P.suD*A*f); } }
   return suAccount();
+}
+function moldShell(b,A){ // 塑相鑄模（C）：裝軸的物件只能轉，殼照按下那一刻的外形鋪在外側、填進齒間，不跟著轉
+  const N=P.N, dx=P.dx, a0=su.moldA??b.a, g=b.shape.gear, rOut=bodyRadius(b)+1.5, R=Math.ceil((rOut+1)/dx), ci=Math.floor(b.x/dx), cj=Math.floor(b.y/dx), c0=Math.cos(-a0), s0=Math.sin(-a0);
+  for(let dj=-R;dj<=R;dj++) for(let di=-R;di<=R;di++){ const i=ci+di,j=cj+dj; if(i<0||j<0||i>=N||j>=N) continue;
+    const px=(i+.5)*dx-b.x, py=(j+.5)*dx-b.y, r=Math.hypot(px,py); if(r>rOut+0.5) continue;
+    let f;
+    if(g) f=smooth(gearR(g,Math.atan2(py,px)-a0)+0.1,gearR(g,Math.atan2(py,px)-a0)+0.6,r);
+    else { const lx=c0*px-s0*py, ly=s0*px+c0*py; f=pointInBody({...b,x:0,y:0,a:0},lx,ly)?0:1; }
+    f*=1-smooth(rOut-0.5,rOut+0.5,r); if(f<=0) continue;
+    const n=j*N+i; suW[n]=Math.min(suW[n],-P.suD*A*f); }
 }
 function suAccount(){
   // 有號記帳：場得到 ΣΔW|ψ|² dA（固定此刻的 ψ）
@@ -1358,15 +1453,21 @@ function frameStep(){
   if(live){
     if(drag.body){ const tx=ptr.x+drag.ox, ty=ptr.y+drag.oy; drag.body.vx=(tx-drag.body.x)/dtf; drag.body.vy=(ty-drag.body.y)/dtf; drag.body.x=tx; drag.body.y=ty; }
     magCtl(dtf);
-    const nsub=Math.max(4,Math.ceil(dtf/0.4)); for(let s=0;s<nsub;s++) physicsStep(dtf/nsub);
   } else if(drag.body){ drag.body.x=ptr.x+drag.ox; drag.body.y=ptr.y+drag.oy; }
+  // 物件一幀移動超過約 0.15 格時，把這一幀拆成幾段：每段先動物件、再更新物質場、再推進魔素場。
+  // 一次跳太多格會讓場跟物件互相錯拍，轉動的齒輪會被場「推著轉」（v0.2.11 實測：不拆段時 28 齒鐵齒輪多出約 50 N·m 的假助力）
+  const chunks=[];
+  if(live){ let vmax=0; for(const b of bodies){ if(b.fixed) continue; vmax=Math.max(vmax,Math.hypot(b.vx,b.vy)+Math.abs(b.w)*bodyRadius(b)); }
+    const K=spore.on?1:clamp(Math.ceil(vmax*dtf/(0.15*P.dx)),1,Math.min(16,P.sub)); let left=P.sub;
+    for(let k=0;k<K;k++){ const n=k===K-1?left:Math.floor(P.sub/K); chunks.push(n); left-=n; }
+    physicsSpan(chunks[0]*P.dt/2); } // 每段的物件位置取在段中點：場若先看到段尾位置，等於提前知道物件要去哪，轉動的齒輪會被推著轉
   rasterize(); suUpdate(dtf); eng.setMatter(matter,suW);
   const {br,br2,drive}=brushFor(dtf);
   eng.aux(br); if(br2) eng.aux(br2);
   if(live){
     const U={dx:P.dx,dt:P.dt,g:P.g,rho0:P.rho0,lam:P.lam,gam:simT<settleT?Math.max(P.gamma,0.6):P.gamma,melt:P.melt,dampK:P.dampK,noise:P.noise,omega:P.drvOmega,t:simT,
       drive:[drive.x,drive.y,drive.R,drive.amp],driveOn:drive.on};
-    if(!drive.on){ eng.step(P.sub,U); simT+=dtf; }
+    if(!drive.on){ chunks.forEach((n,k)=>{ if(k>0){ physicsSpan(n*P.dt/2); rasterize(); eng.setMatter(matter,suW); } U.t=simT; eng.step(n,U); simT+=n*P.dt; physicsSpan(n*P.dt/2); }); }
     else {
       // 空相驅動分段記帳：每段最多 8 個子步，以段首段尾的平均功率計
       let left=P.sub, Sa=eng.readS();
@@ -1374,7 +1475,7 @@ function frameStep(){
         const pre=driveAccount(drive,Sa,span,simT); U.t=simT; eng.step(n,U); simT+=span; left-=n;
         Sa=eng.readS(); const post=driveAccount(drive,Sa,span,simT);
         if(!sporePay((pre[0]+post[0])/2,(pre[1]+post[1])/2)){ spore.empty=true; drive.on=0; U.driveOn=0; if(left>0){ eng.step(left,U); simT+=left*P.dt; } break; } }
-      lastS=Sa; }
+      lastS=Sa; physicsSpan(chunks[0]*P.dt/2); }
     frame++;
   }
   if(frame%2===0 || !running || drive.on || spore.on || mmCost){ lastS=eng.readS(); lastA=eng.readA(); diag=diagnose(lastS,lastA); mmAccount(); }
@@ -1401,11 +1502,17 @@ function drawOverlay(){
   for(const b of bodies){
     const [fill,stroke]=b.fixed?['#4b4540','#2f2b27']:MATCOL(b);
     c.beginPath();
-    if(b.shape.type==='circle'){ c.arc(X(b.x),Y(b.y),b.shape.r*cam.scale,0,Math.PI*2); }
+    if(b.shape.gear){ const g=b.shape.gear, n=g.z*10; for(let k=0;k<=n;k++){ const th=2*Math.PI*k/n, r=gearR(g,th), x=X(b.x+Math.cos(th+b.a)*r), y=Y(b.y+Math.sin(th+b.a)*r); k?c.lineTo(x,y):c.moveTo(x,y); } c.closePath(); }
+    else if(b.shape.type==='circle'){ c.arc(X(b.x),Y(b.y),b.shape.r*cam.scale,0,Math.PI*2); }
     else { worldVerts(b).forEach(([x,y],i)=>i?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y))); c.closePath(); }
     c.globalAlpha=showMagic?0.82:1; c.fillStyle=fill; c.fill(); c.globalAlpha=1;
     c.lineWidth=(b===selected?3:1.5)*dpr; c.strokeStyle=b===selected?'#7fd1b9':stroke; c.stroke();
-    if(b.shape.type==='circle'){ c.beginPath(); c.moveTo(X(b.x),Y(b.y)); c.lineTo(X(b.x+Math.cos(b.a)*b.shape.r),Y(b.y+Math.sin(b.a)*b.shape.r)); c.stroke(); }
+    if(b.shape.gear){ const g=b.shape.gear; c.beginPath(); c.arc(X(b.x),Y(b.y),g.rr*0.45*cam.scale,0,Math.PI*2); c.stroke(); c.beginPath(); c.moveTo(X(b.x+Math.cos(b.a)*g.rr*0.45),Y(b.y+Math.sin(b.a)*g.rr*0.45)); c.lineTo(X(b.x+Math.cos(b.a)*g.rr*0.9),Y(b.y+Math.sin(b.a)*g.rr*0.9)); c.stroke(); }
+    else if(b.shape.type==='circle'){ c.beginPath(); c.moveTo(X(b.x),Y(b.y)); c.lineTo(X(b.x+Math.cos(b.a)*b.shape.r),Y(b.y+Math.sin(b.a)*b.shape.r)); c.stroke(); }
+    if(b.axle){ c.fillStyle='#1d1b19'; c.beginPath(); c.arc(X(b.x),Y(b.y),Math.max(3*dpr,0.45*cam.scale),0,Math.PI*2); c.fill(); c.strokeStyle='#c9c2b6'; c.lineWidth=1.2*dpr; c.stroke(); }
+    if(b.axle&&b.motor&&b.motor.on){ const stall=Math.abs(b.mTq)>=b.motor.tq*0.98&&b.motor.tq>0, rr=Math.max(7*dpr,1.3*cam.scale), dir=Math.sign(b.motor.rpm)||1;
+      c.strokeStyle=stall?'#ff6b5a':'#f0b86e'; c.lineWidth=2*dpr; c.beginPath(); c.arc(X(b.x),Y(b.y),rr,0.3,Math.PI*1.6); c.stroke();
+      const ea=dir>0?-Math.PI*1.6:-0.3, ex=X(b.x)+Math.cos(ea)*rr, ey=Y(b.y)+Math.sin(ea)*rr; c.beginPath(); c.arc(ex,ey,2.2*dpr,0,Math.PI*2); c.fillStyle=c.strokeStyle; c.fill(); }
     if(b.mat==='iron'&&b.magd){ c.fillStyle='#e9eef5'; c.font=`${Math.max(9,0.9*cam.scale/dpr)*dpr}px sans-serif`; c.textAlign='center'; c.textBaseline='middle'; c.fillText('N↓',X(b.x),Y(b.y)); }
   }
   if(coils.length){
@@ -1455,6 +1562,10 @@ function drawOverlay(){
     c.lineWidth=3*dpr; c.strokeStyle='rgba(255,255,255,.25)'; c.beginPath(); c.arc(x,y,r*1.4,0,Math.PI*2); c.stroke();
     c.strokeStyle=spore.empty?'#ff7b6b':'#7fd1b9'; c.beginPath(); c.arc(x,y,r*1.4,-Math.PI/2,-Math.PI/2+frac*Math.PI*2); c.stroke();
   }
+  if(su.held&&su.target&&su.target.axle&&su.amp>0){ const b=su.target, a0=su.moldA??b.a; c.strokeStyle=`rgba(140,230,255,${0.25+0.5*su.amp})`; c.lineWidth=1.5*dpr; c.setLineDash([4*dpr,3*dpr]); c.beginPath();
+    if(b.shape.gear){ const g=b.shape.gear, n=g.z*10; for(let k=0;k<=n;k++){ const th=2*Math.PI*k/n, r=gearR(g,th)+0.35, x=X(b.x+Math.cos(th+a0)*r), y=Y(b.y+Math.sin(th+a0)*r); k?c.lineTo(x,y):c.moveTo(x,y); } }
+    else c.arc(X(b.x),Y(b.y),(bodyRadius(b)+0.35)*cam.scale,0,Math.PI*2);
+    c.stroke(); c.setLineDash([]); }
   if(su.anchor&&(tool==='su'||su.tip)){
     const x=X(su.anchor[0]), y=Y(su.anchor[1]), r=9*dpr, frac=clamp(spore.E/P.sporeE,0,1);
     if(su.tip&&su.path.length){ c.strokeStyle='rgba(180,240,255,.55)'; c.lineWidth=1.5*dpr; c.setLineDash([3*dpr,4*dpr]); c.beginPath(); c.moveTo(x,y); for(const p of su.path) c.lineTo(X(p[0]),Y(p[1])); c.lineTo(X(su.tip[0]),Y(su.tip[1])); c.stroke(); c.setLineDash([]); }
@@ -1477,6 +1588,8 @@ function updateHUD(now){
     ['背景 ρ₀',P.rho0.toFixed(2)],['時間',(simT*U.T0).toFixed(2)+' s'],['時間倍率',rateShown.toFixed(2)+'×'],['幀數',fps.toFixed(0)]];
   if(su.target||su.tip) rows.splice(3,0,['抬升功 mgΔz',fmt(su.lift*E)+' J'],[su.mag?'磁托淨付出':'塑相淨付出',fmt(su.pay*E)+' J']);
   if(coils.length) rows.splice(3,0,['線圈電流 Σ|I|',fmt(mag.sumI)+' A'+(mag.ac?'（交流）':'')],['線圈功率',fmt(mag.pow)+' W'+(P.extPower?'（電源付）':'（息孢付）')],['電源累計付出',P.extPower?fmt(mag.supply)+' J':'—'],['銅損累計',fmt(mag.elec)+' J']);
+  const mot=(selected&&selected.motor&&selected.motor.on)?selected:bodies.find(b=>b.motor&&b.motor.on&&b.axle);
+  if(mot) rows.splice(3,0,['馬達轉速',fmt(mot.w/U.T0*30/Math.PI)+'／'+fmt(mot.motor.rpm)+' rpm'],['馬達扭矩',fmt(Math.abs(mot.mTq))+'／'+fmt(mot.motor.tq)+' N·m'+(Math.abs(mot.mTq)>=mot.motor.tq*0.98&&mot.motor.tq>0?'（堵轉）':'')],['馬達功率',fmt(mot.mPow)+' W'],['馬達累計耗電',fmt(mot.mE)+' J']);
   if(selected&&!selected.fixed) rows.splice(3,0,['選取受力',fmt(Math.hypot(selected.fx,selected.fy)*U.F0)+' N']);
   $('hudGrid').innerHTML=rows.map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join('');
   const el=$('objF'); if(el&&selected) el.textContent=fmt(Math.hypot(selected.fx,selected.fy)*U.F0)+' N';
