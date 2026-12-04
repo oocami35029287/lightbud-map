@@ -92,7 +92,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 </div>
 
 <div id="titlebar" class="float">
-  <h1>光芽之夢<small>魔素模擬器 v0.2.9</small></h1>
+  <h1>光芽之夢<small>魔素模擬器 v0.2.10</small></h1>
   <p>即使世界早已荒蕪，那些未曾被聽見的願望，仍會在某個角落，悄悄長出微光。</p>
 </div>
 
@@ -637,10 +637,11 @@ function applyImp(A,B,jx,jy,rax,ray,rbx,rby,ima,imb,iia,iib){
 }
 // 把物件畫進物質密度場（每格 2×2 取樣，邊緣較平滑）
 let matter=null, idMap=null;
+const OFF2=[[0.25,0.25],[0.75,0.25],[0.25,0.75],[0.75,0.75]], OFF4=[]; for(let a=0;a<4;a++) for(let c=0;c<4;c++) OFF4.push([(a+0.5)/4,(c+0.5)/4]);
 function rasterize(){
   const N=P.N,dx=P.dx; matter.fill(0); idMap.fill(0);
-  const off=[[0.25,0.25],[0.75,0.25],[0.25,0.75],[0.75,0.75]];
-  bodies.forEach((b,bi)=>{
+  // 會動的物件用 4×4 取樣：2×2 取樣時物件每跨過四分之一格，排斥場就跳一階，跳階會把能量灌進物件（v0.2.10 實測：魔素矩場景 6 秒多出約 20 J）
+  bodies.forEach((b,bi)=>{ const off=b.fixed?OFF2:OFF4;
     b.cells=[]; const R=bodyRadius(b)/dx+1, ci=b.x/dx, cj=b.y/dx;
     const i0=Math.max(0,Math.floor(ci-R)), i1=Math.min(N-1,Math.ceil(ci+R)), j0=Math.max(0,Math.floor(cj-R)), j1=Math.min(N-1,Math.ceil(cj+R));
     const wv=b.shape.type==='poly'?worldVerts(b):null;
@@ -650,7 +651,7 @@ function rasterize(){
         if(b.shape.type==='circle'){ if(Math.hypot(px-b.x,py-b.y)<=b.shape.r) cov++; }
         else { let ins=true; for(let k=0;k<wv.length;k++){ const [x1,y1]=wv[k],[x2,y2]=wv[(k+1)%wv.length]; if((x2-x1)*(py-y1)-(y2-y1)*(px-x1)<0){ins=false;break;} } if(ins) cov++; } }
       if(!cov) continue;
-      const n=j*N+i, v=b.density*cov/4; if(v>matter[n]){ matter[n]=v; idMap[n]=bi+1; } b.cells.push(n);
+      const n=j*N+i, v=b.density*cov/off.length; if(v>matter[n]){ matter[n]=v; idMap[n]=bi+1; } b.cells.push(n);
     }
   });
 }
@@ -902,13 +903,13 @@ const SCENES={
       for(let x=13;x<=93;x+=4) coils.push({x,y:7,a:2,pm:true});
       post={x:8,top:20};
       return {S:vacuumState(P.rho0,0.01),aux:emptyAux(),after(){ su.anchor=[post.x,post.top]; magReset(); }}; } },
-  moment:{name:'魔素矩（渦環矩）', grav:false, note:'無重力。左右各一個「魔素磁鐵」：兩塊鉛芯是同一個環形芯的剖面（虛線代表畫面外的環身），繞著環身凍住一圈魔素環流，紅箭頭是渦環矩。用「選取」拖動其中一個磁鐵，看另一個、中間的鉛塊與木塊怎麼反應；用「刻印」可以自己刻。依現行 A，繞芯環流仍計入暗魔素（讀數另列）。',
+  moment:{name:'魔素矩（渦環矩）', note:'有重力（按「重力」可切成無重力）。地上兩個「魔素磁鐵」：每個磁鐵的兩塊鉛芯是同一個環形芯的剖面（虛線代表畫面外的環身），繞著環身凍住一圈魔素環流，紅箭頭是渦環矩。中間是一塊沒刻印的鉛，右邊是木塊。用「選取」拖動磁鐵靠近別的東西；用「刻印」可以自己刻。依現行 A，繞芯環流仍計入暗魔素（讀數另列）。',
     build(){ P.rho0=WORLD.ef; P.lam=LAM0; P.gamma=0.03; settleT=4; const Lw=L();
-      const mk=(x,y)=>makeBody({kind:'circle',size:6,x,y,density:11.34,mat:'lead',rest:0.1});
-      const a1=mk(22,52),b1=mk(36,52),a2=mk(74,45),b2=mk(74,59);
+      const mk=(x,y)=>makeBody({kind:'box',size:6,x,y,density:11.34,mat:'lead',rest:0.1});
+      const a1=mk(18,11.1),b1=mk(32,11.1),a2=mk(62,11.1),b2=mk(76,11.1);
       for(const [a,b] of [[a1,b1],[a2,b2]]){ a.linkTo=b.id; b.linkTo=a.id; a.linkD=b.linkD=14; }
-      bodies=[...groundBodies(), slab(Lw/2,Lw-4,Lw,8), a1,b1,a2,b2, mk(52,30), makeBody({kind:'circle',size:6,x:52,y:76,density:0.6,mat:'wood'})];
-      return {S:vacuumState(P.rho0,0.005),aux:emptyAux(),after(){ placePair(22,52,36,52); placePair(74,45,74,59); }}; } },
+      bodies=[...groundBodies(), slab(Lw/2,Lw-4,Lw,8), a1,b1,a2,b2, mk(47,11.1), makeBody({kind:'box',size:6,x:90,y:11.1,density:0.6,mat:'wood'})];
+      return {S:vacuumState(P.rho0,0.005),aux:emptyAux(),after(){ placePair(18,11.1,32,11.1); placePair(62,11.1,76,11.1); }}; } },
   white:{name:'白域', note:'白域真空 ψ≈0，沒有背景場。用「空相」按住：頻率低於門檻時波傳不出去（門檻見「公式」面板最下方）。',
     build(){ P.rho0=WORLD.wd; P.lam=LAM0; P.gamma=0.01; bodies=[...groundBodies()]; return {S:vacuumState(P.rho0,0),aux:emptyAux()}; } }
 };
