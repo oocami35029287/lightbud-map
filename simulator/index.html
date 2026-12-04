@@ -92,7 +92,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 </div>
 
 <div id="titlebar" class="float">
-  <h1>光芽之夢<small>魔素模擬器 v0.2.12</small></h1>
+  <h1>光芽之夢<small>魔素模擬器 v0.2.13</small></h1>
   <p>即使世界早已荒蕪，那些未曾被聽見的願望，仍會在某個角落，悄悄長出微光。</p>
 </div>
 
@@ -130,7 +130,7 @@ const FORCE_CPU = QS.has('cpu');
 const P = {
   N:256, dx:0.4, dt:0.05, sub:8,
   g:1.0, rho0:1.0, lam:0.12, gamma:0.03, noise:0.0,
-  melt:0.6, dampK:0.8, tauQ:20, tauU:6, tauD:6, tauW:4, tauT:1.5,
+  melt:0.6, dampK:0.8, tauQ:20, huiMode:'purify', huiLink:true, tauU:6, tauD:6, tauW:4, tauT:1.5,
   gravSI:9.8, timeRate:1.0, grav:0.0196, airDrag:0.001,
   sporeE:800, sporeQ:500, loss:0.2, maintK:0.004,
   drvAmp:0.6, drvOmega:1.0, drvR:2.4,
@@ -769,6 +769,8 @@ function bodyEint(b,a,s2,A){ // 物件轉到角度 a 時與魔素的交互能 λ
   let E=0; covIter(b,a,(n,cov)=>{ E+=cov*s2[n]*(1-A[n*4+3]); }); return E*P.lam*b.density*P.dx*P.dx;
 }
 /* ================= 息孢（單顆，跟著手指） ================= */
+let mmSel=null, mmCost=null;
+const hui={on:false,target:null,x:0,y:0,n0:0,check:null}; // 迴相淨化進行中的對象與結果檢查
 const spore={on:false,x:0,y:0,E:P.sporeE,Q:P.sporeQ,spentE:0,spentQ:0,heat:0,empty:false,target:null,warned:false};
 function sporePay(dE,dQ,lend){
   // 場得到 dE、dQ：息孢付出 dE(1+L)；場把能量還給息孢時只回收 (1−L)。魔素荷照實增減。
@@ -969,7 +971,7 @@ const SCENES={
       for(let x=13;x<=93;x+=4) coils.push({x,y:7,a:2,pm:true});
       post={x:8,top:20};
       return {S:vacuumState(P.rho0,0.01),aux:emptyAux(),after(){ su.anchor=[post.x,post.top]; magReset(); }}; } },
-  moment:{name:'魔素矩（渦環矩）', note:'有重力（按「重力」可切成無重力）。地上兩個「魔素磁鐵」：每個磁鐵的兩塊鉛芯是同一個環形芯的剖面（虛線代表畫面外的環身），繞著環身凍住一圈魔素環流，紅箭頭是渦環矩。中間是一塊沒刻印的鉛，右邊是木塊。用「選取」拖動磁鐵靠近別的東西；用「刻印」可以自己刻。依現行 A，繞芯環流仍計入暗魔素（讀數另列）。',
+  moment:{name:'魔素矩（渦環矩）', note:'有重力（按「重力」可切成無重力）。地上兩個「魔素磁鐵」：每個磁鐵的兩塊鉛芯是同一個環形芯的剖面（虛線代表畫面外的環身），繞著環身凍住一圈魔素環流，紅箭頭是渦環矩。中間是一塊普通的鉛，右邊是木塊。用「選取」拖動磁鐵靠近別的東西；用「四律→迴相→失相」連點兩塊鉛可以自己做。依現行 A，繞芯環流仍計入暗魔素（讀數另列）。',
     build(){ P.rho0=WORLD.ef; P.lam=LAM0; P.gamma=0.03; settleT=4; const Lw=L();
       const mk=(x,y)=>makeBody({kind:'box',size:6,x,y,density:11.34,mat:'lead',rest:0.1});
       const a1=mk(18,11.1),b1=mk(32,11.1),a2=mk(62,11.1),b2=mk(76,11.1);
@@ -987,7 +989,7 @@ const SCENES={
 };
 function startQuench(a,b,tau){ quench={a,b,tau,t0:null}; P.rho0=a; }
 function loadScene(k){
-  currentScene=k; quench=null; settleT=0; selected=null; drag.body=null; spore.on=false; coils=[]; post=null; floorTop=8; mmSel=null; mmCost=null;
+  currentScene=k; quench=null; settleT=0; selected=null; drag.body=null; spore.on=false; coils=[]; post=null; floorTop=8; mmSel=null; mmCost=null; hui.on=false; hui.check=null;
   gravOn=SCENES[k].grav??true;
   const sc=SCENES[k].build();
   eng.upload(sc.S,sc.aux[0],sc.aux[1]); simT=0; frame=0; diag=null; lastS=null;
@@ -1000,24 +1002,33 @@ function loadScene(k){
 }
 /* ================= 魔素矩（繞芯環流與渦環矩，C；PRP-ALL-Q3M8） ================= */
 // 芯把魔素排到底（有效 ρ₀＝ρ₀−λρ/g ≤ 0）時，繞著它的環流在場中沒有渦核，另列為「繞芯環流」。現行 A 仍把它算作暗魔素；選項 (d)（不算暗魔素）待作者決定。
-// 刻印一定成對：+1 落在第一塊芯，−1 落在第二塊芯（同一個環形芯的另一側剖面）；第二下點空白處，−1 就成為游離暗魔素。
+// 迴相律（C）：在物體上改變被釘住的繞數。淨化＝攪鬆後慢慢冷卻，讓被釘住的暗魔素配對湮滅；失相＝成對撕出並釘進物體。
 function coreFull(b){ return b&&P.rho0>0&&P.lam*b.density/Math.max(P.g,1e-6)>=P.rho0; }
 function isCoreCirc(v){ return v[3]&&coreFull(v[4]); }
-let mmSel=null, mmCost=null;
 function unlink(b){ if(!b||!b.linkTo) return; const o=bodies.find(x=>x.id===b.linkTo); if(o&&o.linkTo===b.id) o.linkTo=null; b.linkTo=null; }
-function mmTap(wx,wy){
+function vortIn(b,x,y,R){ if(!diag) return 0; let n=0; for(const v of diag.vort){ if(b){ if(v[3]?v[4]===b:pointInBody(b,v[0],v[1])||Math.hypot(v[0]-b.x,v[1]-b.y)<bodyRadius(b)+0.5) n++; } else if(Math.hypot(v[0]-x,v[1]-y)<R) n++; } return n; }
+function purifyStart(wx,wy){ let b=hitBody(wx,wy); if(b&&b.fixed&&b.kind!=='terrain') b=null; if(b&&b.fixed) b=null;
+  hui.on=true; hui.target=b; hui.x=wx; hui.y=wy; hui.n0=vortIn(b,wx,wy,P.huiR);
+  toast(b?`淨化：把這個物體裡的魔素攪鬆（裡面現有 ${hui.n0} 個暗魔素）`:`淨化：處理這附近半徑 ${fmt(P.huiR*UNIT.ell*100)} cm（現有 ${hui.n0} 個暗魔素）`,2500); }
+function purifyEnd(){ hui.on=false; hui.check={target:hui.target,x:hui.x,y:hui.y,n0:hui.n0,t:simT+P.tauQ*1.3+2}; }
+function purifyCheck(){ const c=hui.check; if(!c||simT<c.t||!diag) return; hui.check=null;
+  const n1=vortIn(c.target,c.x,c.y,P.huiR), gone=Math.max(0,c.n0-n1);
+  toast(`淨化結束：原本 ${c.n0} 個，現在 ${n1} 個`+(n1>0?(n1>=c.n0&&c.n0>0?'。沒清掉的另一端多半在範圍外（只能配對消掉同一區裡的正反），或冷卻太快又撕出新的':'。剩下的另一端多半在範圍外，退火只會讓它換地方'):'。'),4500); }
+function dephaseTap(wx,wy){
   const b=hitBody(wx,wy);
-  if(!mmSel){ if(!b||b.kind==='terrain'&&false) return toast('先點一塊要當芯的物件（建議鉛：能把魔素排到底）',2500);
-    mmSel=b; toast(coreFull(b)?'第一塊芯：繞它刻 +1 圈。再點第二塊芯（同一個環的另一側剖面），反向的 −1 落在那裡；點空白處則 −1 成為游離暗魔素。':'這塊排不空魔素：繞它的環流仍是被釘住的暗魔素，受力大時會滑脫。再點第二塊芯或空白處。',4500); return; }
-  if(b===mmSel){ mmSel=null; return toast('取消刻印'); }
-  const A=mmSel; mmSel=null; mmCost={E0:diag?diag.E:null,n:2};
-  if(b){ placePair(A.x,A.y,b.x,b.y); unlink(A); unlink(b); A.linkTo=b.id; b.linkTo=A.id; A.linkD=b.linkD=Math.hypot(b.x-A.x,b.y-A.y);
-    toast('刻好一個環形芯：兩塊是同一個環的剖面，虛線代表畫面外的環身（固定間距）。紅箭頭是渦環矩。',4000); }
-  else { placePair(A.x,A.y,wx,wy); toast('反向的 −1 沒有芯可落，成為游離暗魔素（藍圈）。這就是刻印的副產品。',3500); }
+  if(!mmSel){ if(!b) return toast('失相要先點一個物體當容器：撕出來的暗魔素得馬上釘進去，否則正反會立刻湮滅',3000);
+    mmSel={b,x:wx,y:wy}; return toast('第一個 +1 落在這裡。再點第二個物體放 −1；點同一個物體則兩個都釘在裡面；點空白處則 −1 放走成為游離暗魔素',3500); }
+  const A=mmSel.b, ax=coreFull(A)?A.x:mmSel.x, ay=coreFull(A)?A.y:mmSel.y; mmSel=null; mmCost={E0:diag?diag.E:null,n:2};
+  if(b===A){ placePair(ax,ay,wx,wy); return toast('兩個都釘在同一個物體裡（一圈渦環穿過它）：物體會被侵蝕。兩點太近會自己湮滅',3500); }
+  if(b){ const bx=coreFull(b)?b.x:wx, by=coreFull(b)?b.y:wy; placePair(ax,ay,bx,by);
+    if(P.huiLink&&coreFull(A)&&coreFull(b)){ unlink(A); unlink(b); A.linkTo=b.id; b.linkTo=A.id; A.linkD=b.linkD=Math.hypot(b.x-A.x,b.y-A.y);
+      return toast('連成一個魔素磁鐵：兩塊芯是同一個環形芯的剖面，虛線代表畫面外的環身。紅箭頭是渦環矩',4000); }
+    return toast('+1 釘在第一個物體、−1 釘在第二個物體：一條渦環穿過兩者，會把它們互相拉近',3500); }
+  placePair(ax,ay,wx,wy); toast('另一半（−1）沒有物體可釘，放走成為游離暗魔素（藍圈）：它會四處遊走，可能在別處被釘住',3500);
 }
-function mmAccount(){ // 刻印付出＝刻印前後場能量差，由息孢付（放開即回滿）
+function mmAccount(){ // 失相付出＝失相前後場能量差，由息孢付（放開即回滿）
   if(!mmCost||!diag) return; if(--mmCost.n>0) return;
-  if(mmCost.E0!=null){ const dE=diag.E-mmCost.E0; if(dE>0){ spore.spentE+=dE*(1+P.loss); spore.heat+=dE*P.loss; } toast('刻印付出約 '+fmt(Math.max(0,dE)*U.E0)+' J（一次性；之後維持不耗能）',3000); }
+  if(mmCost.E0!=null){ const dE=diag.E-mmCost.E0; if(dE>0){ spore.spentE+=dE*(1+P.loss); spore.heat+=dE*P.loss; } toast('失相付出約 '+fmt(Math.max(0,dE)*U.E0)+' J（一次性；之後維持不耗能）',3000); }
   mmCost=null;
 }
 function placePair(x1,y1,x2,y2){ const dx=P.dx, xi=1.2/Math.sqrt(P.g*Math.abs(P.rho0||1))/dx; eng.edit({mode:2,x1:x1/dx,y1:y1/dx,x2:x2/dx,y2:y2/dx,xi}); }
@@ -1026,7 +1037,7 @@ function refillSpore(){ spore.E=P.sporeE; spore.Q=P.sporeQ; spore.empty=false; s
 /* ================= 工具定義 ================= */
 const GROUPS=[
   {id:'obj',name:'物件',tools:[['select','選取'],['circle','圓形'],['box','方形'],['tri','三角'],['plate','板'],['gear','齒輪'],['terrain','地形'],['delete','刪除']]},
-  {id:'law',name:'四律',tools:[['kong','空相'],['gou','構相'],['hui','迴相'],['su','塑相'],['mm','刻印']]},
+  {id:'law',name:'四律',tools:[['kong','空相'],['gou','構相'],['hui','迴相'],['su','塑相']]},
   {id:'place',name:'佈置',tools:[['cond','定頻魔素'],['pair','暗魔素對'],['tear','撕裂'],['scar','空間傷痕']]}
 ];
 const TOOLNAME={}; GROUPS.forEach(g=>g.tools.forEach(([id,n])=>TOOLNAME[id]=[g,n]));
@@ -1041,9 +1052,8 @@ const TOOLOPTS={
   delete:{hint:'點一下要刪除的物件。'},
   kong:{params:['drvAmp','drvOmega','drvR'],hint:'按住：息孢在手指處放出頻率 ω 的定頻魔素（相位波），會傳到遠處。'},
   gou:{seg:['gouMode',[['barrier','勢壘'],['well','勢井']]],params:['gouS','gouR','tauW'],hint:'按住：息孢撐起勢壘（壓低魔素）或勢井（聚集魔素）；放開後依消散時間散去。'},
-  hui:{seg:['huiMode',[['anneal','退火'],['unpin','解釘'],['damp','阻尼湮滅']]],params:['huiR','tauQ','melt'],hint:'按住：對附近暗魔素作用（候選機制）。退火的冷卻時間太短會反生暗魔素。'},
+  hui:{seg:['huiMode',[['purify','淨化'],['dephase','失相']]],params:['tauQ','melt','huiR'],hui:true,hint:'迴相律＝在物體上改變被釘住的繞數（C）。淨化：按住一個物體，息孢把它裡面的魔素攪鬆（融化深度）再慢慢冷卻（冷卻時間），被釘住的暗魔素配對湮滅；另一端在物體外的會留下或換地方。按在空白處則處理那附近（半徑），例如空間傷痕。冷卻太快會反生暗魔素。失相：先點一個物體，再點第二個物體或空白處，在兩處撕出一對正反暗魔素並釘進去；點同一個物體則兩個都釘在裡面；點空白處則另一半放走成為游離暗魔素。兩塊都是能把魔素排到底的芯（例如鉛）時，可連成一個魔素磁鐵。'},
   su:{params:['suD','suMove','suRamp','suTip','suWall','suChW'],hint:'先點空白處放下息孢（它會一直定在那裡）。再按住遠處的物件拖動：息孢沿導槽把魔素送過去，在物件四周撐起一圈濃魔素殼把它夾住，物件跟著手指走。導槽尖端以有限速度前進；位勢緩升緩降；放開手指時息孢立刻回滿。在「室內線圈地板」場景，息孢坐在魔電樁上時，拖鐵或銅會改用線圈磁托。'},
-  mm:{hint:'刻印魔素矩（迴相律逆向的受控用法，C）：先點一塊芯，再點第二塊芯，兩塊成為同一個環形芯的剖面，繞著它凍住一圈魔素環流（+1／−1）。第二下點空白處，−1 就成為游離暗魔素。芯要能把魔素排到底（鉛可以，鐵差一點），環流才不會滑脫；依現行 A 繞芯環流仍算暗魔素，讀數另列「其中繞芯環流」，選項 (d)（不算暗魔素）待作者決定。刻印付一次能量，之後維持不耗能。'},
   cond:{params:['condOmega','condR'],hint:'場景佈置（不扣息孢）：按住刷出定頻魔素。'},
   pair:{params:['pairGap'],hint:'場景佈置：點一下放入一正一反兩個暗魔素（必須成對）。'},
   tear:{params:['tearR'],hint:'場景佈置：按住在局部快速撕裂，暗魔素依物理自然生成。'},
@@ -1120,6 +1130,7 @@ function renderToolOpts(){
   if(tool==='su'&&coils.length){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P.extPower?'checked':''}> 線圈接外部電源（息孢只下指令）`; lab.querySelector('input').onchange=e=>{ P.extPower=e.target.checked; }; host.appendChild(lab);
     const bt=document.createElement('button'); bt.className='small'+(coilOpen?' on':''); bt.style.margin='6px 0 2px'; bt.textContent=(coilOpen?'▾':'▸')+' 線圈地板參數（鐵、銅改用磁托）'; bt.onclick=()=>{ coilOpen=!coilOpen; renderToolOpts(); }; host.appendChild(bt);
     if(coilOpen) ['magHover','magAcc','coilPM','coilR','coilImax','coilN','magBr','magHz','ctrlW'].forEach(k=>sliderRow(k,host)); }
+  if(o.hui){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P.huiLink?'checked':''}> 失相時兩塊芯連成一個魔素磁鐵（同一個環形芯的兩側剖面）`; lab.querySelector('input').onchange=e=>{ P.huiLink=e.target.checked; }; host.appendChild(lab); }
   if(o.gear){ for(const [k,t] of [['newAxle','裝在牆上（軸固定，只能轉）'],['newMotor','接馬達（20 rpm、扭矩上限 60 N·m）']]){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P[k]?'checked':''}> ${t}`; lab.querySelector('input').onchange=e=>{ P[k]=e.target.checked; }; host.appendChild(lab); } }
   if(o.fixed){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P.newFixed?'checked':''}> 固定不動`; lab.querySelector('input').onchange=e=>P.newFixed=e.target.checked; host.appendChild(lab); }
   host.insertAdjacentHTML('beforeend',`<p class="hint">${o.hint}</p>`);
@@ -1172,7 +1183,7 @@ function buildFormula(){
   sec('m dv/dt = −m <b>g</b><sub>重</sub> ŷ − <b>λ</b>∫ρ∇|ψ|² dA ＋ 碰撞',['gravSI','timeRate'],
     '第二項是魔素對物件的力：物件被推往魔素稀薄處。能不能抬起東西，看這一項與重力的比。時間倍率 1× 表示畫面與真實時間同速。');
   sec('息孢付出 = 場得到的能量 × (1 + <b>L</b>)　回收 = 場還回的能量 × (1 − <b>L</b>)',['loss','sporeE','sporeQ']);
-  sec('魔素矩（C）：繞芯環流 n＝∮∇θ·dl／2π；渦環矩 ∝ n × 環面積，方向依右手定則沿環軸<br>不另加公式：魔素流降低周圍 |ψ|²，力由塑相律 F＝−λ∫ρ∇|ψ|² 直接給出',[],'芯若把魔素排到底（λρ/g ≥ ρ₀，例如鉛），繞它的環流在場中沒有渦核，另列為「繞芯環流」，依現行 A 仍算暗魔素，選項 (d) 待作者決定；排不到底的芯則環流容易滑脫。刻印一定成對，沒有第二塊芯時反向的一圈就成為游離暗魔素。');
+  sec('魔素矩（C）：繞芯環流 n＝∮∇θ·dl／2π；渦環矩 ∝ n × 環面積，方向依右手定則沿環軸<br>不另加公式：魔素流降低周圍 |ψ|²，力由塑相律 F＝−λ∫ρ∇|ψ|² 直接給出',[],'芯若把魔素排到底（λρ/g ≥ ρ₀，例如鉛），繞它的環流在場中沒有渦核，另列為「繞芯環流」，依現行 A 仍算暗魔素，選項 (d) 待作者決定；排不到底的芯則環流容易滑脫。失相一定成對，沒有第二塊芯時反向的一圈就成為游離暗魔素。');
   sec('魔電樁：ε = (α<sub>A</sub> − α<sub>B</sub>)(|ψ|²₁ − |ψ|²₂)，I ≤ <b>I</b><sub>max</sub><br>線圈 k 的磁場 B<sub>k</sub> ≈ (μ₀/4π)·<b>N</b>I<sub>k</sub>πa²·[3(ŷ·r)r + ŷ(2a² − r²)]/(r² + a²)^{5/2}<br>磁化鐵（N 極朝下）F = −(<b>B<sub>r</sub></b>V/μ₀)∇B<sub>y</sub>；未磁化鐵 F = +(3V/2μ₀)∇B²；銅（交流渦流）F = −(3V/4μ₀)∇B²<br>每個線圈另有永久磁鐵芯 <b>m</b><sub>芯</sub>（N 極朝上，等效電流 m<sub>芯</sub>/(Nπa²)，不耗電）<br>線圈功率 = ΣI²<b>R</b>（交流 ×1.5）＋ F·v；磁化一次付 B<sub>r</sub>·H<sub>c</sub>·V',['coilPM','coilR','coilImax','coilN','magBr','magHz'],
     '只在「室內線圈地板」場景有線圈。電流由回授控制（頻寬可調）決定：靜磁場不能讓物體穩定懸浮（恩紹定理），要靠控制器隨時調電流。磁鐵芯與磁化鐵同極相斥，扛起大部分重量，電流只負責穩住與移動：停在線圈正上方幾乎不耗電，經過兩個線圈之間、或抬得更高時要多付 I²R。磁鐵芯調到 0 就是純電磁鐵；線圈電阻調到 0 即超導。勾選「線圈接外部電源」時，線圈的電由建築電源付（讀數「電源累計付出」），息孢只透過魔電樁下指令，扣控制功率；取消勾選則全部由息孢供電。浮起高度有上限：離地越高磁力降得越快。');
   sec('齒輪與馬達：咬合 r₁ω₁ ＋ r₂ω₂ ＝ 0；馬達 |τ| ≤ τ<sub>max</sub>，功率 P ＝ τω',[],'齒距固定 10 cm，兩個裝軸的齒輪中心距等於節圓半徑和時自動咬合並對齒。軸由牆承受，重力不會讓裝軸的物件掉落。碰撞時齒輪當成外圓（齒形只寫入魔素場與畫圖），卡進咬合處的物件靠擠壓與摩擦卡住齒輪。');
@@ -1279,11 +1290,12 @@ function onDown(e){
     bodies.push(makeBody({kind:'gear',size:P.newSize,x,y,density:P.newDensity,mat:P.newMat,axle:P.newAxle,motor:P.newMotor?{on:true,rpm:20,tq:60}:null})); ptr.down=false; }
   else if(tool==='delete'){ const b=hitBody(wx,wy); if(b){ pushUndo(); bodies=bodies.filter(x=>x!==b); if(selected===b){selected=null;renderObjPanel();} } ptr.down=false; }
   else if(tool==='pair'){ const gap=P.pairGap/2; placePair(wx-gap,wy,wx+gap,wy); ptr.down=false; }
-  else if(tool==='mm'){ mmTap(wx,wy); ptr.down=false; }
+  else if(tool==='hui'&&P.huiMode==='dephase'){ dephaseTap(wx,wy); ptr.down=false; }
   else if(['kong','gou','hui','su'].includes(tool)){
     if(!running) toast('模擬暫停中，息孢不會釋放');
     if(tool==='su'){ suDown(wx,wy); return; }
     spore.on=true; spore.x=wx; spore.y=wy; spore.target=null; spore.warned=false;
+    if(tool==='hui') purifyStart(wx,wy);
   }
 }
 function onMove(e){
@@ -1312,7 +1324,7 @@ function onUp(e){
 }
 function endTool(){
   // 放開手指一律回滿：包含按住途中息孢已耗盡、位勢或線圈已斷電的情況
-  const wasSu=ptr.down&&tool==='su'; if(su.grab) suRelease(); if(wasSu||spore.on) refillSpore(); drag.body=null; ptr.down=false; ptr.start=null; ptr.id=null; spore.on=false; spore.target=null; }
+  const wasSu=ptr.down&&tool==='su'; if(su.grab) suRelease(); if(hui.on) purifyEnd(); if(wasSu||spore.on) refillSpore(); drag.body=null; ptr.down=false; ptr.start=null; ptr.id=null; spore.on=false; spore.target=null; }
 
 /* ================= 每幀：工具、息孢記帳 ================= */
 function brushFor(dtf){
@@ -1326,9 +1338,8 @@ function brushFor(dtf){
   else if(spore.on && live && !spore.empty){
     if(tool==='kong'){ drive={on:1,x:cx,y:cy,R:P.drvR/dx,amp:P.drvAmp}; }
     else if(tool==='gou'){ br={...br,x:cx,y:cy,r:P.gouR/dx,mode:P.gouMode==='barrier'?3:4,s:P.gouS}; if(!payW([br])) br.mode=0; }
-    else if(tool==='hui'){ const m={anneal:6,unpin:7,damp:8}[P.huiMode]; br={...br,x:cx,y:cy,r:P.huiR/dx,mode:m};
-      const area=Math.PI*P.huiR**2, top=0.5*P.g*Math.max(P.rho0,0)**2, k={anneal:0.5*top,unpin:0.05,damp:0.05}[P.huiMode];
-      if(!sporePay(k*area*dtf/40,0)) br.mode=0; }
+    else if(tool==='hui'&&hui.on){ const t=hui.target, hx=t?t.x:hui.x, hy=t?t.y:hui.y, R=t?bodyRadius(t)+0.8:P.huiR; br={...br,x:hx/dx,y:hy/dx,r:R/dx,mode:6};
+      const area=Math.PI*R*R, top=0.5*P.g*Math.max(P.rho0,0)**2; if(!sporePay(0.5*top*area*dtf/40,0)) br.mode=0; }
   }
   return {br,br2,drive};
 }
@@ -1467,7 +1478,7 @@ function frameStep(){
       lastS=Sa; physicsSpan(chunks[0]*P.dt/2); }
     frame++;
   }
-  if(frame%2===0 || !running || drive.on || spore.on || mmCost){ lastS=eng.readS(); lastA=eng.readA(); diag=diagnose(lastS,lastA); mmAccount(); }
+  if(frame%2===0 || !running || drive.on || spore.on || mmCost){ lastS=eng.readS(); lastA=eng.readA(); diag=diagnose(lastS,lastA); mmAccount(); purifyCheck(); }
   stepOnce=false;
 }
 let lastNow=0, rateShown=1, SUBMAX=64;
