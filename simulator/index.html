@@ -92,7 +92,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 </div>
 
 <div id="titlebar" class="float">
-  <h1>光芽之夢<small>魔素模擬器 v0.2.11</small></h1>
+  <h1>光芽之夢<small>魔素模擬器 v0.2.12</small></h1>
   <p>即使世界早已荒蕪，那些未曾被聽見的願望，仍會在某個角落，悄悄長出微光。</p>
 </div>
 
@@ -517,7 +517,7 @@ function makeShape(kind,size){
     const z=Math.max(8,Math.round(Math.PI*size/GEAR_P)), rp=z*GEAR_P/(2*Math.PI), ad=0.35*GEAR_P;
     return {type:'circle',r:rp+ad,gear:{z,rp,ro:rp+ad,rr:rp-ad}}; }
 }
-const GEAR_P=2.0; // 齒距 2ℓ（預設 10 cm）：齒寬約一個魔素核寬，鑄模殼才咬得住
+const GEAR_P=2.0; // 齒距 2ℓ（預設 10 cm）
 function gearR(g,th){ // 齒形：齒頂、齒根各佔齒距約三成，中間直線過渡；節圓上齒寬 0.48 齒距、留一點側隙
   const s=th*g.z/(2*Math.PI), f=s-Math.floor(s), d=Math.min(f,1-f), t=clamp((d-0.14)/0.20,0,1); return g.ro+(g.rr-g.ro)*t; }
 function inGear(b,px,py){ const g=b.shape.gear, dx=px-b.x, dy=py-b.y, r=Math.hypot(dx,dy); if(r<=g.rr) return true; if(r>g.ro) return false; return r<=gearR(g,Math.atan2(dy,dx)-b.a); }
@@ -610,7 +610,7 @@ function physicsSpan(T){ if(T<=0) return; updateMeshes(); const nsub=Math.max(4,
 function physicsStep(h){
   const g=gravOn?P.grav:0; magStep(h);
   for(const b of bodies){ if(b.fixed||b===drag.body) continue;
-    b.vx+=(b.fx+b.mfx)*b.im*h; b.vy+=((b.fy+b.mfy)*b.im-g)*h; b.w+=(b.tq+(b.tqK&&su.held&&su.target===b&&b.axle?b.tqK*clamp(b.a-b.tqA,-b.tqR,b.tqR):0)+b.mtq)*b.iI*h;
+    b.vx+=(b.fx+b.mfx)*b.im*h; b.vy+=((b.fy+b.mfy)*b.im-g)*h; b.w+=(b.tq+b.mtq)*b.iI*h;
     const dmp=Math.exp(-P.airDrag*h); b.vx*=dmp; b.vy*=dmp; b.w*=dmp;
     if(b.axle){ b.vx=0; b.vy=0; } }
   for(const b of bodies) b.mImp=0;
@@ -760,9 +760,8 @@ function diagnose(S,A){
   });
   // 力矩改用交互能對轉角的差分 τ＝−∂E/∂θ（E＝λ∫ρ|ψ|²，ρ 用跟物質場同一套覆蓋率）：
   // 用梯度逐格加總的力矩在齒邊、角邊跟場實際看到的能量對不上，轉快時會變成假助力（v0.2.11 實測 28 齒鐵齒輪約 10 N·m）
-  // 同時存下剛度 dτ/dθ：場兩幀才讀一次，被塑相鑄模夾住的齒輪在期間照「凍結的場」的局部斜率修正力矩；否則很硬的鑄模殼會像大步長的彈簧一樣越擺越大（只用在鑄模：自由轉動時物件自己的空洞會跟著走，凍結近似會變成假阻力）
-  for(const b of bodies){ if(b.fixed||!b.iI) continue; const eps=0.5*dx/Math.max(bodyRadius(b),1), Ep=bodyEint(b,b.a+eps,s2,A), E0=bodyEint(b,b.a,s2,A), Em=bodyEint(b,b.a-eps,s2,A);
-    b.tq=-(Ep-Em)/(2*eps); b.tqK=-(Ep-2*E0+Em)/(eps*eps); b.tqA=b.a; b.tqR=4*eps; }
+  for(const b of bodies){ if(b.fixed||!b.iI) continue; const eps=0.5*dx/Math.max(bodyRadius(b),1);
+    b.tq=-(bodyEint(b,b.a+eps,s2,A)-bodyEint(b,b.a-eps,s2,A))/(2*eps); }
   return {Q,E,vort};
 }
 
@@ -977,11 +976,11 @@ const SCENES={
       for(const [a,b] of [[a1,b1],[a2,b2]]){ a.linkTo=b.id; b.linkTo=a.id; a.linkD=b.linkD=14; }
       bodies=[...groundBodies(), slab(Lw/2,Lw-4,Lw,8), a1,b1,a2,b2, mk(47,11.1), makeBody({kind:'box',size:6,x:90,y:11.1,density:0.6,mat:'wood'})];
       return {S:vacuumState(P.rho0,0.005),aux:emptyAux(),after(){ placePair(18,11.1,32,11.1); placePair(62,11.1,76,11.1); }}; } },
-  gears:{name:'齒輪與馬達', note:'有重力。兩個鐵齒輪裝在牆上咬合，左邊接馬達（20 rpm、扭矩上限 60 N·m）。息孢已放在左上：選「四律→塑相」後按住任一個齒輪，息孢照齒形在它四周鋪一層濃魔素殼（鑄模），齒要轉進殼裡得把魔素擠開，於是齒輪被卡住，咬合的另一個也停下，馬達堵轉。放開手指，殼慢慢退掉，齒輪又轉起來。用「選取」點齒輪可以改馬達轉速、扭矩或拔掉軸。',
+  gears:{name:'齒輪與馬達', note:'有重力。兩個鐵齒輪裝在牆上咬合，左邊接馬達（−20 rpm、扭矩上限 60 N·m），兩輪在上方咬合處都往內轉。地上有一根鐵棒（直徑 15 cm）：用「選取」或「四律→塑相」把它送到上方咬合處放下，齒輪會把它往內咬、自己卡死，馬達堵轉。把鐵棒拿開，齒輪又轉起來。用「選取」點齒輪可改馬達轉速與扭矩。',
     build(){ P.rho0=WORLD.ef; P.lam=LAM0; P.gamma=0.03; settleT=4;
-      const g1=makeBody({kind:'gear',size:12,x:34,y:50,density:7.87,mat:'iron',axle:true,motor:{on:true,rpm:20,tq:60}});
+      const g1=makeBody({kind:'gear',size:12,x:34,y:50,density:7.87,mat:'iron',axle:true,motor:{on:true,rpm:-20,tq:60}});
       const g2=makeBody({kind:'gear',size:18,x:0,y:50,density:7.87,mat:'iron',axle:true}); g2.x=g1.x+g1.shape.gear.rp+g2.shape.gear.rp;
-      bodies=[...groundBodies(), g1, g2];
+      bodies=[...groundBodies(), g1, g2, makeBody({kind:'circle',size:3,x:20,y:9.6,density:7.87,mat:'iron'})];
       return {S:vacuumState(P.rho0,0.005),aux:emptyAux(),after(){ su.anchor=[16,84]; }}; } },
   white:{name:'白域', note:'白域真空 ψ≈0，沒有背景場。用「空相」按住：頻率低於門檻時波傳不出去（門檻見「公式」面板最下方）。',
     build(){ P.rho0=WORLD.wd; P.lam=LAM0; P.gamma=0.01; bodies=[...groundBodies()]; return {S:vacuumState(P.rho0,0),aux:emptyAux()}; } }
@@ -1176,7 +1175,7 @@ function buildFormula(){
   sec('魔素矩（C）：繞芯環流 n＝∮∇θ·dl／2π；渦環矩 ∝ n × 環面積，方向依右手定則沿環軸<br>不另加公式：魔素流降低周圍 |ψ|²，力由塑相律 F＝−λ∫ρ∇|ψ|² 直接給出',[],'芯若把魔素排到底（λρ/g ≥ ρ₀，例如鉛），繞它的環流在場中沒有渦核，另列為「繞芯環流」，依現行 A 仍算暗魔素，選項 (d) 待作者決定；排不到底的芯則環流容易滑脫。刻印一定成對，沒有第二塊芯時反向的一圈就成為游離暗魔素。');
   sec('魔電樁：ε = (α<sub>A</sub> − α<sub>B</sub>)(|ψ|²₁ − |ψ|²₂)，I ≤ <b>I</b><sub>max</sub><br>線圈 k 的磁場 B<sub>k</sub> ≈ (μ₀/4π)·<b>N</b>I<sub>k</sub>πa²·[3(ŷ·r)r + ŷ(2a² − r²)]/(r² + a²)^{5/2}<br>磁化鐵（N 極朝下）F = −(<b>B<sub>r</sub></b>V/μ₀)∇B<sub>y</sub>；未磁化鐵 F = +(3V/2μ₀)∇B²；銅（交流渦流）F = −(3V/4μ₀)∇B²<br>每個線圈另有永久磁鐵芯 <b>m</b><sub>芯</sub>（N 極朝上，等效電流 m<sub>芯</sub>/(Nπa²)，不耗電）<br>線圈功率 = ΣI²<b>R</b>（交流 ×1.5）＋ F·v；磁化一次付 B<sub>r</sub>·H<sub>c</sub>·V',['coilPM','coilR','coilImax','coilN','magBr','magHz'],
     '只在「室內線圈地板」場景有線圈。電流由回授控制（頻寬可調）決定：靜磁場不能讓物體穩定懸浮（恩紹定理），要靠控制器隨時調電流。磁鐵芯與磁化鐵同極相斥，扛起大部分重量，電流只負責穩住與移動：停在線圈正上方幾乎不耗電，經過兩個線圈之間、或抬得更高時要多付 I²R。磁鐵芯調到 0 就是純電磁鐵；線圈電阻調到 0 即超導。勾選「線圈接外部電源」時，線圈的電由建築電源付（讀數「電源累計付出」），息孢只透過魔電樁下指令，扣控制功率；取消勾選則全部由息孢供電。浮起高度有上限：離地越高磁力降得越快。');
-  sec('齒輪與馬達：咬合 r₁ω₁ ＋ r₂ω₂ ＝ 0；馬達 |τ| ≤ τ<sub>max</sub>，功率 P ＝ τω<br>塑相鑄模（C）：W ＝ −D·A（按下那一刻的齒形外側），齒轉進殼裡要付 λρ|ψ|²，形成反向力矩',[],'齒距固定 10 cm，兩個裝軸的齒輪中心距等於節圓半徑和時自動咬合並對齒。軸由牆承受，重力不會讓裝軸的物件掉落。鑄模殼不跟著轉；馬達扭矩超過殼撐得住的力矩時，齒會擠開魔素滑過去。');
+  sec('齒輪與馬達：咬合 r₁ω₁ ＋ r₂ω₂ ＝ 0；馬達 |τ| ≤ τ<sub>max</sub>，功率 P ＝ τω',[],'齒距固定 10 cm，兩個裝軸的齒輪中心距等於節圓半徑和時自動咬合並對齒。軸由牆承受，重力不會讓裝軸的物件掉落。碰撞時齒輪當成外圓（齒形只寫入魔素場與畫圖），卡進咬合處的物件靠擠壓與摩擦卡住齒輪。');
   f.insertAdjacentHTML('beforeend','<p class="hint">息孢在手指放開時立刻回滿。</p>');
   f.insertAdjacentHTML('beforeend','<div class="eq">單位：長度 ℓ、時間 ℓ/c、密度 1000 kg/m³ × 厚度 h</div>');
   const ub=document.createElement('div'); f.appendChild(ub);
@@ -1368,6 +1367,7 @@ function suDown(wx,wy){
     else { su.anchor=[wx,wy]; toast('息孢定在這裡。接著按住遠處的物件拖動。'); }
     su.path=[]; su.tip=null; su.amp=0; ptr.down=false; return; }
   if(!su.anchor){ toast('先點空白處放下息孢，再拖物件'); ptr.down=false; return; }
+  if(t.axle){ toast('裝軸的物件只能轉，塑相拖不動它。要卡齒輪：把鐵棒送進齒輪「往內咬」的那一側，讓齒輪自己咬住',3500); ptr.down=false; return; }
   if(!running) toast('模擬暫停中，息孢不會作用');
   if(isMetal(t)&&coilsNear(t)&&onPost()&&!su.tip){
     // 室內線圈地板：鐵、銅改用磁托（不鋪導槽）
@@ -1389,11 +1389,11 @@ function suUpdate(dtf){
   if(dtf>0 && su.grab && b){
     // 夾住後先等殼升滿才移動；尖端最多領先物件 2.5 個長度單位（殼拉不動時就等物件跟上）
     let tx=b.x, ty=b.y;
-    if(su.held && su.amp>=1 && !b.axle){ tx=ptr.x+su.offx; ty=ptr.y+su.offy; const lx=tx-b.x, ly=ty-b.y, ld=Math.hypot(lx,ly); if(ld>2.5){ tx=b.x+lx*2.5/ld; ty=b.y+ly*2.5/ld; } }
+    if(su.held && su.amp>=1){ tx=ptr.x+su.offx; ty=ptr.y+su.offy; const lx=tx-b.x, ly=ty-b.y, ld=Math.hypot(lx,ly); if(ld>2.5){ tx=b.x+lx*2.5/ld; ty=b.y+ly*2.5/ld; } }
     let dx=tx-su.tip[0], dy=ty-su.tip[1]; const d=Math.hypot(dx,dy), step=(su.held?P.suMove:P.suTip)*dtf;
     if(d>step){ dx*=step/d; dy*=step/d; } su.tip[0]+=dx; su.tip[1]+=dy;
     const last=su.path[su.path.length-1]; if(Math.hypot(su.tip[0]-last[0],su.tip[1]-last[1])>1.2) su.path.push([su.tip[0],su.tip[1],simT]);
-    if(!su.held && Math.hypot(b.x-su.tip[0],b.y-su.tip[1])<0.6){ su.held=true; su.offx=b.x-ptr.x; su.offy=b.y-ptr.y; su.moldA=b.a; if(b.axle) toast('塑相鑄模：照現在的齒形鋪一層濃魔素殼，齒要轉進殼裡得擠開魔素',2500); }
+    if(!su.held && Math.hypot(b.x-su.tip[0],b.y-su.tip[1])<0.6){ su.held=true; su.offx=b.x-ptr.x; su.offy=b.y-ptr.y; }
     // 已鋪好的槽壁不移動（移動位勢會輻射損耗）；尖端走回舊路時剪掉迴圈
     for(let k=0;k<su.path.length-3;k++){ const q=su.path[k]; if(Math.hypot(q[0]-su.tip[0],q[1]-su.tip[1])<1.0){ su.path.length=k+1; break; } }
   }
@@ -1412,22 +1412,11 @@ function suUpdate(dtf){
   }
   // 包覆殼（環形勢井），在導槽出口處開一個缺口讓魔素進來
   const A=b&&su.held?su.amp:(b?0:0);
-  if(A>0&&b.axle) moldShell(b,A);
-  else if(A>0){ const R=Math.ceil((rOut+1.5)/dx), ci=Math.floor(cx/dx), cj=Math.floor(cy/dx);
+  if(A>0){ const R=Math.ceil((rOut+1.5)/dx), ci=Math.floor(cx/dx), cj=Math.floor(cy/dx);
     for(let dj=-R;dj<=R;dj++) for(let di=-R;di<=R;di++){ const i=ci+di,j=cj+dj; if(i<0||j<0||i>=N||j>=N) continue;
       const r=Math.hypot((i+.5)*dx-cx,(j+.5)*dx-cy); const f=smooth(rIn-1,rIn+0.5,r)*(1-smooth(rOut-0.5,rOut+1,r)); if(f<=0) continue;
       const n=j*N+i; suW[n]=Math.min(suW[n],-P.suD*A*f); } }
   return suAccount();
-}
-function moldShell(b,A){ // 塑相鑄模（C）：裝軸的物件只能轉，殼照按下那一刻的外形鋪在外側、填進齒間，不跟著轉
-  const N=P.N, dx=P.dx, a0=su.moldA??b.a, g=b.shape.gear, rOut=bodyRadius(b)+1.5, R=Math.ceil((rOut+1)/dx), ci=Math.floor(b.x/dx), cj=Math.floor(b.y/dx), c0=Math.cos(-a0), s0=Math.sin(-a0);
-  for(let dj=-R;dj<=R;dj++) for(let di=-R;di<=R;di++){ const i=ci+di,j=cj+dj; if(i<0||j<0||i>=N||j>=N) continue;
-    const px=(i+.5)*dx-b.x, py=(j+.5)*dx-b.y, r=Math.hypot(px,py); if(r>rOut+0.5) continue;
-    let f;
-    if(g) f=smooth(gearR(g,Math.atan2(py,px)-a0)+0.1,gearR(g,Math.atan2(py,px)-a0)+0.6,r);
-    else { const lx=c0*px-s0*py, ly=s0*px+c0*py; f=pointInBody({...b,x:0,y:0,a:0},lx,ly)?0:1; }
-    f*=1-smooth(rOut-0.5,rOut+0.5,r); if(f<=0) continue;
-    const n=j*N+i; suW[n]=Math.min(suW[n],-P.suD*A*f); }
 }
 function suAccount(){
   // 有號記帳：場得到 ΣΔW|ψ|² dA（固定此刻的 ψ）
@@ -1562,10 +1551,6 @@ function drawOverlay(){
     c.lineWidth=3*dpr; c.strokeStyle='rgba(255,255,255,.25)'; c.beginPath(); c.arc(x,y,r*1.4,0,Math.PI*2); c.stroke();
     c.strokeStyle=spore.empty?'#ff7b6b':'#7fd1b9'; c.beginPath(); c.arc(x,y,r*1.4,-Math.PI/2,-Math.PI/2+frac*Math.PI*2); c.stroke();
   }
-  if(su.held&&su.target&&su.target.axle&&su.amp>0){ const b=su.target, a0=su.moldA??b.a; c.strokeStyle=`rgba(140,230,255,${0.25+0.5*su.amp})`; c.lineWidth=1.5*dpr; c.setLineDash([4*dpr,3*dpr]); c.beginPath();
-    if(b.shape.gear){ const g=b.shape.gear, n=g.z*10; for(let k=0;k<=n;k++){ const th=2*Math.PI*k/n, r=gearR(g,th)+0.35, x=X(b.x+Math.cos(th+a0)*r), y=Y(b.y+Math.sin(th+a0)*r); k?c.lineTo(x,y):c.moveTo(x,y); } }
-    else c.arc(X(b.x),Y(b.y),(bodyRadius(b)+0.35)*cam.scale,0,Math.PI*2);
-    c.stroke(); c.setLineDash([]); }
   if(su.anchor&&(tool==='su'||su.tip)){
     const x=X(su.anchor[0]), y=Y(su.anchor[1]), r=9*dpr, frac=clamp(spore.E/P.sporeE,0,1);
     if(su.tip&&su.path.length){ c.strokeStyle='rgba(180,240,255,.55)'; c.lineWidth=1.5*dpr; c.setLineDash([3*dpr,4*dpr]); c.beginPath(); c.moveTo(x,y); for(const p of su.path) c.lineTo(X(p[0]),Y(p[1])); c.lineTo(X(su.tip[0]),Y(su.tip[1])); c.stroke(); c.setLineDash([]); }
