@@ -92,7 +92,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 </div>
 
 <div id="titlebar" class="float">
-  <h1>光芽之夢<small>魔素模擬器 v0.2.8</small></h1>
+  <h1>光芽之夢<small>魔素模擬器 v0.2.9</small></h1>
   <p>即使世界早已荒蕪，那些未曾被聽見的願望，仍會在某個角落，悄悄長出微光。</p>
 </div>
 
@@ -618,7 +618,7 @@ function physicsStep(h){
     let dmax=0; for(const p of c.p) dmax=Math.max(dmax,p.d); const corr=Math.max(0,dmax-0.02)*0.5/sum;
     A.x-=c.n[0]*corr*ima; A.y-=c.n[1]*corr*ima; B.x+=c.n[0]*corr*imb; B.y+=c.n[1]*corr*imb; }
   linkStep();
-  const Lw=L(); for(const b of bodies){ if(b.fixed) continue; b.x=clamp(b.x,0,Lw); if(b.y<-5) b.y=-5; if(b.y>Lw+20){b.y=Lw+20; b.vy=Math.min(b.vy,0);} }
+  const Lw=L(); for(const b of bodies){ if(b.fixed) continue; b.x=clamp(b.x,0,Lw); if(b.y<-5) b.y=-5; const rt=Lw-bodyRadius(b); if(b.y>rt){ b.y=rt; if(b.vy>0) b.vy=-b.vy*b.rest; } } // 場域上緣當天花板，物件不會飄出畫面
   return contacts;
 }
 function linkStep(){ // 環形芯的兩塊剖面：畫面外的環身把兩者連成固定間距（剛性連桿）
@@ -907,7 +907,7 @@ const SCENES={
       const mk=(x,y)=>makeBody({kind:'circle',size:6,x,y,density:11.34,mat:'lead',rest:0.1});
       const a1=mk(22,52),b1=mk(36,52),a2=mk(74,45),b2=mk(74,59);
       for(const [a,b] of [[a1,b1],[a2,b2]]){ a.linkTo=b.id; b.linkTo=a.id; a.linkD=b.linkD=14; }
-      bodies=[...groundBodies(),a1,b1,a2,b2, mk(52,30), makeBody({kind:'circle',size:6,x:52,y:76,density:0.6,mat:'wood'})];
+      bodies=[...groundBodies(), slab(Lw/2,Lw-4,Lw,8), a1,b1,a2,b2, mk(52,30), makeBody({kind:'circle',size:6,x:52,y:76,density:0.6,mat:'wood'})];
       return {S:vacuumState(P.rho0,0.005),aux:emptyAux(),after(){ placePair(22,52,36,52); placePair(74,45,74,59); }}; } },
   white:{name:'白域', note:'白域真空 ψ≈0，沒有背景場。用「空相」按住：頻率低於門檻時波傳不出去（門檻見「公式」面板最下方）。',
     build(){ P.rho0=WORLD.wd; P.lam=LAM0; P.gamma=0.01; bodies=[...groundBodies()]; return {S:vacuumState(P.rho0,0),aux:emptyAux()}; } }
@@ -1508,7 +1508,7 @@ function init(){
   addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); e.shiftKey?redo():undo(); } else if(e.key===' '&&e.target===document.body){ e.preventDefault(); running=!running; syncButtons(); } });
   booted=true; requestAnimationFrame(loop);
 }
-window.APP={P,UNIT,U,spore,su,mag,coreFull,get diag(){return diag},get lastS(){return lastS},get fps(){return fps},get coils(){return coils},magForceAt,suDown,suRelease,ptr,cam,LAYERS,SCENES,get bodies(){return bodies},set bodies(v){bodies=v},get eng(){return eng},get diag(){return diag},get simT(){return simT},
+window.APP={P,UNIT,U,spore,su,mag,coreFull,L,get diag(){return diag},get lastS(){return lastS},get fps(){return fps},get coils(){return coils},magForceAt,suDown,suRelease,ptr,cam,LAYERS,SCENES,get bodies(){return bodies},set bodies(v){bodies=v},get eng(){return eng},get diag(){return diag},get simT(){return simT},
   get lastA(){return lastA},get lastS(){return lastS},brushFor,get running(){return running},set running(v){running=v},get showMagic(){return showMagic},set showMagic(v){showMagic=v},get tool(){return tool},
   loadScene,setTool,screenToWorld,makeBody,placePair,frameStep,refillSpore,saveData:()=>({bodies:bodies.map(serializeBody)}),loadSceneData};
 init();
