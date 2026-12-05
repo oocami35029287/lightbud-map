@@ -106,7 +106,7 @@ body.sheet-open #toolbar,body.sheet-open #toolopts{pointer-events:none;opacity:.
 </div>
 
 <div id="titlebar" class="float">
-  <h1>光芽之夢<small>魔素模擬器 v0.5.0</small></h1>
+  <h1>光芽之夢<small>魔素模擬器 v0.5.1</small></h1>
   <p>即使世界早已荒蕪，那些未曾被聽見的願望，仍會在某個角落，悄悄長出微光。</p>
 </div>
 
@@ -144,6 +144,8 @@ body.sheet-open #toolbar,body.sheet-open #toolopts{pointer-events:none;opacity:.
 /* ================= 參數 ================= */
 const QS = new URLSearchParams(location.search);
 const FORCE_CPU = QS.has('cpu');
+const FULL_CPU = QS.has('full');
+const NO_REFILL = QS.has('norefill');
 const P = {
   N:256, dx:0.4, dt:0.05, sub:8,
   g:1.0, rho0:1.0, lam:0.2, gamma:0.03, noise:0.0,
@@ -161,7 +163,7 @@ const P = {
   tearR:10,
   scarMode:'draw', scarW:2.0,
   newSize:8, newDensity:1.5, newMat:'stone', newFixed:false, newAxle:true, newMotor:false,
-  // 空間裂隙參數（C；PRP-ALL-T5K9）：頸口拓撲黏接與穿隧耦合 K 為新加設定，門的行為與連鎖為推導，不新增魔素來源
+  // 空間裂隙參數（C；PRP-ALL-T5K9）：頸口拓撲黏接、穿隧耦合 K 與古傷痕有限儲能 E_store 屬規則模型（C），不新增無源魔素
   riftK:0.8, riftOmega:1.15, riftWd:-0.5, riftEstar:500, chainSp:15
 };
 const WORLD = { ef:1.0, wd:-0.5 };
@@ -169,7 +171,7 @@ const rift = {
   on:false, iA:118, iB:138, j0:108, j1:147,
   omega0:1.15, gamR:0.20, open:0, Keff:0.04, staticK:false,
   qR:0, qI:0, pR:0, pI:0, dcR:1, dcI:0, resAmp:0, phaseAlign:0, wdTrans:0,
-  jamN:0, accumE:0, Estar:500, blown:false, blowT:0, blowCount:0,
+  jamN:0, accumE:0, Estar:500, E_store:0, E_store0:0, seamWork:0, blastE:0, blown:false, blowT:0, blowCount:0,
   chainOn:false, scars:[], blasts:[]
 };
 function riftGeom(){
@@ -181,6 +183,7 @@ function riftReset(on, chainOn){
   riftGeom();
   rift.on=!!on; rift.chainOn=!!chainOn;
   rift.omega0=P.riftOmega; rift.Estar=P.riftEstar;
+  rift.E_store=on?1200:0; rift.E_store0=rift.E_store; rift.seamWork=0; rift.blastE=0;
   rift.open=0; rift.Keff=on?0.06*P.riftK:0; rift.staticK=false;
   rift.qR=0; rift.qI=0; rift.pR=0; rift.pI=0;
   rift.dcR=P.rho0>0?Math.sqrt(P.rho0):0; rift.dcI=0;
@@ -257,6 +260,20 @@ void main(){
   }
   oA=a; oB=b;
 }`;
+const DRIFT_FS=COMMON+`
+uniform sampler2D S; uniform sampler2D A; uniform sampler2D M;
+uniform float dt; uniform int riftOn; uniform ivec4 riftBox;
+out vec4 o;
+vec2 rot(vec2 z,float Ang){ float cs=cos(Ang),sn=sin(Ang); return vec2(z.x*cs-z.y*sn,z.x*sn+z.y*cs); }
+void main(){
+  ivec2 c=ivec2(gl_FragCoord.xy);
+  if(riftOn==1 && c.x>riftBox.x && c.x<riftBox.y){ o=vec4(0.); return; }
+  vec4 s=texelFetch(S,c,0); vec2 psi=s.xy, pi=s.zw;
+  float Vloc=clamp(texelFetch(A,c,0).y+texelFetch(M,c,0).g,-3.,3.);
+  if(Vloc!=0.){ psi=rot(psi,-0.5*Vloc*dt); pi=rot(pi,-0.5*Vloc*dt); }
+  psi+=0.5*dt*pi;
+  o=vec4(psi,pi);
+}`;
 const STEP_FS=COMMON+`
 uniform sampler2D S; uniform sampler2D A; uniform sampler2D B; uniform sampler2D M; uniform sampler2D Ga; uniform sampler2D C;
 uniform float dx,dt,g,rho0,wd,lam,gam,melt,dampK,noise,seed,t,omega,omega2,Lc,kapF;
@@ -293,7 +310,7 @@ void main(){
   }
   vec4 a=texelFetch(A,c,0), b=texelFetch(B,c,0);
   vec2 mv=texelFetch(M,c,0).rg; float rho=mv.x;
-  float Vloc=a.y+mv.y; // 原生 MAGIC_EFT 時間位勢 V(x)，僅存於作用中息孢或法陣實體範圍內（無 W 外掛）
+  float Vloc=clamp(a.y+mv.y,-3.,3.); // 原生 MAGIC_EFT 時間位勢 V(x)，僅存於作用中息孢或法陣實體範圍內（總 V 限幅 ±3）
   float r0=(riftOn==1 && c.x>=iB)?riftWd:(mix(rho0,wd,b.z)-max(a.x,0.));
   r0=mix(r0,-melt,max(a.z,b.y));
   float le=lam*(1.-a.w);
@@ -306,10 +323,10 @@ void main(){
   if(driveOn==1){ vec2 d=(riftOn==1)?(vec2(c)+0.5-drive.xy):wrapv(vec2(c)+0.5-drive.xy); float f=exp(-dot(d,d)/(drive.z*drive.z)); F+=drive.w*f*vec2(cos(omega*t),-sin(omega*t)); }
   if(drive2On==1){ vec2 d=(riftOn==1)?(vec2(c)+0.5-drive2.xy):wrapv(vec2(c)+0.5-drive2.xy); float f=exp(-dot(d,d)/(drive2.z*drive2.z)); F+=drive2.w*f*vec2(cos(omega2*t),-sin(omega2*t)); }
   if(noise>0.) F+=noise*gauss(vec2(c)+seed)/sqrt(dt);
-  // 正則辛積分（D₀＝∂_t＋iV）：先推 π，再施以精確么正旋轉 e^{−iVdt}（嚴格保 j⁰ 守恆），最後推 ψ
+  // 2 階對稱辛分裂（R(dt/2)·D(dt/2)·K(dt)·D(dt/2)·R(dt/2)）：嚴格保 j⁰ 守恆且能量振盪降為 O(dt²)
   pi+=dt*F;
-  if(Vloc!=0.){ psi=rot(psi,-Vloc*dt); pi=rot(pi,-Vloc*dt); }
-  psi+=dt*pi;
+  psi+=0.5*dt*pi;
+  if(Vloc!=0.){ psi=rot(psi,-0.5*Vloc*dt); pi=rot(pi,-0.5*Vloc*dt); }
   o=vec4(psi,pi);
 }`;
 // 場景佈置：1＝定頻魔素筆刷，2＝暗魔素對，3＝炸門衝擊脈衝（不增淨繞數）
@@ -508,7 +525,7 @@ class GLEngine{
     if(!gl) throw new Error('no webgl2');
     if(!gl.getExtension('EXT_color_buffer_float')) throw new Error('no float render');
     this.gl=gl; this.N=N; this.canvas=canvas;
-    this.pStep=this.prog(STEP_FS); this.pAux=this.prog(AUX_FS); this.pShow=this.prog(SHOW_FS); this.pEdit=this.prog(EDIT_FS);
+    this.pDrift=this.prog(DRIFT_FS); this.pStep=this.prog(STEP_FS); this.pAux=this.prog(AUX_FS); this.pShow=this.prog(SHOW_FS); this.pEdit=this.prog(EDIT_FS);
     this.pFace=this.prog(FACE_FS); this.pBlur=this.prog(BLUR_FS); this.pGauge=this.prog(GAUGE_FS);
     this.vao=gl.createVertexArray();
     this.S=[this.tex(),this.tex()]; this.A=[this.tex(),this.tex()]; this.B=[this.tex(),this.tex()];
@@ -602,18 +619,25 @@ class GLEngine{
     gl.drawArrays(gl.TRIANGLES,0,3); this.acur=nx;
   }
   step(n,U){
-    const gl=this.gl,p=this.pStep;
-    gl.useProgram(p); gl.bindVertexArray(this.vao); gl.viewport(0,0,this.N,this.N);
+    const gl=this.gl, pd=this.pDrift, p=this.pStep;
+    gl.bindVertexArray(this.vao); gl.viewport(0,0,this.N,this.N);
+    this.bt(1,this.A[this.acur]); this.bt(2,this.B[this.acur]); this.bt(3,this.M); this.bt(4,this.Ga); this.bt(5,this.C[this.ccur]);
+    gl.useProgram(pd);
+    this.u1i(pd,'S',0); this.u1i(pd,'A',1); this.u1i(pd,'M',3); this.u1i(pd,'N',this.N); this.u1f(pd,'dt',U.dt); this.uRift(pd,false);
+    gl.useProgram(p);
     this.u1i(p,'S',0); this.u1i(p,'A',1); this.u1i(p,'B',2); this.u1i(p,'M',3); this.u1i(p,'Ga',4); this.u1i(p,'C',5); this.u1i(p,'N',this.N);
     for(const k of ['dx','dt','g','rho0','wd','lam','gam','melt','dampK','noise','omega','Lc','kapF']) this.u1f(p,k,U[k]);
     this.u1f(p,'omega2',U.omega2||0);
     gl.uniform4f(this.loc(p,'drive'),...U.drive); this.u1i(p,'driveOn',U.driveOn);
     gl.uniform4f(this.loc(p,'drive2'),...(U.drive2||[0,0,1,0])); this.u1i(p,'drive2On',U.drive2On||0);
     this.uRift(p,true);
-    this.bt(1,this.A[this.acur]); this.bt(2,this.B[this.acur]); this.bt(3,this.M); this.bt(4,this.Ga); this.bt(5,this.C[this.ccur]);
     for(let s=0;s<n;s++){
-      const nx=1-this.cur; gl.bindFramebuffer(gl.FRAMEBUFFER,this.fS[nx]); this.bt(0,this.S[this.cur]);
-      this.u1f(p,'t',U.t+s*U.dt); this.u1f(p,'seed',Math.random()*997);
+      // Phase 1: R(dt/2) -> D(dt/2)
+      let nx=1-this.cur; gl.useProgram(pd); gl.bindFramebuffer(gl.FRAMEBUFFER,this.fS[nx]); this.bt(0,this.S[this.cur]);
+      gl.drawArrays(gl.TRIANGLES,0,3); this.cur=nx;
+      // Phase 2: K(dt) at t+(s+0.5)dt -> D(dt/2) -> R(dt/2)
+      nx=1-this.cur; gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER,this.fS[nx]); this.bt(0,this.S[this.cur]);
+      this.u1f(p,'t',U.t+(s+0.5)*U.dt); this.u1f(p,'seed',Math.random()*997);
       gl.drawArrays(gl.TRIANGLES,0,3); this.cur=nx;
     }
   }
@@ -747,11 +771,27 @@ class CPUEngine{
     }
   }
   step(n,U){
-    const N=this.N,A=this.A,B=this.B,M=this.M,dx2=U.dx*U.dx,dt=U.dt;
+    const N=this.N,A=this.A,B=this.B,M=this.M,dx2=U.dx*U.dx,dt=U.dt, hdt=0.5*dt;
     const [qx,qy,qR,qA]=U.drive, [q2x,q2y,q2R,q2A]=U.drive2||[0,0,1,0], d2On=U.drive2On||0, w2=U.omega2||0;
     const rOn=rift.on, iA=rift.iA, iB=rift.iB, j0=rift.j0, j1=rift.j1, rK=rift.Keff, rWd=P.riftWd;
     for(let s=0;s<n;s++){
-      const S=this.S,O=this.S2,t=U.t+s*dt, cw=Math.cos(U.omega*t), sw=-Math.sin(U.omega*t), cw2=Math.cos(w2*t), sw2=-Math.sin(w2*t), G=this.Ga, Cc=this.C;
+      // Phase 1: R(dt/2) -> D(dt/2)（逐格點，與 WebGL2 DRIFT_FS 100% 等價）
+      { const S=this.S, O=this.S2;
+        for(let j=0;j<N;j++){ const jr=j*N;
+          for(let i=0;i<N;i++){ const n2=jr+i, k=n2*4;
+            if(rOn && i>iA && i<iB){ O[k]=O[k+1]=O[k+2]=O[k+3]=0; continue; }
+            let rx=S[k], ry=S[k+1], pr=S[k+2], pi=S[k+3];
+            const Vloc=clamp(A[k+1]+this.Ws[n2],-3,3);
+            if(Vloc!==0){ const cs=Math.cos(-Vloc*hdt), sn=Math.sin(-Vloc*hdt);
+              const tx=rx*cs-ry*sn, ty=rx*sn+ry*cs, px=pr*cs-pi*sn, py=pr*sn+pi*cs;
+              rx=tx; ry=ty; pr=px; pi=py; }
+            O[k]=rx+hdt*pr; O[k+1]=ry+hdt*pi; O[k+2]=pr; O[k+3]=pi;
+          }
+        }
+        this.S2=S; this.S=O;
+      }
+      // Phase 2: K(dt) at t+(s+0.5)dt -> D(dt/2) -> R(dt/2)（與 WebGL2 STEP_FS 100% 等價）
+      const S=this.S,O=this.S2,t=U.t+(s+0.5)*dt, cw=Math.cos(U.omega*t), sw=-Math.sin(U.omega*t), cw2=Math.cos(w2*t), sw2=-Math.sin(w2*t), G=this.Ga, Cc=this.C;
       const rt=(n2,Ang)=>{ const cs=Math.cos(Ang),sn=Math.sin(Ang); return [S[n2*4]*cs-S[n2*4+1]*sn,S[n2*4]*sn+S[n2*4+1]*cs]; };
       for(let j=0;j<N;j++){
         const jp=((j+1)%N)*N, jm=((j-1+N)%N)*N, jr=j*N, inY=(j>=j0&&j<=j1);
@@ -782,12 +822,13 @@ class CPUEngine{
           if(U.driveOn){ const dd=rOn?((i+0.5-qx)**2+(j+0.5-qy)**2):(wrapD(i+0.5-qx,N)**2+wrapD(j+0.5-qy,N)**2); const f=qA*Math.exp(-dd/(qR*qR)); fr+=f*cw; fi+=f*sw; }
           if(d2On){ const dd=rOn?((i+0.5-q2x)**2+(j+0.5-q2y)**2):(wrapD(i+0.5-q2x,N)**2+wrapD(j+0.5-q2y,N)**2); const f=q2A*Math.exp(-dd/(q2R*q2R)); fr+=f*cw2; fi+=f*sw2; }
           if(U.noise>0){ const u1=Math.max(Math.random(),1e-6),u2=Math.random(),rr=Math.sqrt(-2*Math.log(u1))*U.noise/Math.sqrt(dt); fr+=rr*Math.cos(6.2831853*u2); fi+=rr*Math.sin(6.2831853*u2); }
-          let npr=S[k+2]+dt*fr, npi=S[k+3]+dt*fi, rx=pr, ry=pq;
-          const Vloc=A[k+1]+this.Ws[n2];
-          if(Vloc!==0){ const cs=Math.cos(-Vloc*dt), sn=Math.sin(-Vloc*dt);
+          let npr=S[k+2]+dt*fr, npi=S[k+3]+dt*fi;
+          let rx=pr+hdt*npr, ry=pq+hdt*npi;
+          const Vloc=clamp(A[k+1]+this.Ws[n2],-3,3);
+          if(Vloc!==0){ const cs=Math.cos(-Vloc*hdt), sn=Math.sin(-Vloc*hdt);
             const tx=rx*cs-ry*sn, ty=rx*sn+ry*cs, px=npr*cs-npi*sn, py=npr*sn+npi*cs;
             rx=tx; ry=ty; npr=px; npi=py; }
-          O[k]=rx+dt*npr; O[k+1]=ry+dt*npi; O[k+2]=npr; O[k+3]=npi;
+          O[k]=rx; O[k+1]=ry; O[k+2]=npr; O[k+3]=npi;
         }
       }
       this.S2=S; this.S=O;
@@ -1146,7 +1187,7 @@ function diagnose(S,A,B,C,Ga){
       }
       const nc=0.25*(C[k]+C[k+1]+C[(jr+im)*4]+C[(jr+im)*4+1]+C[(jm+i)*4]+C[(jm+i)*4+1]+C[(jm+im)*4]+C[(jm+im)*4+1]), kap=TP*LcV*nc;
       const r0=r0e[n], le=P.lam*(1-A[k+3]), Evac=(r0<0?0.5*P.g*r0*r0:0);
-      const Vn=A[k+1]+(Vext?Vext[n]:0);
+      const Vn=clamp(A[k+1]+(Vext?Vext[n]:0),-3,3);
       E+=pr*pr+pq*pq+(gx+gy)/(dx*dx)+0.5*P.g*(s2[n]-r0)**2-Evac+(le*matter[n]+P.kapF*kap)*s2[n];
       EV+=Vn*j0;
     } }
@@ -1231,23 +1272,77 @@ function diagnose(S,A,B,C,Ga){
       const meff=Math.min(r0p,P.lam*(1-A[n*4+3])*matter[n]/P.g), f=meff*dA, fx=f*gx, fy=f*gy;
       b.fx+=fx; b.fy+=fy; b.cq+=((i+0.5)*dx-b.x)*fy-((j+0.5)*dx-b.y)*fx; } }); }
   for(const b of bodies) b.tq+=b.cq;
-  return {Q,E,EV,H:E+EV+Ecore+cl.heat+cl.drag,Ecore,Np,Nm,knots,vort};
+  const H=E+EV, ledger=H+Ecore+cl.heat+cl.drag+riftStoreTotal()+bodyKineticE();
+  return {Q,E,EV,H,ledger,Ecore,Np,Nm,knots,vort};
 }
-// 場→雲：把場上的扭結配成 ± 對，用規範變換解開並記進雲
+function riftStoreTotal(){
+  let s=rift.on?rift.E_store:0;
+  if(rift.chainOn && rift.scars.length) for(const sc of rift.scars) s+=(sc.E_store||0);
+  return s;
+}
+function bodyKineticE(){
+  let ke=0; for(const b of bodies){ if(b.fixed) continue; ke+=0.5*b.m*(b.vx*b.vx+b.vy*b.vy)+(b.iI>0?0.5*(b.w*b.w)/b.iI:0); } return ke;
+}
+// 場→雲：把場上的扭結配成 ± 對，經能量閘門與記帳（Bug E 修正）用規範變換解開並記進雲
 function convertKnots(){
   if(!diag||!diag.knots.length) return 0;
-  const N=P.N, pos=[], neg=[];
+  const N=P.N, dx=P.dx, LcV=Lc(), pos=[], neg=[];
   for(const k of diag.knots){ for(let r=0;r<Math.abs(k.q);r++) (k.q>0?pos:neg).push(k); }
   const pairs=[]; const used=new Uint8Array(neg.length);
   for(const p of pos){ let best=-1,bd=1e9; neg.forEach((q,i)=>{ if(used[i]) return; const d=Math.hypot(wrapD(p.x-q.x,N),wrapD(p.y-q.y,N)); if(d<bd){bd=d;best=i;} });
     if(best<0) break; used[best]=1; pairs.push({x1:p.x,y1:p.y,x2:neg[best].x,y2:neg[best].y}); }
   if(!pairs.length) return 0;
+  const accepted=[], payers=[];
+  const RF=(lastA&&lastB)?reffArr(lastA,lastB,matter):null;
+  const hasSporeV=lastA&&(()=>{ for(let n=0;n<N*N;n++) if(Math.abs(lastA[n*4+1])>0.02) return true; return false; })();
+  for(const q of pairs){
+    const mx=0.5*(q.x1+q.x2)*dx, my=0.5*(q.y1+q.y2)*dx;
+    const n1=clamp(Math.floor(q.y1),0,N-1)*N+clamp(Math.floor(q.x1),0,N-1);
+    const n2=clamp(Math.floor(q.y2),0,N-1)*N+clamp(Math.floor(q.x2),0,N-1);
+    const rSum=RF?(RF[n1]+RF[n2]):(2*Math.max(P.rho0,0.1));
+    const est=2*Math.PI*LcV*Math.max(rSum,0.1);
+    // 判斷歸屬能量來源：先找鄰近運作中法陣，再找息孢（含 V 殘留／波塑相／淨化），否則歸為世界功
+    let arHit=null;
+    for(const ar of arrays){ if((ar.active||Math.abs(ar.Vcur)>0.02) && Math.hypot(mx-ar.x,my-ar.y)<=ar.r+6){ arHit=ar; break; } }
+    if(arHit){
+      const cost=est*(1+P.loss);
+      if(arHit.Ebuf>=cost){ arHit.Ebuf-=cost; arHit.spentE+=cost; accepted.push(q); payers.push({type:'array',ar:arHit,est}); }
+      else { cl.gated++; arHit.active=false; }
+    } else if(spore.on || su.active || hui.on || hasSporeV){
+      if(sporePay(est,0)){ accepted.push(q); payers.push({type:'spore',est}); }
+      else if(!spore.on && !NO_REFILL){ sporeCharge(est,0); accepted.push(q); payers.push({type:'spore',est}); }
+      else { cl.gated++; }
+    } else {
+      accepted.push(q); payers.push({type:'world',est});
+    }
+  }
+  if(!accepted.length) return 0;
   const E0=(diag?diag.E+diag.Ecore:0);
-  gaugeApply(pairs); cl.conv+=pairs.length;
-  // 單獨記帳：格子尺度扭結轉成次格點 nm 核的能量台階（與假核癒合分開追蹤，不混成無中生有）
-  if(lastA&&lastB){ const S1=eng.readS(), C1=eng.readC(), Ga1=eng.readGa();
-    const d1=diagnose(S1,lastA,lastB,C1,Ga1); cl.convE+=(d1.E+d1.Ecore-E0); }
-  return pairs.length;
+  const accNonWorld=[], accWorld=[];
+  for(let i=0;i<accepted.length;i++){ (payers[i].type==='world'?accWorld:accNonWorld).push(accepted[i]); }
+  if(accNonWorld.length) gaugeApply(accNonWorld);
+  if(accWorld.length) gaugeApply(accWorld,-2);
+  cl.conv+=accepted.length;
+  if(lastA&&lastB){
+    const S1=eng.readS(), C1=eng.readC(), Ga1=eng.readGa();
+    const d1=diagnose(S1,lastA,lastB,C1,Ga1);
+    const dActual=d1.E+d1.Ecore-E0;
+    cl.convE+=dActual;
+    const estTot=payers.reduce((s,p)=>s+p.est,0)||1;
+    const diff=dActual-estTot;
+    for(const p of payers){
+      const share=p.est/estTot;
+      if(p.type==='world') cl.worldE+=dActual*share;
+      else if(p.type==='spore' && Math.abs(diff*share)>1e-4) sporeCharge(diff*share,0);
+      else if(p.type==='array' && Math.abs(diff*share)>1e-4){
+        const dc=diff*share*(diff>0?(1+P.loss):(1-P.loss));
+        p.ar.Ebuf=Math.max(0,p.ar.Ebuf-dc); p.ar.spentE+=dc;
+      }
+    }
+    lastS=S1; lastC=C1; lastGa=Ga1;
+    diag=d1;
+  }
+  return accepted.length;
 }
 function gaugeApply(pairs, srcGen){ // 場上 GPU 做 ψ→ψe^{−iχ}；連結相位與粒子在 CPU 上同步加（與 GAUGE_FS 同一個 χ）
   eng.gauge(pairs,P.dx);
@@ -1263,8 +1358,8 @@ function gaugeApply(pairs, srcGen){ // 場上 GPU 做 ψ→ψe^{−iχ}；連結
   cl.dirty=true; clDeposit();
 }
 /* ===== 暗魔素粒子（v0.3.0 / v0.4.0 支援跨頸口嚴格通量守恆） ===== */
-const cl={x:[],y:[],q:[],gx:[],gy:[],srcGen:[],Ax:null,Ay:null,buf:null,heat:0,drag:0,ann:0,conv:0,convE:0,dirty:false,nfLab:null};
-function clReset(){ const N=P.N; cl.x=[]; cl.y=[]; cl.q=[]; cl.gx=[]; cl.gy=[]; cl.srcGen=[]; cl.Ax=new Float32Array(N*N); cl.Ay=new Float32Array(N*N); cl.buf=new Float32Array(N*N*4); cl.heat=cl.drag=cl.ann=cl.conv=cl.convE=0; cl.dirty=false; }
+const cl={x:[],y:[],q:[],gx:[],gy:[],srcGen:[],Ax:null,Ay:null,buf:null,heat:0,drag:0,ann:0,conv:0,convE:0,worldE:0,gated:0,dirty:false,nfLab:null};
+function clReset(){ const N=P.N; cl.x=[]; cl.y=[]; cl.q=[]; cl.gx=[]; cl.gy=[]; cl.srcGen=[]; cl.Ax=new Float32Array(N*N); cl.Ay=new Float32Array(N*N); cl.buf=new Float32Array(N*N*4); cl.heat=cl.drag=cl.ann=cl.conv=cl.convE=cl.worldE=cl.gated=0; cl.dirty=false; }
 function clMoveX(q,x0,x1,y){ const dx=P.dx,N=P.N,TP=2*Math.PI; let u=x0/dx; const ue=x1/dx, vy=y/dx, L0=Math.floor(vy), fy=vy-L0, r1=(((L0-1)%N)+N)%N, r2=((L0%N)+N)%N;
   for(let g=0;Math.abs(ue-u)>1e-12&&g<4096;g++){ let K0,ub; if(ue>u){ K0=Math.floor(u); ub=Math.min(ue,K0+1); } else { K0=Math.ceil(u)-1; ub=Math.max(ue,K0); }
     const d=ub-u, c=((K0%N)+N)%N; cl.Ay[r1*N+c]-=TP*q*d*(1-fy); cl.Ay[r2*N+c]-=TP*q*d*fy; u=ub; } }
@@ -1463,18 +1558,19 @@ function clPairOff(step){ // 湮滅：(1) 相距小於半格的正負直接相�
     const corr=(r<4*P.blurS&&!inMelt)?pairCorrE(a,b,Math.max(r,1e-6)):0;
     const dH=2*Math.PI*LcV*(ra_+rb_)+corr;
     cl.heat+=dH;
-    // 若湮滅發生在裂隙頸口或連鎖傷痕上，將該次既有湮滅放熱計入對應頸口積能（不新增魔素來源）
+    // 若湮滅發生在裂隙頸口或連鎖傷痕上，僅將實測正湮滅放熱 dH 計入對應頸口積能（不設虛構下限，且世界功扭結不作炸門燃料）
     const mx=0.5*(cl.x[a]+cl.x[b]), my=0.5*(cl.y[a]+cl.y[b]);
-    if(rift.on && my>=ry0-3 && my<=ry1+3 && (Math.abs(mx-xA)<=5.5 || Math.abs(mx-xB)<=5.5 || Math.abs(cl.x[a]-xA)<=5.5 || Math.abs(cl.x[b]-xA)<=5.5)){
-      rift.accumE+=Math.max(dH, 2*Math.PI*LcV*Math.max(ra_+rb_, 0.3));
+    const isWorldPair=(cl.srcGen[a]===-2 || cl.srcGen[b]===-2);
+    if(dH>0 && !isWorldPair && rift.on && my>=ry0-3 && my<=ry1+3 && (Math.abs(mx-xA)<=5.5 || Math.abs(mx-xB)<=5.5 || Math.abs(cl.x[a]-xA)<=5.5 || Math.abs(cl.x[b]-xA)<=5.5)){
+      rift.accumE+=dH;
     }
-    if(rift.chainOn && rift.scars.length){
+    if(dH>0 && !isWorldPair && rift.chainOn && rift.scars.length){
       const sGen=Math.max(cl.srcGen[a]??-1, cl.srcGen[b]??-1);
       for(const sc of rift.scars){
         if(sc.blown) continue;
         const da=Math.hypot(cl.x[a]-sc.x,cl.y[a]-sc.y), db=Math.hypot(cl.x[b]-sc.x,cl.y[b]-sc.y);
         if(Math.min(da,db)<=sc.r+2.2){
-          sc.accumE+=Math.max(dH, 2*Math.PI*LcV*Math.max(ra_+rb_, 0.4));
+          sc.accumE+=dH;
           if(sGen>=0 && (sc.lastSourceGen===undefined || sGen<sc.lastSourceGen)) sc.lastSourceGen=sGen;
           break;
         }
@@ -1508,15 +1604,24 @@ function bodyEint(b,a,s2,A){ // 物件轉到角度 a 時與魔素的交互能 λ
 /* ================= 息孢（單顆，跟著手指） ================= */
 let mmSel=null, mmCost=null;
 const hui={on:false,target:null,x:0,y:0,n0:0,check:null}; // 迴相淨化進行中的對象與結果檢查
-const spore={on:false,x:0,y:0,E:P.sporeE,Q:P.sporeQ,spentE:0,spentQ:0,heat:0,vDecay:0,empty:false,target:null,warned:false};
-function sporePay(dE,dQ,lend){
+const spore={on:false,x:0,y:0,E:P.sporeE,Q:P.sporeQ,spentE:0,spentQ:0,heat:0,vDecay:0,debt:0,empty:false,target:null,warned:false};
+function sporePay(dE,dQ){
   // 場得到 dE、dQ：息孢付出 dE(1+L)；場把能量還給息孢時只回收 (1−L)。魔素荷照實增減。
   const costE=dE>0?dE*(1+P.loss):dE*(1-P.loss);
   if(costE>spore.E || dQ>spore.Q){ spore.empty=true; return false; }
-  spore.E=lend?spore.E-costE:Math.min(P.sporeE,spore.E-costE); spore.Q=Math.min(P.sporeQ,spore.Q-dQ);
+  spore.E=Math.min(P.sporeE,spore.E-costE); spore.Q=Math.min(P.sporeQ,spore.Q-dQ);
   spore.spentE+=costE; spore.heat+=Math.abs(dE)*P.loss;
   spore.spentQ+=dQ;
   return true;
+}
+function sporeCharge(dE,dQ){
+  // 強制結算（放手後 V 衰減做功、扭結轉核微調）：先由息孢餘額扣除，不足部分記為欠款 debt（於下次補滿前結清，絕不漏帳）
+  const costE=dE>0?dE*(1+P.loss):dE*(1-P.loss);
+  if(costE<=spore.E){ spore.E=Math.min(P.sporeE,spore.E-costE); }
+  else { spore.debt+=(costE-spore.E); spore.E=0; spore.empty=true; }
+  spore.Q=clamp(spore.Q-(dQ||0),0,P.sporeQ);
+  spore.spentE+=costE; spore.heat+=Math.abs(dE)*P.loss;
+  spore.spentQ+=(dQ||0);
 }
 
 
@@ -1605,33 +1710,61 @@ function riftStep(dtf){
     if(!rift.blown){
       const jamFac=1/(1+2.5*jam);
       const resDrive=smooth(0.45,1.45,rift.resAmp)*jamFac;
-      rift.Keff=P.riftK*(0.06+0.94*clamp(resDrive,0,1));
+      const oldK=rift.Keff, newK=P.riftK*(0.06+0.94*clamp(resDrive,0,1));
+      // 追蹤頸口耦合 K 變動之精確做功 δW_K＝δK·Σ|ψ_B e^{iGa}−ψ_A|²（Bug G 修正：由頸口儲能 E_store 平衡，不憑空造能）
+      if(lastS && lastGa && Math.abs(newK-oldK)>1e-7){
+        let seamS2=0;
+        for(let j=j0;j<=j1;j++){
+          const kA=(j*N+iA)*4, kB=(j*N+iB)*4, ax=lastGa[kA];
+          const ux=lastS[kB]*Math.cos(ax)-lastS[kB+1]*Math.sin(ax), vx=lastS[kB]*Math.sin(ax)+lastS[kB+1]*Math.cos(ax);
+          seamS2+=(ux-lastS[kA])**2+(vx-lastS[kA+1])**2;
+        }
+        const dWK=(newK-oldK)*seamS2; // dA/dx² === 1
+        rift.seamWork+=dWK;
+        rift.E_store=Math.max(0,rift.E_store-dWK);
+      }
+      rift.Keff=newK;
       // 若對面為白域（ρ₀^W < 0），低於 ω_c＝√(g|ρ₀^W|) 的漸逝波平均能流 J_E≈0，唯有 ω > ω_c 才能傳遞正向能流開門
       const wdGate=(P.riftWd<0)?smooth(0.05,0.22,rift.wdTrans):1.0;
       const tgtOpen=smooth(0.65,1.75,rift.resAmp)*wdGate*jamFac;
       rift.open+=(tgtOpen-rift.open)*clamp(dtf*0.65,0,1);
-      // 3. 暗魔素炸門（PRP-ALL-T5K9 §2.4–2.5）：累積湮滅放熱超過 E* 時不規則撕開，透過 KZ 產生新暗魔素對（淨繞數嚴格守恆）
+      // 3. 暗魔素炸門（規則模型 C，PRP-ALL-T5K9 §2.4–2.5）：累積湮滅放熱超過 E* 時釋放頸口有限儲能 E_store 並嚴格依能量預算撕開
       if(rift.accumE>=rift.Estar){
-        rift.blown=true; rift.blowT=6.0; rift.blowCount++; rift.open=1; rift.Keff=P.riftK;
+        const S0=eng.readS(), A0=lastA||eng.readA(), B0=lastB||eng.readB(), C0=eng.readC(), Ga0=eng.readGa();
+        const d0=diagnose(S0,A0,B0,C0,Ga0), E0=d0.E+d0.Ecore, KE0=bodyKineticE();
+        const heatAvail=Math.max(0,Math.min(cl.heat,rift.accumE));
+        const budget=rift.E_store+heatAvail;
+        const pairCost=2*2*Math.PI*Lc()*Math.max(P.rho0,0.2);
+        const nNew=clamp(Math.floor(Math.max(0,budget-60)/pairCost),0,4);
+        rift.blown=true; rift.blowT=6.0; rift.blowCount++; rift.open=1;
+        // K 跳至 P.riftK 之耦合功併入炸門總帳
+        rift.Keff=P.riftK;
         const cx=xA-2.0, cy=yM;
-        // 既有湮滅熱轉為平滑輻射相波脈衝（不改傷痕深度 A.x，符 B6S3 A，不生額外假格點渦）
         eng.edit({mode:3, x1:cx/dx, y1:cy/dx, r:4.5/dx, amp:0.9, omega:1.2});
-        // KZ 撕出成對新暗魔素（淨繞數嚴格＝0）
-        const nNew=4, batch=[];
+        const batch=[];
         for(let m=0;m<nNew;m++){
           const ang=(m/nNew)*Math.PI*2+0.3, r1=2.2+0.5*(m%2);
           const px=clamp(cx+Math.cos(ang)*r1, 2*dx, xA-0.6*dx), py=clamp(cy+Math.sin(ang)*r1, y0, y1);
           const qx=clamp(cx+Math.cos(ang+0.42)*(r1+0.9), 2*dx, xA-0.6*dx), qy=clamp(cy+Math.sin(ang+0.42)*(r1+0.9), y0, y1);
           batch.push([px,py,qx,qy]);
         }
-        cl.conv+=placePairs(batch,0);
+        if(batch.length) cl.conv+=placePairs(batch,0);
         rift.blasts.push({x:cx,y:cy,t0:simT,dur:10.0,amp:2.2,gen:0});
         for(const b of bodies){ if(b.fixed) continue;
           const rx=b.x-cx, ry=b.y-cy, d=Math.hypot(rx,ry);
           if(d<14){ const imp=3.2*Math.exp(-d/7.5)/(b.m*0.25+1), ux=d>1e-3?rx/d:-1, uy=d>1e-3?ry/d:0;
             b.vx+=ux*imp; b.vy+=uy*imp; b.w+=(Math.random()-0.5)*0.4*imp;
             b.extTearF=Math.max(b.extTearF||0, 12.0*b.density*Math.exp(-d/7.5)); } }
-        toast('頸口暗魔素超限：炸開並撕出 '+nNew+' 對新暗魔素（淨繞數守恆）',3500);
+        // 實測炸門實際總耗能並嚴格自頸口儲能 E_store 與熱池結算（Bug F 修正：總帳嚴格守恆）
+        const d1=diagnose(eng.readS(),A0,B0,eng.readC(),eng.readGa());
+        const Eblast=(d1.E+d1.Ecore-E0)+(bodyKineticE()-KE0);
+        rift.blastE+=Eblast;
+        const netStore=rift.E_store-Eblast;
+        rift.E_store=0;
+        cl.heat=Math.max(0,cl.heat+netStore); // E_store 剩餘轉熱；若 Eblast>E_store 則由既有熱池扣除
+        rift.accumE=Math.max(0,rift.accumE-Math.max(0,-netStore));
+        diag=diagnose(eng.readS(),A0,B0,eng.readC(),eng.readGa());
+        toast('頸口暗魔素超限：釋放古傷痕張力炸開並撕出 '+nNew+' 對暗魔素（總帳守恆）',3500);
       }
     } else if(rift.blowT>0){
       rift.blowT=Math.max(0,rift.blowT-dtf);
@@ -1641,19 +1774,32 @@ function riftStep(dtf){
     const dx=P.dx, Lw=L();
     for(const sc of rift.scars){
       if(sc.blown || sc.accumE<sc.Estar) continue;
+      const A0=lastA||eng.readA(), B0=lastB||eng.readB();
+      const d0=diagnose(eng.readS(),A0,B0,eng.readC(),eng.readGa()), E0=d0.E+d0.Ecore;
+      const heatAvail=Math.max(0,Math.min(cl.heat,sc.accumE));
+      const budget=(sc.E_store||0)+heatAvail;
+      const pairCost=2*2*Math.PI*Lc()*Math.max(P.rho0,0.2);
+      const nNew=clamp(Math.floor(Math.max(0,budget-40)/pairCost),0,8);
       sc.blown=true; sc.blowT=4.0;
       if(sc.gen<0) sc.gen=(sc.lastSourceGen!==undefined && sc.lastSourceGen>=0)?(sc.lastSourceGen+1):1;
       eng.edit({mode:3, x1:sc.x/dx, y1:sc.y/dx, r:3.2/dx, amp:0.7, omega:1.2});
-      // KZ 炸開產生 M = 16 顆（8 對）新暗魔素，沿 8 向均勻分布並被爆震推運向外飄散（淨繞數嚴格守恆）
-      const nNew=8, Rring=2.6, batch=[];
+      // 規則模型（C）：依古傷痕有限儲能 E_store 預算撕出成對暗魔素（淨繞數與總帳雙守恆）
+      const Rring=2.6, batch=[];
       for(let m=0;m<nNew;m++){
         const a1=(m/nNew)*Math.PI*2+0.12*sc.id, a2=a1+0.34;
         const px=clamp(sc.x+Math.cos(a1)*Rring, 2*dx, Lw-2*dx), py=clamp(sc.y+Math.sin(a1)*Rring, 2*dx, Lw-2*dx);
         const qx=clamp(sc.x+Math.cos(a2)*(Rring+1.1), 2*dx, Lw-2*dx), qy=clamp(sc.y+Math.sin(a2)*(Rring+1.1), 2*dx, Lw-2*dx);
         batch.push([px,py,qx,qy]);
       }
-      cl.conv+=placePairs(batch,sc.gen);
+      if(batch.length) cl.conv+=placePairs(batch,sc.gen);
       rift.blasts.push({x:sc.x,y:sc.y,t0:simT,dur:12.0,amp:2.6,gen:sc.gen});
+      const d1=diagnose(eng.readS(),A0,B0,eng.readC(),eng.readGa());
+      const Eblast=d1.E+d1.Ecore-E0;
+      rift.blastE+=Eblast;
+      const netStore=(sc.E_store||0)-Eblast;
+      sc.E_store=0;
+      cl.heat=Math.max(0,cl.heat+netStore);
+      sc.accumE=Math.max(0,sc.accumE-Math.max(0,-netStore));
     }
   }
 }
@@ -1667,7 +1813,7 @@ function setupChain(spacing){
   for(let ky=-kMax;ky<=kMax;ky++) for(let kx=-kMax;kx<=kMax;kx++){
     const x=cx+kx*sp, y=cy+ky*sp;
     if(x<pad||x>Lw-pad||y<pad||y>Lw-pad) continue;
-    scars.push({id:id++, x, y, r:2.2, depth:0.50, accumE:0, Estar:175, blown:false, gen:-1, blowT:0, lastSourceGen:undefined});
+    scars.push({id:id++, x, y, r:2.2, depth:0.50, accumE:0, Estar:95, E_store:2200, blown:false, gen:-1, blowT:0, lastSourceGen:undefined});
   }
   // 確保中心傷痕排在 index 0
   scars.sort((a,b)=>Math.hypot(a.x-cx,a.y-cy)-Math.hypot(b.x-cx,b.y-cy));
@@ -1774,7 +1920,7 @@ function loadScene(k){
   matter=new Float32Array(P.N*P.N); idMap=new Int32Array(P.N*P.N); cloudV=new Float32Array(P.N*P.N*4);
   rasterize(); suReset(); arraysReset(); eng.setMatter(matter,Vext,cloudV);
   if(sc.after) sc.after();
-  refillSpore(); spore.spentE=spore.spentQ=spore.heat=spore.vDecay=0;
+  spore.debt=0; refillSpore(true); spore.spentE=spore.spentQ=spore.heat=spore.vDecay=0;
   toast(SCENES[k].name+'：'+SCENES[k].note,5000);
   undoStack=[]; redoStack=[]; syncAll();
 }
@@ -1795,17 +1941,27 @@ function dephaseTap(wx,wy){
   const b=hitBody(wx,wy);
   if(!mmSel){ if(!b) return toast('失相要先點一個物體當容器：撕出來的暗魔素得馬上釘進去，否則正反會立刻湮滅',3000);
     mmSel={b,x:wx,y:wy}; return toast('第一個 +1 落在這裡。再點第二個物體放 −1；點同一個物體則兩個都釘在裡面；點空白處則 −1 放走成為游離暗魔素',3500); }
-  const A=mmSel.b, ax=coreFull(A)?A.x:mmSel.x, ay=coreFull(A)?A.y:mmSel.y; mmSel=null; mmCost={E0:diag?diag.E+diag.Ecore:null,n:2};
+  const A=mmSel.b, ax=coreFull(A)?A.x:mmSel.x, ay=coreFull(A)?A.y:mmSel.y;
+  const bx=(b&&b!==A&&coreFull(b))?b.x:wx, by=(b&&b!==A&&coreFull(b))?b.y:wy;
+  // Bug H 修正：失相前先預估新對核能並檢核息孢餘額，餘額不足拒絕生成
+  const est=2*Math.PI*Lc()*(Math.max(rhoAt(ax,ay),0.1)+Math.max(rhoAt(bx,by),0.1));
+  if(!sporePay(est,0)){ mmSel=null; return toast('息孢能量不足，無法失相撕出暗魔素對（需約 '+fmt(est*(1+P.loss)*U.E0)+' J）',3200); }
+  mmSel=null; mmCost={E0:diag?diag.E+diag.Ecore:null,est,n:2};
   if(b===A){ placePair(ax,ay,wx,wy); return toast('兩個都釘在同一個物體裡（一圈渦環穿過它）：物體會被侵蝕。兩點太近會自己湮滅',3500); }
-  if(b){ const bx=coreFull(b)?b.x:wx, by=coreFull(b)?b.y:wy; placePair(ax,ay,bx,by);
+  if(b){ placePair(ax,ay,bx,by);
     if(P.huiLink&&coreFull(A)&&coreFull(b)){ unlink(A); unlink(b); A.linkTo=b.id; b.linkTo=A.id; A.linkD=b.linkD=Math.hypot(b.x-A.x,b.y-A.y);
       return toast('連成一個魔素磁鐵：兩塊芯是同一個環形芯的剖面，虛線代表畫面外的環身。紅箭頭是渦環矩',4000); }
     return toast('+1 釘在第一個物體、−1 釘在第二個物體：一條渦環穿過兩者，會把它們互相拉近',3500); }
   placePair(ax,ay,wx,wy); toast('另一半（−1）沒有物體可釘，放走成為游離暗魔素（藍圈）：它會四處遊走，可能在別處被釘住',3500);
 }
-function mmAccount(){ // 失相付出＝失相前後場能量差，由息孢付（放開即回滿）
+function mmAccount(){ // 失相結算：補齊實測能量差與預扣差額（由息孢記帳）
   if(!mmCost||!diag) return; if(--mmCost.n>0) return;
-  if(mmCost.E0!=null){ const dE=diag.E+diag.Ecore-mmCost.E0; /* 含新核的核能量 2·2πLc·ρ_eff */ if(dE>0){ spore.spentE+=dE*(1+P.loss); spore.heat+=dE*P.loss; } toast('失相付出約 '+fmt(Math.max(0,dE)*U.E0)+' J（一次性；之後維持不耗能）',3000); }
+  if(mmCost.E0!=null){
+    const dE=Math.max(0,diag.E+diag.Ecore-mmCost.E0);
+    const diff=dE-(mmCost.est||0);
+    if(Math.abs(diff)>1e-5) sporeCharge(diff,0);
+    toast('失相付出約 '+fmt(dE*U.E0)+' J（一次性；之後維持不耗能）',3000);
+  }
   mmCost=null;
 }
 function placePair(x1,y1,x2,y2,srcGen){ // 放一對 ±：先在場上畫出偶極相位，再用同一個 χ 規範變換解開、記進雲（＝場→雲的轉換，繞數不變）
@@ -1821,7 +1977,12 @@ function placePairs(list,srcGen){
   if(batch.length) gaugeApply(batch,srcGen);
   return batch.length;
 }
-function refillSpore(){ spore.E=P.sporeE; spore.Q=P.sporeQ; spore.empty=false; spore.warned=false; }
+function refillSpore(force){
+  if(NO_REFILL && !force) return;
+  const settle=Math.min(P.sporeE,spore.debt);
+  spore.debt=Math.max(0,spore.debt-settle);
+  spore.E=P.sporeE-settle; spore.Q=P.sporeQ; spore.empty=(spore.E<=1e-6); spore.warned=false;
+}
 
 /* ================= 工具定義 ================= */
 const GROUPS=[
@@ -1840,10 +2001,10 @@ const TOOLOPTS={
   terrain:{hint:'按住拖出一個矩形，放開後成為固定地形。'},
   delete:{hint:'點一下要刪除的物件。'},
   kong:{params:['drvAmp','drvOmega','drvR'],hint:'按住：息孢在手指處放出頻率 ω 的定頻魔素（相位波），會傳到遠處。'},
-  gou:{seg:['gouMode',[['barrier','勢壘 +V'],['well','勢井 −V']]],params:['gouS','gouR','tauV'],hint:'原生 MAGIC_EFT 時間位勢 V(x)（無 W 外掛）：僅在息孢所在處建立局域勢壘／勢井，透過 D₀＝∂_t＋iV 作用於定頻魔素（ω ≠ 0）；斷供即依消散時間散去。'},
+  gou:{seg:['gouMode',[['barrier','勢壘 +V'],['well','勢井 −V']]],params:['gouS','gouR','tauV'],hint:'原生 MAGIC_EFT 時間位勢 V(x)（無 W 外掛）：在息孢所在處建立局域勢壘／勢井，透過 D₀＝∂_t＋iV 作用於定頻魔素（ω ≠ 0）；在艾菲拉背景（ρ₀＞0）中長時間撐起強位勢 V 會引發 Josephson 相位捲繞，並在邊界產生相滑暗魔素對（由息孢記帳），斷供即依消散時間散去並結算全週期做功。'},
   hui:{seg:['huiMode',[['purify','淨化'],['dephase','失相']]],params:['tauQ','melt','huiR'],hui:true,hint:'迴相律＝在物體上改變被釘住的繞數（C）。淨化：按住一個物體，息孢把它裡面的魔素攪鬆（融化深度）再慢慢冷卻（冷卻時間），被釘住的暗魔素配對湮滅；另一端在物體外的會留下或換地方。按在空白處則處理那附近（半徑），例如空間傷痕。冷卻太快會反生暗魔素。失相：先點一個物體，再點第二個物體或空白處，在兩處撕出一對正反暗魔素並釘進去；點同一個物體則兩個都釘在裡面；點空白處則另一半放走成為游離暗魔素。兩塊都是能把魔素排到底的芯（例如鉛）時，可連成一個魔素磁鐵。'},
-  su:{params:['suAmp','suOmega','suR'],hint:'原生波驅動塑相（無 W 外掛、無穿牆瞬成）：按住並把息孢放在物件旁或正下方，息孢在自身位置發射定頻魔素波，以真實輻射壓梯度力 F＝−λ∫ρ∇|ψ|² 推動物件或從下方托舉石塊；白域內須 ω＞ω_c 才能傳播推動。放開手指息孢立刻回滿。'},
-  array:{seg:['arrMode',[['barrier','觸發勢壘 +V'],['well','觸發勢井 −V'],['emitter','定頻反制陣']]],params:['arrV','arrR','arrE'],hint:'點一下放置預存定頻魔素的構相法陣節點（C）：平時待機幾乎不耗能；受外來魔素波觸發即消耗儲量 E_buf 撐起局域位勢 V(x) 或發射鎖頻波，耗盡自動斷供消散。'},
+  su:{params:['suAmp','suOmega','suR'],hint:'原生波驅動塑相（無 W 外掛、無穿牆瞬成）：按住並把息孢放在物件旁或正下方，息孢在自身位置發射定頻魔素波，以真實輻射壓梯度力 F＝−λ∫ρ∇|ψ|² 推動物件或從下方托舉石塊；白域內須 ω＞ω_c 才能傳播推動。放開手指息孢立刻回滿（?norefill 可關閉自動回滿）。'},
+  array:{seg:['arrMode',[['barrier','觸發勢壘 +V'],['well','觸發勢井 −V']]],params:['arrV','arrR','arrE'],hint:'點一下放置預存能量的固定幾何開關法陣（C，符合 K4L8 方案 a）：待機僅耗極微感測功，受外來定頻魔素波觸發即消耗儲量 E_buf 撐起局域位勢 V(x)；外波離去靜默 4 單位時間自動休眠，能量接近關機保證金或耗盡即立即歸零結算、絕不漏帳。'},
   bg:{seg:['bgMode',[['off','塗成無場'],['on','恢復有場']]],params:['bgR'],hint:'場景佈置：按住塗抹。無場區的背景 ρ₀ 固定為白域值（負），波低於門檻傳不進去、暗魔素在裡面無法存在（正負直接抵消，淨繞數變成繞著該區的環流）。'},
   cond:{params:['condOmega','condR'],hint:'場景佈置（不扣息孢）：按住刷出定頻魔素。'},
   pair:{params:['pairGap'],hint:'場景佈置：點一下放入一正一反兩個暗魔素（必須成對）。'},
@@ -1856,7 +2017,7 @@ const PARAM={
   gouS:{l:'位勢 V',min:0.2,max:3,step:0.1}, gouR:{l:'半徑',min:2,max:20,step:0.5,c:'len'}, tauV:{l:'消散時間',min:0.5,max:30,step:0.5,c:'time'},
   huiR:{l:'半徑',min:2,max:25,step:0.5,c:'len'}, tauQ:{l:'冷卻時間',min:0.5,max:100,step:0.5,c:'time'}, melt:{l:'融化深度',min:0.1,max:2,step:0.05},
   suAmp:{l:'波強度',min:0.4,max:4,step:0.1}, suOmega:{l:'波頻率 ω',min:0.2,max:2.8,step:0.05,c:'hz'}, suR:{l:'波源半徑',min:1.2,max:6,step:0.2,c:'len'},
-  arrV:{l:'法陣 V／ω',min:0.3,max:2.5,step:0.1}, arrR:{l:'法陣半徑',min:2.5,max:14,step:0.5,c:'len'}, arrE:{l:'預存能量',min:20,max:500,step:10,c:'E'},
+  arrV:{l:'法陣位勢 V',min:0.3,max:2.5,step:0.1}, arrR:{l:'法陣半徑',min:2.5,max:14,step:0.5,c:'len'}, arrE:{l:'預存能量',min:20,max:500,step:10,c:'E'},
   condOmega:{l:'頻率',min:0.2,max:3,step:0.05,c:'hz'}, condR:{l:'半徑',min:2,max:25,step:0.5,c:'len'},
   mu0:{l:'遷移率 μ',min:0.002,max:0.2,step:0.002}, Fstar:{l:'釘點強度',min:0,max:40,step:0.5}, blurS:{l:'平滑 σ',min:0.4,max:4,step:0.1,c:'len'},
   bgR:{l:'半徑',min:2,max:30,step:0.5,c:'len'}, pairGap:{l:'間距',min:2,max:20,step:0.5,c:'len'}, tearR:{l:'半徑',min:3,max:30,step:0.5,c:'len'}, scarD:{l:'深度',min:0.2,max:3,step:0.1}, scarW:{l:'粗細',min:0.5,max:5,step:0.1,c:'len'},
@@ -1993,18 +2154,18 @@ function buildFormula(){
   $('fClose').onclick=()=>{ closePopovers(null); fitCamera(); };
   const sec=(eq,keys,note)=>{ f.insertAdjacentHTML('beforeend',`<div class="eq">${eq}</div>`); const box=document.createElement('div'); f.appendChild(box); keys.forEach(k=>sliderRow(k,box,()=>{ if((k==='sporeE'||k==='sporeQ')&&!spore.on) refillSpore(); })); if(note) f.insertAdjacentHTML('beforeend',`<p class="hint">${note}</p>`); };
   sec('ℒ = |D<sub>0</sub>ψ|² − |<b>D</b>ψ|² − (<b>g</b>/2)(|ψ|² − <b>ρ₀</b>(x))² − <b>λ</b>ρ|ψ|²，D<sub>0</sub>＝∂<sub>t</sub>＋iV、<b>D</b>＝∇＋i<b>a</b>',['rho0','g','lam'],
-    'v0.5.0 已全面移除無源純量 W 外掛：V(x) 僅存在於作用中息孢或實體法陣當地，透過正則動量 π＝∂_tψ＋iVψ 作用於定頻魔素（ω≠0），場能 E_ψ 恆非負。ρ₀(x) 在白域與深傷痕處為負（ψ＝0）；ρ＞ρ_c＝gρ₀/λ（鐵、銅、鉛）完全排空魔素，鉛匣（ω_m≈1.13）可被動封存低頻定頻魔素且零維持費。');
+    'v0.5.1 採二階對稱辛 Strang 分裂，無源純量 W 已移除：V(x) 僅存在於作用中息孢或實體開關法陣當地，透過正則動量 π＝∂_tψ＋iVψ 作用於定頻魔素（ω≠0），全週期（開啟、維持、自然衰減）皆以正則做功 ΣδV·j⁰ 嚴格記帳，場能 E_ψ 恆非負。ρ＞ρ_c＝gρ₀/λ（鐵、銅、鉛）完全排空魔素，鉛匣（ω_m≈1.13）可被動封存低頻定頻魔素且零維持費。');
   sec('D<sub>0</sub>²ψ = <b>D</b>²ψ − [<b>g</b>(|ψ|² − <b>ρ₀</b>(x)) + <b>λ</b>ρ]ψ − <b>γ</b>π + S + <b>η</b>ξ(x,t)',['gamma','noise'],
-    'γ＝0、無外源時魔素荷 Q＝−2∫Im(ψ*π)dA 與正則總能 H＝E_ψ＋∫Vj⁰dA＋E_core＋熱＋拖曳嚴格守恆。塑相律全面改由定點息孢發射定頻魔素波（輻射壓／駐波）推動物件，無穿牆瞬成。');
+    'γ＝0、無外源時魔素荷 Q＝−2∫Im(ψ*π)dA、正則能量 H＝E_ψ＋∫Vj⁰dA 與總帳（含雲核、熱、拖曳、裂隙儲能 E_store 與物體動能）嚴格守恆。塑相律採定點息孢發射定頻魔素波（輻射壓／駐波）推動物件，無穿牆瞬成；扭結轉雲核能量台階依能量閘門計費。');
   sec('空間裂隙（C；PRP-ALL-T5K9）：E<sub>門</sub>＝−2<b>K</b>|ψ<sub>A</sub>||ψ<sub>B</sub>|cos(θ<sub>A</sub>−θ<sub>B</sub>)，ω<sub>c</sub>＝√(g|ρ₀<sup>W</sup>|)',['riftK','riftOmega','riftWd','riftEstar','chainSp'],
-    '<b>頸口（拓撲黏接）與穿隧耦合 K 是新加的設定（C），門的三種狀態與多傷痕連鎖是推導</b>；不新增魔素來源。對準固有頻率 ω<sub>k</sub>（且往白域需 ω＞ω<sub>c</sub>）時共鳴開門，物質受 −λρ∇|ψ|² 往白域為下坡、回程為上坡、推力只在接觸開口處作用；卡暗魔素無法同步，累積湮滅能達 E* 則炸門並依 KZ 成對撕出新暗魔素（淨繞數守恆）。');
+    '<b>頸口（拓撲黏接）、穿隧耦合 K 與古傷痕有限儲能 E_store 是設定（C）</b>，不新增魔素來源。對準固有頻率 ω<sub>k</sub>（且往白域需 ω＞ω<sub>c</sub>）時共鳴開門，K 隨時間變動的耦合功 δW_K 由頸口儲能 E_store 扣除；卡暗魔素累積真實湮滅放熱達 E* 則釋放有限儲能 E_store（嚴格依總帳預算）炸開並成對撕出暗魔素。');
   sec('暗魔素（每個量子一顆，C）：核能量 ε＝2π·ρ_eff·L<sub>c</sub>，L<sub>c</sub>＝ln(<b>σ</b>／核寬)＋0.47（場上解析到的部分另計）<br>受力 G＝4πq(ρu)×ẑ − 2πL<sub>c</sub>∇ρ_eff；過阻尼 v＝<b>μ</b>G（|G|＜釘點門檻時不動）＋載體速度<br>移動時連結相位跟著跳 2π（相滑）→ 流被拖慢＝波被吸收；正負相距半格內湮滅，ε 記進熱帳',['mu0','Fstar','blurS'],
-    'ρ_eff＝ρ₀(x)−λρ/g 是靜態有效背景。核寬取 1 nm（設定建議值，待作者定案），L<sub>c</sub>≈'+Lc().toFixed(1)+'。真實場在核尺度極硬，核不會把周圍 |ψ|² 壓低，只留下能量與受力（硬場極限）。材料（相對估值）：菌材、木、骨的釘點最強，活體次之，石頭中等；金屬在 ρ＞ρ_c 時內部無場，核落進去等於繞著整個物體，正負直接抵消，只留淨繞數。空氣抓不住暗魔素。場上若冒出扭結（撕裂、急冷），就用規範變換轉成粒子，繞數不變。');
+    'ρ_eff＝ρ₀(x)−λρ/g 是靜態有效背景。核寬取 1 nm（設定建議值，待作者定案），L<sub>c</sub>≈'+Lc().toFixed(1)+'。真實場在核尺度極硬，核不會把周圍 |ψ|² 壓低，只留下能量與受力（硬場極限）。材料（相對估值）：菌材、木、骨的釘點最強，活體次之，石頭中等；金屬在 ρ＞ρ_c 時內部無場，核落進去等於繞著整個物體，正負直接抵消，只留淨繞數。空氣抓不住暗魔素。場上若冒出扭結（撕裂、急冷、相滑），需通過能量閘門才轉為雲核並扣費。');
   sec('m dv/dt = −m <b>g</b><sub>重</sub> ŷ − <b>λ</b>∫ρ∇|ψ|² dA ＋ (λ/g)∫ρ∇κ dA ＋ ΣG<sub>帶著的量子</sub> ＋ 碰撞',['gravSI','timeRate'],
     '第二項是魔素對物件的力：物件被推往魔素稀薄處（包括無場區）。第三項是雲的核能量 κ＝2πL<sub>c</sub>n 對物件的拉力，第四項是被物件帶著的暗魔素所受的力（過阻尼，全數傳給物件）。時間倍率 1× 表示畫面與真實時間同速。');
   sec('息孢付出 = 場得到的能量 × (1 + <b>L</b>)　回收 = 場還回的能量 × (1 − <b>L</b>)',['loss','sporeE','sporeQ']);
   sec('齒輪與馬達：咬合 r₁ω₁ ＋ r₂ω₂ ＝ 0；馬達 |τ| ≤ τ<sub>max</sub>，功率 P ＝ τω',[],'齒距固定 10 cm，兩個裝軸的齒輪中心距等於節圓半徑和時自動咬合並對齒。軸由牆承受，重力不會讓裝軸的物件掉落。碰撞時齒輪當成外圓（齒形只寫入魔素場與畫圖），卡進咬合處的物件靠擠壓與摩擦卡住齒輪。');
-  f.insertAdjacentHTML('beforeend','<p class="hint">息孢在手指放開時立刻回滿（操作便利設計）。</p>');
+  f.insertAdjacentHTML('beforeend','<p class="hint">息孢在手指放開時立刻回滿（操作便利設計；網址加 <code>?norefill</code> 可關閉自動回滿以進行嚴格守恆測試，加 <code>?cpu&amp;full</code> 可於 N＝256 同解析度比對 CPU／GPU）。</p>');
   f.insertAdjacentHTML('beforeend','<div class="eq">單位：長度 ℓ、時間 ℓ/c、密度 1000 kg/m³ × 厚度 h</div>');
   const ub=document.createElement('div'); f.appendChild(ub);
   ['uEll','uC','uH'].forEach(k=>sliderRow(k,ub,()=>{ syncGrav(); const d=$('unitDerived'); if(d) d.innerHTML=unitText(); }));
@@ -2024,13 +2185,13 @@ function buildSettings(){
   s.insertAdjacentHTML('beforeend','<h3><span>息孢</span></h3>');
   const sp=document.createElement('div'); sp.className='sec'; s.appendChild(sp);
   ['sporeE','sporeQ','loss'].forEach(k=>sliderRow(k,sp,()=>{ if(!spore.on) refillSpore(); }));
-  const rf=document.createElement('button'); rf.className='small'; rf.textContent='補滿息孢'; rf.onclick=refillSpore; sp.appendChild(rf);
+  const rf=document.createElement('button'); rf.className='small'; rf.textContent='補滿息孢'; rf.onclick=()=>refillSpore(true); sp.appendChild(rf);
   s.insertAdjacentHTML('beforeend','<h3><span>圖層（只影響畫面，不影響物理）</span></h3>');
   const ly=document.createElement('div'); ly.className='sec'; s.appendChild(ly);
   for(const [k,l] of [['bg','背景場'],['active','魔素活動（定頻魔素與波）'],['dark','暗魔素'],['rings','渦環剖面連線'],['laws','四律效果'],['scar','空間傷痕'],['arrows','力箭頭'],['phase','相位彩色圖（物理檢查用）']]){
     const lab=document.createElement('label'); lab.className='chk'; lab.innerHTML=`<input type="checkbox" ${LAYERS[k]?'checked':''}> ${l}`;
     lab.querySelector('input').onchange=e=>LAYERS[k]=e.target.checked; ly.appendChild(lab); }
-  s.insertAdjacentHTML('beforeend',`<p class="hint">運算：${backend}，網格 ${P.N}²。${unitText()}物理依據 ℒ＝|D₀ψ|²−|Dψ|²−(g/2)(|ψ|²−ρ₀)²−λρ|ψ|²（v0.5.0 已移除無源 W，構相採局域 V(x)、塑相採定頻魔素波）；空間裂隙頸口與 K 為新加設定（C）。模擬結果屬研究參考，不作為設定依據。</p>`);
+  s.insertAdjacentHTML('beforeend',`<p class="hint">運算：${backend}，網格 ${P.N}²。${unitText()}物理依據 ℒ＝|D₀ψ|²−|Dψ|²−(g/2)(|ψ|²−ρ₀)²−λρ|ψ|²（v0.5.1 二階 Strang 分裂、全週期 V 衰減／扭結轉核／裂隙儲能與耦合功嚴格記帳）；空間裂隙頸口、K 與 E_store 為新加設定（C）。模擬結果屬研究參考，不作為設定依據。</p>`);
   const close=document.createElement('button'); close.textContent='關閉'; close.onclick=()=>{ closePopovers(null); fitCamera(); }; s.appendChild(close);
 }
 function buildSceneMenu(){
@@ -2084,7 +2245,7 @@ function loadSceneData(data){
   bodies=(data.bodies||[]).map(makeBody);
   const [A,B]=emptyAux(), N0=data.N||P.N;
   for(const [n,v] of (data.scars||[])){ const i=n%N0,j=(n-i)/N0,ii=Math.floor(i*P.N/N0),jj=Math.floor(j*P.N/N0); if(ii<P.N&&jj<P.N){ const k=(jj*P.N+ii)*4; A[k]=Math.max(A[k],(data.version>=3?1:0.9)*v); } } // v3 起傷痕值＝深度；舊檔是「壓低比例」
-  eng.upload(vacuumState(P.rho0,0.01),A,B); simT=0; settleT=3; quench=null; refillSpore(); undoStack=[]; redoStack=[]; selected=null; syncAll(); toast('已讀入場景（場本身從背景真空重新開始）');
+  eng.upload(vacuumState(P.rho0,0.01),A,B); simT=0; settleT=3; quench=null; spore.debt=0; refillSpore(true); undoStack=[]; redoStack=[]; selected=null; syncAll(); toast('已讀入場景（場本身從背景真空重新開始）');
 }
 
 /* ================= 視角 ================= */
@@ -2164,10 +2325,11 @@ function onUp(e){
   endTool();
 }
 function endTool(){
-  // 放開手指一律回滿（作者確認保留之操作便利設計）
-  const wasSu=ptr.down&&tool==='su'; if(su.active) suRelease(); if(hui.on) purifyEnd(); if(wasSu||spore.on) refillSpore(); drag.body=null; ptr.down=false; ptr.start=null; ptr.id=null; spore.on=false; spore.target=null; }
+  // 放開手指預設回滿（操作便利設計；?norefill 可關閉以進行嚴格守恆測試）
+  const wasSu=ptr.down&&tool==='su'; if(su.active) suRelease(); if(hui.on) purifyEnd(); if(!NO_REFILL&&(wasSu||spore.on)) refillSpore(); drag.body=null; ptr.down=false; ptr.start=null; ptr.id=null; spore.on=false; spore.target=null; }
 
 /* ================= 每幀：工具、息孢記帳（純 MAGIC_EFT，無 W 外掛） ================= */
+let hasAuxV=false, hasAuxMelt=false;
 function brushFor(dtf){
   const dx=P.dx;
   let br={x:0,y:0,r:0,mode:0,s:0,dtf,bdt:P.sub*P.dt}, br2=null, drive={on:0,x:0,y:0,R:1,amp:0,omega:P.drvOmega};
@@ -2182,38 +2344,46 @@ function brushFor(dtf){
     else if(tool==='su' && su.active && su.anchor){ drive={on:1,x:su.anchor[0]/dx,y:su.anchor[1]/dx,R:P.suR/dx,amp:P.suAmp,omega:P.suOmega}; }
     else if(tool==='gou'){ br={...br,x:spore.x/dx,y:spore.y/dx,r:P.gouR/dx,mode:P.gouMode==='barrier'?3:4,s:P.gouS}; if(!payV([br])) br.mode=0; }
     else if(tool==='hui'&&hui.on){ const t=hui.target, hx=t?t.x:hui.x, hy=t?t.y:hui.y, R=t?bodyRadius(t)+0.8:P.huiR; br={...br,x:hx/dx,y:hy/dx,r:R/dx,mode:6};
-      const area=Math.PI*R*R, top=0.5*P.g*Math.max(P.rho0,0)**2; if(!sporePay(0.5*top*area*dtf/40,0)) br.mode=0; }
+      if(spore.E<=1e-6){ spore.empty=true; br.mode=0; } }
   }
   return {br,br2,drive};
 }
 function payV(list){
-  // 原生時間位勢 V(x) 之精確正則做功 δW＝∫δV·j⁰ dA ＋ 凝聚體極化建場功 ∫δ(V²)|ψ|² dA ＋ 場源維持耗散 κ_V∫V² dA·dt（恆非負，全週期 spentE ≥ ΔE_ψ）
+  // 原生時間位勢 V(x) 之精確正則做功 δW＝∫δV_loc·j⁰ dA ＋ 場源維持耗散 κ_V∫V² dA·dt（已移除非 EFT 的 dPol；筆內採淨變化 v_new−v_old，筆外衰減另於 frameStep 計費）
   if(!lastS||!lastA) return true;
-  const N=P.N,dA=P.dx*P.dx, ev=Math.exp(-list[0].dtf/P.tauV); let dW=0, dPol=0, v2Area=0;
+  const N=P.N,dA=P.dx*P.dx, ev=Math.exp(-list[0].dtf/P.tauV); let dW=0, v2Area=0;
   for(const br of list){ const R=Math.ceil(br.r), sg=br.mode===3?1:-1;
     for(let dj=-R;dj<=R;dj++) for(let di=-R;di<=R;di++){
       const i=((Math.floor(br.x)+di)%N+N)%N, j=((Math.floor(br.y)+dj)%N+N)%N, r=Math.hypot(wrapD(i+0.5-br.x,N),wrapD(j+0.5-br.y,N)); if(r>br.r) continue;
-      const f=1-smooth(br.r*0.55,br.r,r), n=j*N+i, k=n*4, v0=lastA[k+1]*ev;
-      const v1=sg>0?clamp(Math.max(v0,br.s*f),-3,3):clamp(Math.min(v0,-br.s*f),-3,3);
-      const re=lastS[k], im=lastS[k+1], s2=re*re+im*im;
-      const j0=-2*(re*lastS[k+3]-im*lastS[k+2]);
-      dW+=(v1-v0)*j0*dA; dPol+=Math.max(0,(v1*v1-v0*v0)*s2)*dA; v2Area+=v1*v1*dA; } }
+      const f=1-smooth(br.r*0.55,br.r,r), n=j*N+i, k=n*4, vOld=lastA[k+1], vMid=vOld*ev;
+      const vNew=sg>0?clamp(Math.max(vMid,br.s*f),-3,3):clamp(Math.min(vMid,-br.s*f),-3,3);
+      const vx=Vext?Vext[n]:0, V0=clamp(vOld+vx,-3,3), V1=clamp(vNew+vx,-3,3);
+      const j0=-2*(lastS[k]*lastS[k+3]-lastS[k+1]*lastS[k+2]);
+      dW+=(V1-V0)*j0*dA; v2Area+=vNew*vNew*dA; } }
   const maint=P.maintV*v2Area*list[0].dtf;
-  return sporePay(Math.max(0,dW)+dPol+maint,0);
+  const costW=dW>0?dW*(1+P.loss):dW*(1-P.loss), costM=maint*(1+P.loss), tot=costW+costM;
+  if(tot>spore.E){ spore.empty=true; return false; }
+  spore.E=Math.min(P.sporeE,spore.E-tot);
+  spore.spentE+=tot; spore.heat+=(Math.abs(dW)+maint)*P.loss;
+  return true;
 }
 function driveAccount(drive,S,dtSpan,tNow){
-  // 驅動源注入：dE/dt＝2∫Re(π*S)dA，dQ/dt＝−2∫Im(ψ*S)dA（用於空相、波驅動塑相與法陣發射器）
+  // 驅動源注入：dE/dt＝2∫Re(π*S)dA，dQ/dt＝−2∫Im(ψ*S)dA（裂隙開啟時與核心一致採非週期距離）
   const N=P.N,dA=P.dx*P.dx,R=Math.ceil(drive.R*3), om=drive.omega!==undefined?drive.omega:P.drvOmega;
+  const rOn=rift.on, iA=rift.iA, iB=rift.iB;
   let PE=0,PQ=0; const cw=Math.cos(om*tNow), sw=-Math.sin(om*tNow);
   for(let dj=-R;dj<=R;dj++) for(let di=-R;di<=R;di++){
-    const i=((Math.floor(drive.x)+di)%N+N)%N, j=((Math.floor(drive.y)+dj)%N+N)%N;
-    const dd=wrapD(i+0.5-drive.x,N)**2+wrapD(j+0.5-drive.y,N)**2, f=drive.amp*Math.exp(-dd/(drive.R*drive.R)); if(f<1e-4) continue;
+    let i=Math.floor(drive.x)+di, j=Math.floor(drive.y)+dj;
+    if(rOn){ if(i<0||i>=N||j<0||j>=N||(i>iA&&i<iB)) continue; }
+    else { i=((i%N)+N)%N; j=((j%N)+N)%N; }
+    const ddx=rOn?(i+0.5-drive.x):wrapD(i+0.5-drive.x,N), ddy=rOn?(j+0.5-drive.y):wrapD(j+0.5-drive.y,N);
+    const dd=ddx*ddx+ddy*ddy, f=drive.amp*Math.exp(-dd/(drive.R*drive.R)); if(f<1e-4) continue;
     const k=(j*N+i)*4, Sr=f*cw, Si=f*sw;
     PE+=2*(S[k+2]*Sr+S[k+3]*Si)*dA; PQ+=-2*(S[k]*Si-S[k+1]*Sr)*dA; }
   return [PE*dtSpan,PQ*dtSpan];
 }
 
-/* ================= 塑相（v0.5.0：純定頻魔素波輻射壓／駐波，零 W 外掛、零穿牆瞬成） ================= */
+/* ================= 塑相（v0.5.1：純定頻魔素波輻射壓／駐波，零 W 外掛、零穿牆瞬成） ================= */
 const su={anchor:null, active:false, target:null, y0:0, spent0:0, lift:0, pay:0};
 function suReset(){ su.anchor=null; su.active=false; su.target=null; su.y0=0; su.spent0=0; su.lift=0; su.pay=0; }
 function suDown(wx,wy){
@@ -2225,28 +2395,30 @@ function suDown(wx,wy){
 }
 function suRelease(){ su.active=false; }
 
-/* ================= 構相法陣與預存定頻魔素槽（v0.5.0，C；零永動機） ================= */
+/* ================= 構相法陣：固定幾何開關陣（v0.5.1，C；符合 K4L8 方案 a，含關機保證金零漏帳） ================= */
 let Vext=null, VextPrev=null, arrays=[], nextArrId=1;
 function arraysReset(){ const NN=P.N*P.N; Vext=new Float32Array(NN); VextPrev=new Float32Array(NN); arrays=[]; }
 function addArray(opts){
-  const ar={id:nextArrId++, x:opts.x, y:opts.y, r:opts.r||P.arrR, mode:opts.mode||'barrier',
-    V0:opts.V0!==undefined?opts.V0:P.arrV, amp:opts.amp||1.5,
+  const mode=(opts.mode==='well')?'well':'barrier';
+  const ar={id:nextArrId++, x:opts.x, y:opts.y, r:opts.r||P.arrR, mode,
+    V0:opts.V0!==undefined?opts.V0:P.arrV,
     Ebuf:opts.Ebuf!==undefined?opts.Ebuf:P.arrE, Qbuf:opts.Qbuf!==undefined?opts.Qbuf:(opts.Ebuf||P.arrE)*0.8,
     Emax:opts.Ebuf!==undefined?opts.Ebuf:P.arrE, Qmax:opts.Qbuf!==undefined?opts.Qbuf:(opts.Ebuf||P.arrE)*0.8,
-    active:!!opts.active, autoTrig:opts.autoTrig!==false, trigTh:opts.trigTh||0.25,
-    Vcur:(opts.active&&opts.instant)?((opts.mode==='well'?-1:1)*(opts.V0!==undefined?opts.V0:P.arrV)):0, spentE:0, spentQ:0};
+    active:!!opts.active, autoTrig:opts.autoTrig!==false, trigTh:opts.trigTh||0.25, holdT:opts.active?4.0:0,
+    Vcur:(opts.active&&opts.instant)?((mode==='well'?-1:1)*(opts.V0!==undefined?opts.V0:P.arrV)):0, spentE:0, spentQ:0, heat:0};
   arrays.push(ar); return ar;
 }
 function arrayStep(dtf){
   const N=P.N, dx=P.dx, NN=N*N, dA=dx*dx;
   if(!Vext||Vext.length!==NN){ Vext=new Float32Array(NN); VextPrev=new Float32Array(NN); }
   const tmp=VextPrev; VextPrev=Vext; Vext=tmp; Vext.fill(0);
-  let drive2={on:0,x:0,y:0,R:1,amp:0,omega:0,arr:null};
+  const drive2={on:0,x:0,y:0,R:1,amp:0,omega:0,arr:null};
   if(!arrays.length) return drive2;
   for(const ar of arrays){
     if(ar.Ebuf<=1e-6){ ar.Ebuf=0; ar.active=false; }
-    // 自動觸發：待機幾乎零耗損，唯有外來定頻魔素波（|j⁰|>trigTh）抵達實體陣域才啟動
-    if(ar.autoTrig && !ar.active && ar.Ebuf>0 && lastS){
+    // 待機感測微耗（Bug J）與自動觸發／靜默自動休眠
+    if(ar.autoTrig && ar.Ebuf>0 && lastS){
+      if(!ar.active && dtf>0){ const idle=1e-4*dtf; const d=Math.min(ar.Ebuf,idle); ar.Ebuf-=d; ar.spentE+=d; }
       const Rchk=Math.ceil((ar.r+2.5)/dx), ci=Math.floor(ar.x/dx), cj=Math.floor(ar.y/dx);
       let maxJ=0;
       for(let dj=-Rchk;dj<=Rchk;dj+=2) for(let di=-Rchk;di<=Rchk;di+=2){
@@ -2254,31 +2426,60 @@ function arrayStep(dtf){
         const j0=Math.abs(-2*(lastS[k]*lastS[k+3]-lastS[k+1]*lastS[k+2]));
         if(j0>maxJ) maxJ=j0;
       }
-      if(maxJ>=ar.trigTh) ar.active=true;
+      if(!ar.active && maxJ>=ar.trigTh){ ar.active=true; ar.holdT=4.0; }
+      else if(ar.active){
+        if(maxJ>=ar.trigTh*0.5) ar.holdT=4.0;
+        else if(dtf>0){ ar.holdT=Math.max(0,(ar.holdT||0)-dtf); if(ar.holdT<=0) ar.active=false; }
+      }
     }
-    if(ar.mode==='barrier'||ar.mode==='well'){
-      const sg=ar.mode==='barrier'?1:-1, tgt=ar.active?sg*ar.V0:0;
-      const vOld=ar.Vcur;
-      if(dtf>0) ar.Vcur+=(tgt-ar.Vcur)*clamp(dtf/0.6,0,1);
-      if(Math.abs(ar.Vcur)<1e-4 && !ar.active){ ar.Vcur=0; continue; }
-      const R=Math.ceil(ar.r/dx), ci=Math.floor(ar.x/dx), cj=Math.floor(ar.y/dx);
-      let dW=0, dPol=0, v2Area=0;
+    const sg=ar.mode==='well'?-1:1, tgt=ar.active?sg*ar.V0:0;
+    const vOld=ar.Vcur;
+    let vTry=vOld;
+    if(dtf>0) vTry=vOld+(tgt-vOld)*clamp(dtf/0.6,0,1);
+    if(!ar.active && Math.abs(vTry)<1e-4) vTry=0;
+    if(Math.abs(vOld)<1e-7 && Math.abs(vTry)<1e-7){ ar.Vcur=0; continue; }
+    const R=Math.ceil(ar.r/dx), ci=Math.floor(ar.x/dx), cj=Math.floor(ar.y/dx);
+    let dWstep=0, dWcloseAfter=0, dWcloseNow=0, v2Area=0;
+    for(let dj=-R;dj<=R;dj++) for(let di=-R;di<=R;di++){
+      const i=ci+di, j=cj+dj; if(i<0||j<0||i>=N||j>=N) continue;
+      const r=Math.hypot((i+0.5)*dx-ar.x,(j+0.5)*dx-ar.y); if(r>ar.r) continue;
+      const f=1-smooth(ar.r*0.55,ar.r,r), n=j*N+i, vo=vOld*f, vn=vTry*f;
+      if(lastS && dtf>0){
+        const k=n*4, j0=-2*(lastS[k]*lastS[k+3]-lastS[k+1]*lastS[k+2]);
+        const base=(lastA?lastA[k+1]:0)+Vext[n];
+        const V0=clamp(base+vo,-3,3), V1=clamp(base+vn,-3,3), Vz=clamp(base,-3,3);
+        dWstep+=(V1-V0)*j0*dA;
+        dWcloseAfter+=(Vz-V1)*j0*dA;
+        dWcloseNow+=(Vz-V0)*j0*dA;
+      }
+      v2Area+=vn*vn*dA;
+    }
+    if(dtf>0){
+      const costW=dWstep>0?dWstep*(1+P.loss):dWstep*(1-P.loss);
+      const maint=P.maintV*v2Area*dtf, costM=maint*(1+P.loss);
+      const stepCost=costW+costM;
+      const escrowAfter=dWcloseAfter>0?dWcloseAfter*(1+P.loss):0;
+      if(ar.Ebuf>1e-6 && ar.Ebuf-stepCost>=escrowAfter){
+        ar.Vcur=vTry;
+        ar.Ebuf=Math.min(ar.Emax,ar.Ebuf-stepCost);
+        ar.spentE+=stepCost; ar.heat+=(Math.abs(dWstep)+maint)*P.loss;
+      } else {
+        // 儲量將觸及關機保證金：立即歸零 V 並於當刻結算全部撤場做功（Bug A 修正：零無償衰減）
+        const closeCost=dWcloseNow>0?dWcloseNow*(1+P.loss):dWcloseNow*(1-P.loss);
+        ar.Vcur=0; ar.active=false;
+        ar.Ebuf=clamp(ar.Ebuf-closeCost,0,ar.Emax);
+        ar.spentE+=closeCost; ar.heat+=Math.abs(dWcloseNow)*P.loss;
+        if(ar.Ebuf<0.5) ar.Ebuf=0;
+      }
+    } else {
+      ar.Vcur=vTry;
+    }
+    if(Math.abs(ar.Vcur)>1e-7){
       for(let dj=-R;dj<=R;dj++) for(let di=-R;di<=R;di++){
         const i=ci+di, j=cj+dj; if(i<0||j<0||i>=N||j>=N) continue;
         const r=Math.hypot((i+0.5)*dx-ar.x,(j+0.5)*dx-ar.y); if(r>ar.r) continue;
-        const f=1-smooth(ar.r*0.55,ar.r,r), n=j*N+i, vn=ar.Vcur*f, vo=vOld*f;
-        Vext[n]+=vn;
-        if(lastS && dtf>0){ const k=n*4, re=lastS[k], im=lastS[k+1], s2=re*re+im*im, j0=-2*(re*lastS[k+3]-im*lastS[k+2]);
-          dW+=(vn-vo)*j0*dA; dPol+=Math.max(0,(vn*vn-vo*vo)*s2)*dA; }
-        v2Area+=vn*vn*dA;
+        const f=1-smooth(ar.r*0.55,ar.r,r); Vext[j*N+i]+=ar.Vcur*f;
       }
-      if(dtf>0 && ar.active){
-        const cost=(Math.max(0,dW)+dPol+P.maintV*v2Area*dtf)*(1+P.loss);
-        if(cost>=ar.Ebuf){ ar.spentE+=ar.Ebuf; ar.Ebuf=0; ar.active=false; }
-        else { ar.Ebuf-=cost; ar.spentE+=cost; }
-      }
-    } else if(ar.mode==='emitter' && ar.active && ar.Ebuf>0 && ar.Qbuf>0 && !drive2.on){
-      drive2={on:1,x:ar.x/dx,y:ar.y/dx,R:Math.max(1.5,ar.r*0.5)/dx,amp:ar.amp,omega:ar.V0,arr:ar};
     }
   }
   return drive2;
@@ -2286,8 +2487,8 @@ function arrayStep(dtf){
 
 /* ================= 主迴圈 ================= */
 function frameStep(){
-  // 手指沒按著時，息孢一律回滿（作者確認保留之操作便利設計）
-  if(!ptr.down&&!su.active&&!spore.on&&(spore.E<P.sporeE||spore.empty)) refillSpore();
+  // 手指沒按著時，息孢預設回滿（?norefill 關閉以供嚴格守恆測試）
+  if(!NO_REFILL&&!ptr.down&&!su.active&&!spore.on&&(spore.E<P.sporeE||spore.empty)) refillSpore();
   const live=running||stepOnce;
   const dtf=live?P.sub*P.dt:0;
   if(live && quench){ if(quench.t0===null) quench.t0=simT; const f=Math.min(1,(simT-quench.t0)/quench.tau); P.rho0=quench.a+(quench.b-quench.a)*f; if(f>=1) quench=null; }
@@ -2296,45 +2497,71 @@ function frameStep(){
   } else if(drag.body){ drag.body.x=ptr.x+drag.ox; drag.body.y=ptr.y+drag.oy; }
   const chunks=[];
   if(live){ let vmax=0; for(const b of bodies){ if(b.fixed) continue; vmax=Math.max(vmax,Math.hypot(b.vx,b.vy)+Math.abs(b.w)*bodyRadius(b)); }
-    const K=(spore.on||arrays.some(a=>a.active&&a.mode==='emitter'))?1:clamp(Math.ceil(vmax*dtf/(0.15*P.dx)),1,Math.min(16,P.sub)); let left=P.sub;
+    const K=spore.on?1:clamp(Math.ceil(vmax*dtf/(0.15*P.dx)),1,Math.min(16,P.sub)); let left=P.sub;
     for(let k=0;k<K;k++){ const n=k===K-1?left:Math.floor(P.sub/K); chunks.push(n); left-=n; }
     physicsSpan(chunks[0]*P.dt/2); }
   rasterize();
   const drive2=arrayStep(dtf);
   eng.setMatter(matter,Vext,cloudV);
   const {br,br2,drive}=brushFor(dtf);
-  // 記錄構相位勢 V（A.y）自然衰減對正則能量之影響：Σ(e^{-dtf/τV}−1)·V·j⁰ dA
-  if(live && lastS && lastA && dtf>0){ const df=Math.exp(-dtf/P.tauV)-1, dA=P.dx*P.dx, NN=P.N*P.N; let dv=0;
-    for(let n=0;n<NN;n++){ const vy=lastA[n*4+1]; if(vy){ const k=n*4, j0=-2*(lastS[k]*lastS[k+3]-lastS[k+1]*lastS[k+2]); dv+=df*vy*j0*dA; } }
-    spore.vDecay+=dv; }
+  // Bug A 修正：計算構相位勢 V（A.y）自然衰減之精確正則做功 δW_decay＝Σ(V_loc(A.y·e^{-dtf/τV})−V_loc(A.y))·j⁰ dA 並強制向息孢結算（構相筆內已由 payV 結算淨變化，不重複扣）
+  if(live && lastS && lastA && dtf>0){
+    const ev=Math.exp(-dtf/P.tauV), dA=P.dx*P.dx, N=P.N, NN=N*N;
+    const gouOn=(br.mode===3||br.mode===4); let dv=0;
+    for(let n=0;n<NN;n++){
+      const vy=lastA[n*4+1]; if(!vy) continue;
+      if(gouOn){ const i=n%N, j=(n-i)/N; if(Math.hypot(wrapD(i+0.5-br.x,N),wrapD(j+0.5-br.y,N))<=br.r) continue; }
+      const k=n*4, j0=-2*(lastS[k]*lastS[k+3]-lastS[k+1]*lastS[k+2]);
+      const vx=Vext?Vext[n]:0, V0=clamp(vy+vx,-3,3), V1=clamp(vy*ev+vx,-3,3);
+      dv+=(V1-V0)*j0*dA;
+    }
+    if(Math.abs(dv)>1e-9){ spore.vDecay+=dv; sporeCharge(dv,0); }
+  }
+  // Bug 1.4 / I 修正：追蹤時變 ρ₀(x,t) 改變勢能參考點所做之精確功 W_r0（迴相融化／冷卻由息孢結算，場景傷痕／無場／撕裂記入世界功）
+  const checkR0=live && lastS && lastA && lastB && (hasAuxMelt || [6,9,10,11,12,13].includes(br.mode));
+  const prevA=checkR0?lastA.slice():null, prevB=checkR0?lastB.slice():null;
   eng.aux(br); if(br2) eng.aux(br2);
+  if(checkR0){
+    const A1=eng.readA(), B1=eng.readB(), N=P.N, dA=P.dx*P.dx, wd=WORLD.wd, rOn=rift.on, iA=rift.iA, iB=rift.iB, rWd=P.riftWd;
+    let dUhui=0, dUworld=0;
+    for(let j=0;j<N;j++) for(let i=0;i<N;i++){
+      if(rOn && i>iA && i<iB) continue;
+      const n=j*N+i, k=n*4;
+      const dAx=A1[k]-prevA[k], dAz=A1[k+2]-prevA[k+2], dBy=B1[k+1]-prevB[k+1], dBz=B1[k+2]-prevB[k+2];
+      if(Math.abs(dAx)<1e-7 && Math.abs(dAz)<1e-7 && Math.abs(dBy)<1e-7 && Math.abs(dBz)<1e-7) continue;
+      const s2=lastS[k]*lastS[k]+lastS[k+1]*lastS[k+1];
+      const r0b0=(rOn&&i>=iB)?rWd:((P.rho0+(wd-P.rho0)*prevB[k+2])-Math.max(0,prevA[k]));
+      const r00=r0b0+(-P.melt-r0b0)*Math.max(prevA[k+2],prevB[k+1]);
+      const r0b1=(rOn&&i>=iB)?rWd:((P.rho0+(wd-P.rho0)*B1[k+2])-Math.max(0,A1[k]));
+      const r01=r0b1+(-P.melt-r0b1)*Math.max(A1[k+2],B1[k+1]);
+      const U0=0.5*P.g*(s2-r00)**2-(r00<0?0.5*P.g*r00*r00:0);
+      const U1=0.5*P.g*(s2-r01)**2-(r01<0?0.5*P.g*r01*r01:0);
+      const dU=(U1-U0)*dA;
+      if(Math.abs(dAx)<1e-7 && Math.abs(dBy)<1e-7 && Math.abs(dBz)<1e-7) dUhui+=dU;
+      else dUworld+=dU;
+    }
+    if(Math.abs(dUhui)>1e-8) sporeCharge(dUhui,0);
+    if(Math.abs(dUworld)>1e-8) cl.worldE+=dUworld;
+  }
   if(live){
     const U={dx:P.dx,dt:P.dt,g:P.g,rho0:P.rho0,wd:WORLD.wd,Lc:Lc(),kapF:P.kapF,lam:P.lam,gam:simT<settleT?Math.max(P.gamma,0.6):P.gamma,melt:P.melt,dampK:P.dampK,noise:P.noise,
-      omega:drive.omega!==undefined?drive.omega:P.drvOmega, omega2:drive2.omega||0, t:simT,
+      omega:drive.omega!==undefined?drive.omega:P.drvOmega, omega2:0, t:simT,
       drive:[drive.x,drive.y,drive.R,drive.amp], driveOn:drive.on,
-      drive2:[drive2.x,drive2.y,drive2.R,drive2.amp], drive2On:drive2.on};
-    if(!drive.on && !drive2.on){
+      drive2:[0,0,1,0], drive2On:0};
+    if(!drive.on){
       chunks.forEach((n,k)=>{ if(k>0){ physicsSpan(n*P.dt/2); rasterize(); eng.setMatter(matter,Vext,cloudV); } U.t=simT; eng.step(n,U); simT+=n*P.dt; physicsSpan(n*P.dt/2); });
     } else {
-      // 波驅動分段精確記帳（空相、波驅動塑相、觸發法陣發射器共用同一套守恆公式）
+      // 波驅動分段精確記帳（空相與波驅動塑相共用同一套守恆公式）
       let left=P.sub, Sa=eng.readS();
       while(left>0){ const n=Math.min(8,left), span=n*P.dt;
-        const pre=drive.on?driveAccount(drive,Sa,span,simT):[0,0];
-        const pre2=drive2.on?driveAccount(drive2,Sa,span,simT):[0,0];
+        const pre=driveAccount(drive,Sa,span,simT);
         U.t=simT; eng.step(n,U); simT+=span; left-=n;
         Sa=eng.readS();
-        if(drive.on){
-          const post=driveAccount(drive,Sa,span,simT);
-          const dE=(pre[0]+post[0])/2, dQ=(pre[1]+post[1])/2;
-          if(!sporePay(Math.max(0,dE),dQ)){ spore.empty=true; drive.on=0; U.driveOn=0; su.active=false; }
-        }
-        if(drive2.on && drive2.arr){
-          const post2=driveAccount(drive2,Sa,span,simT);
-          const ar=drive2.arr, dE2=Math.max(0,(pre2[0]+post2[0])/2)*(1+P.loss), dQ2=Math.max(0,(pre2[1]+post2[1])/2);
-          if(dE2>=ar.Ebuf || dQ2>=ar.Qbuf){ ar.spentE+=ar.Ebuf; ar.spentQ+=ar.Qbuf; ar.Ebuf=0; ar.Qbuf=0; ar.active=false; drive2.on=0; U.drive2On=0; }
-          else { ar.Ebuf-=dE2; ar.Qbuf-=dQ2; ar.spentE+=dE2; ar.spentQ+=dQ2; }
-        }
-        if(!drive.on && !drive2.on && left>0){ eng.step(left,U); simT+=left*P.dt; break; }
+        const post=driveAccount(drive,Sa,span,simT);
+        const dE=(pre[0]+post[0])/2, dQ=(pre[1]+post[1])/2;
+        if(dE<0) spore.heat+=-dE; // 場回饋能量未回收者記入熱耗（Bug 1.7）
+        if(!sporePay(Math.max(0,dE),dQ)){ spore.empty=true; drive.on=0; U.driveOn=0; su.active=false; }
+        if(!drive.on && left>0){ eng.step(left,U); simT+=left*P.dt; break; }
       }
       lastS=Sa; physicsSpan(chunks[0]*P.dt/2);
     }
@@ -2343,8 +2570,12 @@ function frameStep(){
     riftStep(P.sub*P.dt);
     frame++;
   }
-  if(frame%2===0 || !running || drive.on || drive2.on || spore.on || su.active || arrays.length || mmCost || rift.on || rift.chainOn){ lastS=eng.readS(); lastA=eng.readA(); lastB=eng.readB(); lastC=eng.readC(); lastGa=eng.readGa();
-    diag=diagnose(lastS,lastA,lastB,lastC,lastGa); if(live) convertKnots(); mmAccount(); purifyCheck(); }
+  if(frame%2===0 || !running || drive.on || spore.on || su.active || arrays.length || mmCost || rift.on || rift.chainOn || hasAuxV || hasAuxMelt || br.mode>0){
+    lastS=eng.readS(); lastA=eng.readA(); lastB=eng.readB(); lastC=eng.readC(); lastGa=eng.readGa();
+    hasAuxV=false; hasAuxMelt=false;
+    for(let n=0,NN=P.N*P.N;n<NN;n++){ const k=n*4; if(Math.abs(lastA[k+1])>1e-4) hasAuxV=true; if(lastA[k+2]>1e-4||lastB[k+1]>1e-4) hasAuxMelt=true; if(hasAuxV&&hasAuxMelt) break; }
+    diag=diagnose(lastS,lastA,lastB,lastC,lastGa); if(live) convertKnots(); mmAccount(); purifyCheck();
+  }
   stepOnce=false;
 }
 let lastNow=0, rateShown=1, SUBMAX=64;
@@ -2450,10 +2681,10 @@ function drawOverlay(){
   if(arrays.length){
     for(const ar of arrays){
       const ax=X(ar.x), ay=Y(ar.y), Rpx=ar.r*cam.scale, frac=ar.Emax>0?clamp(ar.Ebuf/ar.Emax,0,1):0;
-      const col=ar.Ebuf<=1e-6?'rgba(150,150,160,.45)':ar.active?(ar.mode==='well'?'#f080d8':ar.mode==='emitter'?'#ffd36b':'#7fd8ff'):'rgba(180,210,235,.55)';
+      const col=ar.Ebuf<=1e-6?'rgba(150,150,160,.45)':ar.active?(ar.mode==='well'?'#f080d8':'#7fd8ff'):'rgba(180,210,235,.55)';
       c.save();
       c.beginPath(); c.arc(ax,ay,Rpx,0,Math.PI*2);
-      c.fillStyle=ar.active?(ar.mode==='well'?'rgba(240,120,220,.14)':ar.mode==='emitter'?'rgba(255,210,100,.14)':'rgba(120,220,255,.14)'):'rgba(160,190,215,.05)';
+      c.fillStyle=ar.active?(ar.mode==='well'?'rgba(240,120,220,.14)':'rgba(120,220,255,.14)'):'rgba(160,190,215,.05)';
       c.fill();
       c.lineWidth=(ar.active?2.2:1.3)*dpr; c.strokeStyle=col;
       if(!ar.active) c.setLineDash([4*dpr,4*dpr]);
@@ -2463,7 +2694,7 @@ function drawOverlay(){
       c.lineWidth=2.5*dpr; c.strokeStyle='rgba(255,255,255,.18)'; c.beginPath(); c.arc(ax,ay,fr,0,Math.PI*2); c.stroke();
       if(frac>0){ c.strokeStyle=col; c.beginPath(); c.arc(ax,ay,fr,-Math.PI/2,-Math.PI/2+frac*Math.PI*2); c.stroke(); }
       c.font=`${10.5*dpr}px system-ui,sans-serif`; c.fillStyle=col; c.textAlign='center';
-      const tag=ar.mode==='well'?'−V 勢井':ar.mode==='emitter'?'定頻陣':'+V 勢壘';
+      const tag=ar.mode==='well'?'−V 勢井':'+V 勢壘';
       const st=ar.Ebuf<=1e-6?'耗盡':ar.active?'運作中':'待機';
       c.fillText(`${tag}（${st}）`,ax,ay-Rpx-4*dpr);
       c.restore();
@@ -2487,19 +2718,19 @@ function updateHUD(now){
   if(!diag) return;
   const core=diag.vort.filter(isCoreCirc), cp=core.filter(v=>v[2]>0).length;
   const E=U.E0, Qu=U.E0*U.T0;
-  const rows=[['魔素荷 Q',fmt(diag.Q*Qu)+' J·s'],['場能量 E_ψ',fmt(diag.E*E)+' J'],...(Math.abs(diag.EV)>1e-3?[['位勢能 ∫Vj⁰',fmt(diag.EV*E)+' J']]:[]),['暗魔素 +／−',diag.Np+'／'+diag.Nm],['淨繞數',String(diag.Np-diag.Nm)],['雲核能量',fmt(diag.Ecore*E)+' J'],['湮滅放熱',fmt(cl.heat*E)+' J（'+cl.ann+' 對）'],['拖曳耗散',fmt(cl.drag*E)+' J'],...(Math.abs(cl.convE)>1e-3?[['轉雲核能台階',fmt(cl.convE*E)+' J']]:[]),...(core.length?[['其中繞芯環流',cp+'／'+(core.length-cp)]]:[]),
-    ['息孢能量',fmt(spore.E*E)+'／'+fmt(P.sporeE*E)+' J'],['息孢魔素荷',fmt(spore.Q*Qu)+'／'+fmt(P.sporeQ*Qu)+' J·s'],['淨付出',fmt(spore.spentE*E)+' J'],['其中熱損',fmt(spore.heat*E)+' J'],...(Math.abs(spore.vDecay)>1e-3?[['V 衰減做功',fmt(spore.vDecay*E)+' J']]:[]),
+  const rows=[['魔素荷 Q',fmt(diag.Q*Qu)+' J·s'],['場能量 E_ψ',fmt(diag.E*E)+' J'],...(Math.abs(diag.EV)>1e-3?[['位勢能 ∫Vj⁰',fmt(diag.EV*E)+' J']]:[]),['總帳 ledger',fmt(diag.ledger*E)+' J'],['暗魔素 +／−',diag.Np+'／'+diag.Nm],['淨繞數',String(diag.Np-diag.Nm)],['雲核能量',fmt(diag.Ecore*E)+' J'],['湮滅放熱',fmt(cl.heat*E)+' J（'+cl.ann+' 對）'],['拖曳耗散',fmt(cl.drag*E)+' J'],...(Math.abs(cl.convE)>1e-3?[['轉雲核能台階',fmt(cl.convE*E)+' J']]:[]),...(Math.abs(cl.worldE)>1e-3?[['世界功',fmt(cl.worldE*E)+' J']]:[]),...(core.length?[['其中繞芯環流',cp+'／'+(core.length-cp)]]:[]),
+    ['息孢能量',fmt(spore.E*E)+'／'+fmt(P.sporeE*E)+' J'],['息孢魔素荷',fmt(spore.Q*Qu)+'／'+fmt(P.sporeQ*Qu)+' J·s'],['淨付出',fmt(spore.spentE*E)+' J'],['其中熱損',fmt(spore.heat*E)+' J'],...(spore.debt>1e-3?[['待清欠款',fmt(spore.debt*E)+' J']]:[]),...(Math.abs(spore.vDecay)>1e-3?[['V 衰減做功',fmt(spore.vDecay*E)+' J']]:[]),
     ['時間',(simT*U.T0).toFixed(2)+' s'],['時間倍率',rateShown.toFixed(2)+'×'],['幀數',fps.toFixed(0)]];
-  if(arrays.length){ const act=arrays.filter(a=>a.active).length, eb=arrays.reduce((s,a)=>s+a.Ebuf,0); rows.splice(3,0,['構相法陣',act+'／'+arrays.length+' 運作'],['法陣餘能',fmt(eb*E)+' J']); }
-  if(rift.on) rows.splice(3,0,['裂隙狀態',rift.blown?'暗魔素炸開':rift.open>=0.55?'共鳴開啟':'未共鳴（緊閉）'],['開度／K',(rift.open*100).toFixed(0)+'%／'+rift.Keff.toFixed(2)],['共振幅',rift.resAmp.toFixed(2)+'（同相 '+rift.phaseAlign.toFixed(2)+'）'],['頸口積能',fmt(rift.accumE*E)+'／'+fmt(rift.Estar*E)+' J']);
-  if(rift.chainOn){ const st=chainStats(); rows.splice(3,0,['傷痕引爆',st.blown+'／'+st.total],['一代分支 R',String(st.gen1)+'（二代＋ '+st.gen2Plus+'）']); }
-  if(su.target||su.active) rows.splice(3,0,['抬升功 mgΔz',fmt(su.lift*E)+' J'],['塑相淨付出',fmt(su.pay*E)+' J']);
+  if(arrays.length){ const act=arrays.filter(a=>a.active).length, eb=arrays.reduce((s,a)=>s+a.Ebuf,0); rows.splice(4,0,['構相法陣',act+'／'+arrays.length+' 運作'],['法陣餘能',fmt(eb*E)+' J']); }
+  if(rift.on) rows.splice(4,0,['裂隙狀態',rift.blown?'暗魔素炸開':rift.open>=0.55?'共鳴開啟':'未共鳴（緊閉）'],['開度／K',(rift.open*100).toFixed(0)+'%／'+rift.Keff.toFixed(2)],['共振幅',rift.resAmp.toFixed(2)+'（同相 '+rift.phaseAlign.toFixed(2)+'）'],['頸口積能',fmt(rift.accumE*E)+'／'+fmt(rift.Estar*E)+' J'],['裂隙儲能',fmt(rift.E_store*E)+' J']);
+  if(rift.chainOn){ const st=chainStats(); rows.splice(4,0,['傷痕引爆',st.blown+'／'+st.total],['一代分支 R',String(st.gen1)+'（二代＋ '+st.gen2Plus+'）'],['裂隙儲能',fmt(riftStoreTotal()*E)+' J']); }
+  if(su.target||su.active) rows.splice(4,0,['抬升功 mgΔz',fmt(su.lift*E)+' J'],['塑相淨付出',fmt(su.pay*E)+' J']);
   const mot=(selected&&selected.motor&&selected.motor.on)?selected:bodies.find(b=>b.motor&&b.motor.on&&b.axle);
-  if(mot) rows.splice(3,0,['馬達轉速',fmt(mot.w/U.T0*30/Math.PI)+'／'+fmt(mot.motor.rpm)+' rpm'],['馬達扭矩',fmt(Math.abs(mot.mTq))+'／'+fmt(mot.motor.tq)+' N·m'+(Math.abs(mot.mTq)>=mot.motor.tq*0.98&&mot.motor.tq>0?'（堵轉）':'')],['馬達功率',fmt(mot.mPow)+' W'],['馬達累計耗電',fmt(mot.mE)+' J']);
-  if(selected&&!selected.fixed) rows.splice(3,0,['選取受力',fmt(Math.hypot(selected.fx,selected.fy)*U.F0)+' N']);
+  if(mot) rows.splice(4,0,['馬達轉速',fmt(mot.w/U.T0*30/Math.PI)+'／'+fmt(mot.motor.rpm)+' rpm'],['馬達扭矩',fmt(Math.abs(mot.mTq))+'／'+fmt(mot.motor.tq)+' N·m'+(Math.abs(mot.mTq)>=mot.motor.tq*0.98&&mot.motor.tq>0?'（堵轉）':'')],['馬達功率',fmt(mot.mPow)+' W'],['馬達累計耗電',fmt(mot.mE)+' J']);
+  if(selected&&!selected.fixed) rows.splice(4,0,['選取受力',fmt(Math.hypot(selected.fx,selected.fy)*U.F0)+' N']);
   $('hudGrid').innerHTML=rows.map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join('');
   const el=$('objF'); if(el&&selected) el.textContent=fmt(Math.hypot(selected.fx,selected.fy)*U.F0)+' N';
-  if(spore.empty&&spore.on&&!spore.warned){ spore.warned=true; toast('息孢耗盡：放開手指就會回滿',2000); }
+  if(spore.empty&&spore.on&&!spore.warned){ spore.warned=true; toast(NO_REFILL?'息孢耗盡（?norefill 模式：請至設定手動補滿）':'息孢耗盡：放開手指就會回滿（便利設定，?norefill 可關）',2200); }
 }
 
 /* ================= 啟動 ================= */
@@ -2507,7 +2738,12 @@ function init(){
   syncGrav();
   const glc=$('gl'),cpuc=$('cpu');
   if(!FORCE_CPU){ try{ eng=new GLEngine(glc,P.N); backend='WebGL2（顯卡）'; }catch(err){ console.warn('WebGL2 unavailable',err); eng=null; } }
-  if(!eng){ P.N=128; P.dx=0.8; P.sub=4; SUBMAX=6; glc.hidden=true; cpuc.hidden=false; eng=new CPUEngine(cpuc,P.N); backend='CPU 備援（較慢）'; }
+  if(!eng){
+    if(!FULL_CPU){ P.N=128; P.dx=0.8; P.sub=4; SUBMAX=6; }
+    else { P.sub=4; SUBMAX=8; }
+    glc.hidden=true; cpuc.hidden=false; eng=new CPUEngine(cpuc,P.N);
+    backend=FULL_CPU?'CPU 全解析度（N=256，測試用）':'CPU 備援（低解析度 N=128）';
+  }
   if(isMobile()){ $('hud').classList.add('collapsed'); $('hudToggle').textContent='展開'; }
   buildToolbar(); buildMenu(); buildSceneMenu(); setTool('select'); resize(); loadScene('sandbox');
   sliderRow('rho0',$('rhoRow'),()=>{ quench=null; });
@@ -2531,7 +2767,7 @@ function init(){
   booted=true; requestAnimationFrame(loop);
 }
 window.APP={P,UNIT,U,spore,su,rift,setupChain,triggerChainCenter,chainStats,coreFull,L,get diag(){return diag},get lastS(){return lastS},get fps(){return fps},suDown,suRelease,ptr,cam,LAYERS,SCENES,get bodies(){return bodies},set bodies(v){bodies=v},get eng(){return eng},get simT(){return simT},
-  get arrays(){return arrays},addArray,arraysReset,arrayStep,get Vext(){return Vext},
+  get arrays(){return arrays},addArray,arraysReset,arrayStep,get Vext(){return Vext},NO_REFILL,FULL_CPU,sporeCharge,riftStoreTotal,
   get lastA(){return lastA},brushFor,get running(){return running},set running(v){running=v},get gravOn(){return gravOn},set gravOn(v){gravOn=v},get showMagic(){return showMagic},set showMagic(v){showMagic=v},get tool(){return tool},
   loadScene,setTool,screenToWorld,makeBody,placePair,frameStep,convertKnots,cloudIn,cl,Lc,purifyStart,purifyEnd,hui,dephaseTap,get lastC(){return lastC},get lastGa(){return lastGa},get lastB(){return lastB},refillSpore,saveData:()=>({bodies:bodies.map(serializeBody)}),loadSceneData};
 init();
