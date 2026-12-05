@@ -93,7 +93,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 </div>
 
 <div id="titlebar" class="float">
-  <h1>光芽之夢<small>魔素模擬器 v0.3.0</small></h1>
+  <h1>光芽之夢<small>魔素模擬器 v0.3.1</small></h1>
   <p>即使世界早已荒蕪，那些未曾被聽見的願望，仍會在某個角落，悄悄長出微光。</p>
 </div>
 
@@ -141,7 +141,7 @@ const P = {
   huiMode:'anneal', huiR:8,
   suD:2.5, suWall:1.2, suRamp:25, suTip:0.5, suMove:0.05, suChW:3.0,
   condOmega:1.0, condR:8,
-  pairGap:6, bgMode:'off', bgR:8,
+  pairGap:6, bgMode:'off', bgR:8, scarD:0.9,
   tearR:10,
   scarMode:'draw', scarW:2.0,
   newSize:8, newDensity:1.5, newMat:'stone', newFixed:false, newAxle:true, newMotor:false,
@@ -191,7 +191,7 @@ vec2 wrapv(vec2 d){ return d-float(N)*floor(d/float(N)+0.5); }
 // A=(傷痕, W, 退火a, 解釘u)  B=(阻尼d, 撕裂t, 無背景場遮罩, 0)
 const AUX_FS=COMMON+`
 uniform sampler2D A; uniform sampler2D B;
-uniform vec2 bc; uniform float br; uniform int mode; uniform float bs; uniform float dtf; uniform float bdt;
+uniform vec2 bc; uniform float br; uniform int mode; uniform float bs; uniform float dtf; uniform float bdt; uniform float bcap;
 uniform float tauQ,tauU,tauD,tauW,tauT;
 layout(location=0) out vec4 oA; layout(location=1) out vec4 oB;
 void main(){
@@ -209,7 +209,7 @@ void main(){
     else if(mode==7) a.w=max(a.w,inside);
     else if(mode==8) b.x=max(b.x,inside);
     else if(mode==9) b.y=max(b.y,inside);
-    else if(mode==10) a.x=min(1.,a.x+bs*f*bdt);
+    else if(mode==10) a.x=max(a.x,min(bcap,a.x+bs*f*bdt));
     else if(mode==11) a.x=max(0.,a.x-2.*bs*f*bdt);
     else if(mode==12) b.z=min(1.,b.z+bs*f*bdt);
     else if(mode==13) b.z=max(0.,b.z-bs*f*bdt);
@@ -235,7 +235,7 @@ void main(){
   vec2 lap=(rot(at(c+ivec2(1,0)).xy,g0.x)+rot(at(c-ivec2(1,0)).xy,-gx.x)+rot(at(c+ivec2(0,1)).xy,g0.y)+rot(at(c-ivec2(0,1)).xy,-gy.y)-4.*psi)/(dx*dx);
   vec4 a=texelFetch(A,c,0), b=texelFetch(B,c,0);
   vec2 mw=texelFetch(M,c,0).rg; float rho=mw.x;
-  float r0=mix(rho0,wd,b.z)*(1.-0.9*clamp(a.x,0.,1.)); // b.z＝無背景場遮罩（背景場筆刷）
+  float r0=mix(rho0,wd,b.z)-max(a.x,0.); // b.z＝無背景場遮罩（背景場筆刷）；a.x＝空間傷痕深度：從背景 ρ₀ 扣掉，深過 ρ₀ 處場歸零
   r0=mix(r0,-melt,max(a.z,b.y));
   float le=lam*(1.-a.w);
   float ge=gam+dampK*b.x;
@@ -278,7 +278,7 @@ const FACE_FS=COMMON+`
 uniform sampler2D S; uniform sampler2D Ga; uniform float dx,Lc;
 uniform sampler2D A; uniform sampler2D B; uniform sampler2D M; uniform float rho0,wd,melt,lam,g;
 // 核能量看的是靜態有效背景 ρ_eff＝ρ₀(x)−λρ/g（硬場極限：波、伯努利、W 造成的 |ψ|² 起伏 ∝1/g_真，可忽略）
-float reff(ivec2 c){ c=((c%N)+N)%N; vec4 a=texelFetch(A,c,0), b=texelFetch(B,c,0); float r0=mix(rho0,wd,b.z)*(1.-0.9*clamp(a.x,0.,1.)); r0=mix(r0,-melt,max(a.z,b.y)); return max(0.,r0-lam*(1.-a.w)*texelFetch(M,c,0).r/g); }
+float reff(ivec2 c){ c=((c%N)+N)%N; vec4 a=texelFetch(A,c,0), b=texelFetch(B,c,0); float r0=mix(rho0,wd,b.z)-max(a.x,0.); r0=mix(r0,-melt,max(a.z,b.y)); return max(0.,r0-lam*(1.-a.w)*texelFetch(M,c,0).r/g); }
 out vec4 o;
 vec2 ps(ivec2 c){ c=((c%N)+N)%N; return texelFetch(S,c,0).xy; }
 vec2 gat(ivec2 c){ c=((c%N)+N)%N; return texelFetch(Ga,c,0).xy; }
@@ -352,7 +352,7 @@ void main(){
       col+=vec3(0.9,0.7,0.3)*0.5*clamp(s2/ref-1.05,0.,1.);
     }
     if((flags&8)!=0 && mix(rho0,wd,b.z)>0.){
-      float r0=mix(rho0,wd,b.z)*(1.-0.9*clamp(a.x,0.,1.)); r0=mix(r0,-melt,max(a.z,b.y));
+      float r0=mix(rho0,wd,b.z)-max(a.x,0.); r0=mix(r0,-melt,max(a.z,b.y));
       float ex=max(0.,r0-lam*rho/g-wt/g);
       float def=clamp((ex-s2)/max(ex,1e-3),0.,1.);
       col=mix(col,vec3(0.45,0.10,0.58),smoothstep(0.35,0.85,def)*clamp(ex/ref,0.,1.)*0.9);
@@ -470,7 +470,7 @@ class GLEngine{
     gl.useProgram(p); gl.bindVertexArray(this.vao); gl.bindFramebuffer(gl.FRAMEBUFFER,this.fAB[nx]); gl.viewport(0,0,this.N,this.N);
     this.bt(0,this.A[this.acur]); this.bt(1,this.B[this.acur]); this.u1i(p,'A',0); this.u1i(p,'B',1); this.u1i(p,'N',this.N);
     gl.uniform2f(this.loc(p,'bc'),br.x,br.y); this.u1f(p,'br',br.r); this.u1i(p,'mode',br.mode); this.u1f(p,'bs',br.s);
-    this.u1f(p,'dtf',br.dtf); this.u1f(p,'bdt',br.bdt);
+    this.u1f(p,'dtf',br.dtf); this.u1f(p,'bdt',br.bdt); this.u1f(p,'bcap',br.cap||1);
     for(const k of ['tauQ','tauU','tauD','tauW','tauT']) this.u1f(p,k,P[k]);
     gl.drawArrays(gl.TRIANGLES,0,3); this.acur=nx;
   }
@@ -570,7 +570,7 @@ class CPUEngine{
         case 3: if(f>0) A[k+1]=clamp(Math.max(A[k+1],br.s*f),-4,4); break;
         case 4: if(f>0) A[k+1]=clamp(Math.min(A[k+1],-br.s*f),-4,4); break;
         case 6: A[k+2]=1; break; case 7: A[k+3]=1; break; case 8: B[k]=1; break; case 9: B[k+1]=1; break;
-        case 10: A[k]=Math.min(1,A[k]+br.s*f*bd); break;
+        case 10: A[k]=Math.max(A[k],Math.min(br.cap||1,A[k]+br.s*f*bd)); break;
         case 11: A[k]=Math.max(0,A[k]-2*br.s*f*bd); break;
         case 12: B[k+2]=Math.min(1,B[k+2]+br.s*f*bd); break;
         case 13: B[k+2]=Math.max(0,B[k+2]-br.s*f*bd); break;
@@ -592,7 +592,7 @@ class CPUEngine{
           const rt=(n,A)=>{ const cs=Math.cos(A),sn=Math.sin(A); return [S[n*4]*cs-S[n*4+1]*sn,S[n*4]*sn+S[n*4+1]*cs]; };
           const e1=rt(jr+ip,a0x), e2=rt(jr+im,-amx), e3=rt(jp+i,a0y), e4=rt(jm+i,-amy);
           const lr=(e1[0]+e2[0]+e3[0]+e4[0]-4*pr)/dx2, li=(e1[1]+e2[1]+e3[1]+e4[1]-4*pq)/dx2;
-          let r0=(U.rho0+(U.wd-U.rho0)*B[k+2])*(1-0.9*Math.min(1,A[k])); const mt=Math.max(A[k+2],B[k+1]); r0=r0+(-U.melt-r0)*mt;
+          let r0=(U.rho0+(U.wd-U.rho0)*B[k+2])-Math.max(0,A[k]); const mt=Math.max(A[k+2],B[k+1]); r0=r0+(-U.melt-r0)*mt;
           const le=U.lam*(1-A[k+3]), ge=U.gam+U.dampK*B[k];
           const Cc=this.C, nc=0.25*(Cc[k]+Cc[k+1]+Cc[(jr+im)*4]+Cc[(jr+im)*4+1]+Cc[(jm+i)*4]+Cc[(jm+i)*4+1]+Cc[(jm+im)*4]+Cc[(jm+im)*4+1]);
           const s2=pr*pr+pq*pq, c=U.g*(s2-r0)+le*M[n2]+A[k+1]+this.Ws[n2]+U.kapF*2*Math.PI*U.Lc*nc;
@@ -639,7 +639,7 @@ class CPUEngine{
         else {
           if(V.flags&2){ const q=clamp(s2/V.ref,0,1.5); r+=0.03*q; g+=0.075*q; b+=0.095*q; }
           if(V.flags&4){ const q=clamp(Math.abs(j0)/(2*V.ref)*0.9,0,1.2), e=0.5*clamp(s2/V.ref-1.05,0,1); r+=1.0*q+0.9*e; g+=0.78*q+0.7*e; b+=0.30*q+0.3*e; }
-          if((V.flags&8)&&V.rho0+(V.wd-V.rho0)*B[k+2]>0){ let r0=(V.rho0+(V.wd-V.rho0)*B[k+2])*(1-0.9*Math.min(1,A[k])); r0=r0+(-V.melt-r0)*Math.max(A[k+2],B[k+1]);
+          if((V.flags&8)&&V.rho0+(V.wd-V.rho0)*B[k+2]>0){ let r0=(V.rho0+(V.wd-V.rho0)*B[k+2])-Math.max(0,A[k]); r0=r0+(-V.melt-r0)*Math.max(A[k+2],B[k+1]);
             const ex=Math.max(0,r0-V.lam*M[n]/V.g-(A[k+1]+this.Ws[n])/V.g), def=clamp((ex-s2)/Math.max(ex,1e-3),0,1), q=smooth(0.35,0.85,def)*clamp(ex/V.ref,0,1)*0.9;
             r=r*(1-q)+0.45*q; g=g*(1-q)+0.10*q; b=b*(1-q)+0.58*q; }
         }
@@ -878,7 +878,7 @@ function diagnose(S,A,B,C,Ga){
   const ix=(i,j)=>(((j%N)+N)%N)*N+((i%N)+N)%N;
   let Q=0,E=0,Ecore=0,Np=0,Nm=0;
   const s2=new Float32Array(N*N), th=new Float32Array(N*N), r0m=new Float32Array(N*N);
-  for(let n=0;n<N*N;n++){ const re=S[n*4],im=S[n*4+1]; s2[n]=re*re+im*im; th[n]=Math.atan2(im,re); r0m[n]=(P.rho0+(wd-P.rho0)*B[n*4+2])*(1-0.9*Math.min(1,A[n*4])); }
+  for(let n=0;n<N*N;n++){ const re=S[n*4],im=S[n*4+1]; s2[n]=re*re+im*im; th[n]=Math.atan2(im,re); r0m[n]=(P.rho0+(wd-P.rho0)*B[n*4+2])-Math.max(0,A[n*4]); }
   const RF=reffArr(A,B,matter);
   // 能量：H＝|π|²＋|Dψ|²＋(g/2)(|ψ|²−ρ₀)²＋(λρ＋W＋κ)|ψ|²，κ＝2πLc·n（雲的核能量），扣掉各處真空能
   for(let j=0;j<N;j++){ const jp=((j+1)%N)*N, jr=j*N, jm=((j-1+N)%N)*N;
@@ -1063,7 +1063,7 @@ function clPairOff(step){ // 湮滅：(1) 相距小於半格（加上本幀兩�
   for(const k of ['x','y','q','gx','gy']) cl[k]=cl[k].filter((_,m)=>!dead[m]);
   return dead;
 }
-function reffArr(A,B,M){ const N=P.N,o=new Float32Array(N*N); for(let n=0;n<N*N;n++){ const k=n*4; let r0=(P.rho0+(WORLD.wd-P.rho0)*B[k+2])*(1-0.9*Math.min(1,Math.max(0,A[k])));
+function reffArr(A,B,M){ const N=P.N,o=new Float32Array(N*N); for(let n=0;n<N*N;n++){ const k=n*4; let r0=(P.rho0+(WORLD.wd-P.rho0)*B[k+2])-Math.max(0,A[k]);
   r0=r0+(-P.melt-r0)*Math.max(A[k+2],B[k+1]); o[n]=Math.max(0,r0-P.lam*(1-A[k+3])*M[n]/P.g); } return o; }
 function cloudIn(b,x,y,R){ // 區域內的 +／− 個數
   if(b) return b.cloud?{p:b.cloud.p,m:b.cloud.m}:{p:0,m:0};
@@ -1202,7 +1202,7 @@ const TOOLOPTS={
   cond:{params:['condOmega','condR'],hint:'場景佈置（不扣息孢）：按住刷出定頻魔素。'},
   pair:{params:['pairGap'],hint:'場景佈置：點一下放入一正一反兩個暗魔素（必須成對）。'},
   tear:{params:['tearR'],hint:'場景佈置：按住在局部快速撕裂，暗魔素依物理自然生成。'},
-  scar:{seg:['scarMode',[['draw','畫'],['erase','擦']]],params:['scarW'],hint:'場景佈置：畫出空間傷痕（暗魔素釘點）；四律工具不能建立或消除傷痕。'}
+  scar:{seg:['scarMode',[['draw','畫'],['erase','擦']]],params:['scarW','scarD'],hint:'場景佈置：畫出空間傷痕。傷痕是空間本身的缺損，從當地背景 ρ₀ 扣掉「深度」：淺於背景時是暗魔素釘點；深過背景時場在那裡歸零，暗魔素只能留淨繞數（渦線的錨點）。沒有背景場的地方畫傷痕沒有作用。四律工具不能建立或消除傷痕。'}
 };
 const PARAM={
   newSize:{l:'大小',min:3,max:24,step:0.5,c:'len'}, newDensity:{l:'密度',min:0.2,max:10,step:0.1,c:'dens'},
@@ -1212,7 +1212,7 @@ const PARAM={
   suD:{l:'殼深',min:0.5,max:5,step:0.1}, suWall:{l:'槽壁強度',min:0.5,max:5,step:0.1}, suRamp:{l:'升降時間',min:2,max:100,step:1,c:'time'}, suTip:{l:'鋪槽速度',min:0.05,max:1,step:0.05,c:'vel'}, suMove:{l:'搬運速度',min:0.01,max:0.5,step:0.01,c:'vel'}, suChW:{l:'槽寬',min:1.5,max:6,step:0.5,c:'len'},
   condOmega:{l:'頻率',min:0.2,max:3,step:0.05,c:'hz'}, condR:{l:'半徑',min:2,max:25,step:0.5,c:'len'},
   mu0:{l:'遷移率 μ',min:0.002,max:0.2,step:0.002}, Fstar:{l:'釘點強度',min:0,max:40,step:0.5}, blurS:{l:'平滑 σ',min:0.4,max:4,step:0.1,c:'len'},
-  bgR:{l:'半徑',min:2,max:30,step:0.5,c:'len'}, pairGap:{l:'間距',min:2,max:20,step:0.5,c:'len'}, tearR:{l:'半徑',min:3,max:30,step:0.5,c:'len'}, scarW:{l:'粗細',min:0.5,max:5,step:0.1,c:'len'},
+  bgR:{l:'半徑',min:2,max:30,step:0.5,c:'len'}, pairGap:{l:'間距',min:2,max:20,step:0.5,c:'len'}, tearR:{l:'半徑',min:3,max:30,step:0.5,c:'len'}, scarD:{l:'深度',min:0.2,max:3,step:0.1}, scarW:{l:'粗細',min:0.5,max:5,step:0.1,c:'len'},
   rho0:{l:'背景 ρ₀',min:-1,max:2,step:0.05}, g:{l:'自作用 g',min:0.2,max:3,step:0.05}, lam:{l:'耦合 λ',min:0,max:2,step:0.05},
   gamma:{l:'環境耗散 γ',min:0,max:0.5,step:0.005,c:'rate'}, noise:{l:'原生雜訊 η',min:0,max:0.05,step:0.001},
   gravSI:{l:'重力',min:0,max:20,step:0.1,c:'si',u:'m/s²',on:syncGrav}, timeRate:{l:'時間倍率',min:0.05,max:2,step:0.05,c:'si',u:'×'},
@@ -1374,7 +1374,7 @@ function undo(){ if(!undoStack.length) return toast('沒有可復原的動作');
 function redo(){ if(!redoStack.length) return toast('沒有可重做的動作'); undoStack.push(snapshot()); restore(redoStack.pop()); }
 function saveScene(){
   const A=eng.readA(), scars=[]; for(let n=0;n<P.N*P.N;n++) if(A[n*4]>0.01) scars.push([n,+A[n*4].toFixed(3)]);
-  const data={app:'lightbud-magic-sim',version:2,N:P.N,dx:P.dx,params:P,unit:UNIT,layers:LAYERS,showMagic,gravOn,bodies:bodies.map(serializeBody),scars};
+  const data={app:'lightbud-magic-sim',version:3,N:P.N,dx:P.dx,params:P,unit:UNIT,layers:LAYERS,showMagic,gravOn,bodies:bodies.map(serializeBody),scars};
   const blob=new Blob([JSON.stringify(data)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='魔素模擬器場景.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 function loadSceneData(data){
@@ -1383,7 +1383,7 @@ function loadSceneData(data){
   showMagic=data.showMagic!==false; gravOn=data.gravOn!==false;
   bodies=(data.bodies||[]).map(makeBody);
   const [A,B]=emptyAux(), N0=data.N||P.N;
-  for(const [n,v] of (data.scars||[])){ const i=n%N0,j=(n-i)/N0,ii=Math.floor(i*P.N/N0),jj=Math.floor(j*P.N/N0); if(ii<P.N&&jj<P.N){ const k=(jj*P.N+ii)*4; A[k]=Math.max(A[k],v); } }
+  for(const [n,v] of (data.scars||[])){ const i=n%N0,j=(n-i)/N0,ii=Math.floor(i*P.N/N0),jj=Math.floor(j*P.N/N0); if(ii<P.N&&jj<P.N){ const k=(jj*P.N+ii)*4; A[k]=Math.max(A[k],(data.version>=3?1:0.9)*v); } } // v3 起傷痕值＝深度；舊檔是「壓低比例」
   eng.upload(vacuumState(P.rho0,0.01),A,B); simT=0; settleT=3; quench=null; refillSpore(); undoStack=[]; redoStack=[]; selected=null; syncAll(); toast('已讀入場景（場本身從背景真空重新開始）');
 }
 
@@ -1468,7 +1468,7 @@ function brushFor(dtf){
   const cx=ptr.x/dx, cy=ptr.y/dx, live=dtf>0;
   if(tool==='tear'){ br={...br,x:cx,y:cy,r:P.tearR/dx,mode:9}; }
   else if(tool==='bg'){ br={...br,x:cx,y:cy,r:P.bgR/dx,mode:P.bgMode==='off'?12:13,s:1.5}; }
-  else if(tool==='scar'){ br={...br,x:cx,y:cy,r:P.scarW/dx,mode:P.scarMode==='draw'?10:11,s:1.5}; }
+  else if(tool==='scar'){ br={...br,x:cx,y:cy,r:P.scarW/dx,mode:P.scarMode==='draw'?10:11,s:1.5,cap:P.scarD}; }
   else if(tool==='cond'){ const amp=Math.sqrt(Math.max(0,P.rho0)+P.condOmega**2/P.g); eng.edit({mode:1,x1:cx,y1:cy,r:P.condR/dx,amp,omega:P.condOmega}); }
   else if(spore.on && live && !spore.empty){
     if(tool==='kong'){ drive={on:1,x:cx,y:cy,R:P.drvR/dx,amp:P.drvAmp}; }
