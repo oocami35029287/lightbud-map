@@ -38,13 +38,29 @@ button.xbtn{padding:2px 8px;font-size:13px;line-height:1.2;border-radius:7px;bac
 #menu,#scenemenu{right:10px;bottom:calc(58px + env(safe-area-inset-bottom));padding:6px;display:none;flex-direction:column;gap:6px;min-width:160px;max-width:calc(100vw - 16px);max-height:calc(100vh - 130px);overflow:auto;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 #menu.show,#scenemenu.show{display:flex}
 #scenemenu{right:auto;left:50%;transform:translateX(-50%)}
-#toolopts{left:94px;bottom:calc(58px + env(safe-area-inset-bottom));padding:8px 10px;width:min(310px,calc(100vw - 320px));max-height:calc(100vh - 140px);overflow-y:auto;display:none;z-index:25}
+#toolopts{left:50%;transform:translateX(-50%);bottom:calc(56px + env(safe-area-inset-bottom));padding:6px 10px;width:min(540px,calc(100vw - 180px));max-height:calc(46vh);overflow-y:auto;display:none;z-index:25;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #toolopts.show{display:block}
 #toolopts.hideByFormula,#toolopts.hideByFlyout{display:none!important}
-#toolopts.mini>:not(h3){display:none}
-#toolopts h3{cursor:pointer;user-select:none}
-#toolopts.mini h3{margin:0}
-#toolopts h3,#objpanel h3,#settings h3,#formula h3{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#toolopts .tbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#toolopts .tbar .tname{font-size:12.5px;font-weight:650;color:#cfe7df;white-space:nowrap}
+#toolopts .tbar .thint{font-size:11.5px;color:var(--muted);flex:1 1 140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toolopts .tdetail{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+#toolopts.mini .tdetail{display:none}
+#toolopts h3,#objpanel h3,#settings h3,#formula h3,#guide h3{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#demobar{left:50%;transform:translateX(-50%);top:calc(62px + env(safe-area-inset-top));padding:5px 8px;display:none;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;max-width:min(760px,calc(100vw - 300px));z-index:24;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#demobar.show{display:flex}
+#demobar .dtag{font-size:12px;color:var(--warn);font-weight:650;white-space:nowrap;padding:0 4px}
+#demobar button{padding:4px 9px;font-size:12.5px}
+#guide{left:50%;top:50%;transform:translate(-50%,-50%);width:min(720px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow-y:auto;padding:14px 16px;display:none;z-index:55;box-shadow:0 14px 40px rgba(0,0,0,.65)}
+#guide.show{display:block}
+#guide .ggrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+#guide .gcard{background:#12171e;border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+#guide .gcard h4{margin:0;font-size:14px;display:flex;align-items:center;gap:6px}
+#guide .gcard .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex-shrink:0}
+#guide .gcard p{margin:0;font-size:12.5px;color:#cfd6e0;line-height:1.45}
+#guide .gcard .ghow{font-size:11.5px;color:var(--muted)}
+#guide .gcard .gact{display:flex;gap:6px;margin-top:auto;padding-top:4px}
+#guide .gfoot{margin-top:10px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
 .row{display:grid;grid-template-columns:5.6em 1fr 5em;gap:6px;align-items:center;margin:5px 0}
 .row label{font-size:12px;color:var(--muted)}
 .row output{font-variant-numeric:tabular-nums;font-size:12px;text-align:right}
@@ -81,15 +97,20 @@ body.sheet-open #toolbar,body.sheet-open #toolopts{pointer-events:none;opacity:.
   #hud{right:8px;top:calc(8px + env(safe-area-inset-top));width:150px;padding:6px 8px;max-height:46vh;z-index:35}
   #hud:not(.collapsed){width:min(238px,calc(100vw - 16px));box-shadow:0 8px 24px rgba(0,0,0,.5)}
   #hud.collapsed #rhoRow{display:none}
+  #demobar{left:8px;right:8px;transform:none;top:calc(58px + env(safe-area-inset-top));max-width:none;padding:4px 6px;gap:4px}
+  #demobar .dtag{display:none}
+  #demobar button{padding:4px 7px;font-size:11.5px}
   #bottombar{left:8px;right:8px;transform:none;width:auto;max-width:none;justify-content:space-between;gap:3px;padding:4px 5px}
   #bottombar button{padding:6px 5px;font-size:12px;flex:1 1 auto;text-align:center;min-width:0}
   #toolbar{left:auto;right:8px;top:auto;bottom:calc(52px + env(safe-area-inset-bottom));flex-direction:row;padding:4px 5px;gap:4px}
   #toolbar>button{width:auto;min-width:58px;padding:5px 8px;font-size:12.5px}
   #flyout{left:8px;right:8px;top:auto;bottom:calc(106px + env(safe-area-inset-bottom));max-width:none}
-  #toolopts{left:8px;right:8px;width:auto;max-width:none;bottom:calc(106px + env(safe-area-inset-bottom));max-height:36vh}
+  #toolopts{left:8px;right:8px;transform:none;width:auto;max-width:none;bottom:calc(106px + env(safe-area-inset-bottom));max-height:36vh}
+  #toolopts .tbar .thint{display:none}
   #objpanel{left:8px!important;right:8px!important;top:auto!important;bottom:calc(106px + env(safe-area-inset-bottom))!important;width:auto;max-height:40vh}
   #formula,#settings{left:8px;right:8px;top:auto;bottom:calc(52px + env(safe-area-inset-bottom));width:auto;max-width:none;max-height:62vh}
   #formula .eq{font-size:13.5px}
+  #guide .ggrid{grid-template-columns:1fr}
   #scenemenu,#menu{bottom:calc(106px + env(safe-area-inset-bottom));right:8px;left:auto;transform:none;min-width:170px}
   #toast{top:calc(54px + env(safe-area-inset-top));font-size:12px}
 }
@@ -106,10 +127,11 @@ body.sheet-open #toolbar,body.sheet-open #toolopts{pointer-events:none;opacity:.
 </div>
 
 <div id="titlebar" class="float">
-  <h1>光芽之夢<small>魔素模擬器 v0.6.0</small></h1>
+  <h1>光芽之夢<small>魔素模擬器 v0.6.1</small></h1>
   <p>即使世界早已荒蕪，那些未曾被聽見的願望，仍會在某個角落，悄悄長出微光。</p>
 </div>
 
+<div id="demobar" class="float"></div>
 <div id="toolbar" class="float"></div>
 <div id="flyout" class="float"></div>
 <div id="toolopts" class="float"></div>
@@ -117,7 +139,7 @@ body.sheet-open #toolbar,body.sheet-open #toolopts{pointer-events:none;opacity:.
 
 <div id="hud" class="float">
   <div class="hd" id="hudHd"><b>讀數</b><span id="hudToggle">收合</span></div>
-  <div class="bar" title="息孢能量"><i id="sporeBar" style="width:100%"></i></div>
+  <div class="bar" title="息孢群平均餘能"><i id="sporeBar" style="width:100%"></i></div>
   <div id="rhoRow"></div>
   <div class="grid" id="hudGrid"></div>
 </div>
@@ -126,6 +148,7 @@ body.sheet-open #toolbar,body.sheet-open #toolopts{pointer-events:none;opacity:.
   <button id="bPlay" class="on">暫停</button>
   <button id="bReset">重設</button>
   <button id="bScene">場景</button>
+  <button id="bGuide">四律導覽</button>
   <button id="bGrav" class="on">重力</button>
   <button id="bMagic" class="on">魔素</button>
   <button id="bUndo">復原</button>
@@ -135,6 +158,7 @@ body.sheet-open #toolbar,body.sheet-open #toolopts{pointer-events:none;opacity:.
 <div id="scenemenu" class="float"></div>
 <div id="menu" class="float"></div>
 <input id="fileIn" type="file" accept="application/json" hidden>
+<div id="guide" class="float"></div>
 <div id="formula" class="float"></div>
 <div id="settings" class="float"></div>
 <div id="toast" class="float"></div>
@@ -151,12 +175,12 @@ const P = {
   g:1.0, rho0:1.0, lam:0.2, gamma:0.01, noise:0.0,
   cloudOn:true, kapF:0, mu0:0.02, D0:1e-4, xiT:1e-9, cLat:0.47, Fstar:8, blurS:1.2, dtc:0.1, vcap:0.9,
   melt:0.6, dampK:0.8, tauQ:60, huiMode:'purify', huiLink:true, tauU:6, tauD:6, tauV:3.5, tauT:1.5,
-  gravSI:9.8, timeRate:1.0, grav:0.0196, airDrag:0.001,
-  sporeE:3600, sporeQ:2400, loss:0.2, maintV:0.012,
-  kongMode:'calm', drvAmp:0.90, drvOmega:1.15, drvR:2.2,
+  gravSI:9.8, timeRate:0.25, grav:0.0196, airDrag:0.001,
+  sporeE:24000, sporeQ:18000, loss:0.2, maintV:0.004,
+  kongMode:'calm', drvAmp:0.75, drvOmega:1.15, drvR:2.2,
   gouMode:'guide', gouS:1.35, gouR:2.7, gouKeep:true,
   huiR:7,
-  suAmp:1.25, suOmega:1.10, suR:2.2,
+  suAmp:0.80, suOmega:1.18, suR:2.2,
   arrMode:'barrier', arrV:1.2, arrR:6.0, arrE:240,
   condOmega:1.0, condR:8,
   pairGap:6, bgMode:'off', bgR:8, scarD:0.9,
@@ -1921,64 +1945,67 @@ let fps=0,fpsN=0,fpsT=performance.now();
 function vacuumState(r0,noise){ const N=P.N,S=new Float32Array(N*N*4),a=r0>0?Math.sqrt(r0):0; for(let n=0;n<N*N;n++){ S[n*4]=a+(noise||0)*(Math.random()-0.5); S[n*4+1]=(noise||0)*(Math.random()-0.5); } return S; }
 function emptyAux(){ return [new Float32Array(P.N*P.N*4),new Float32Array(P.N*P.N*4)]; }
 function slab(x,y,w,h,dens,mat){ return makeBody({kind:'terrain',shape:{type:'poly',verts:[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]},x,y,density:dens||1.6,mat:mat||undefined,fixed:true,fric:0.8}); }
-function groundBodies(){ const Lw=L(); return [slab(Lw/2,4,Lw,8), slab(1.5,Lw/2,3,Lw), slab(Lw-1.5,Lw/2,3,Lw)]; }
+function groundBodies(){ const Lw=L(); return [slab(Lw/2,4,Lw,8,0.85), slab(1.5,Lw/2,3,Lw,0.85), slab(Lw-1.5,Lw/2,3,Lw,0.85)]; }
 function scarLine(A,x1,y1,x2,y2,w){ const N=P.N,dx=P.dx; for(let j=0;j<N;j++) for(let i=0;i<N;i++){ const px=(i+0.5)*dx,py=(j+0.5)*dx;
   const ex=x2-x1,ey=y2-y1,t=clamp(((px-x1)*ex+(py-y1)*ey)/(ex*ex+ey*ey),0,1),d=Math.hypot(px-x1-t*ex,py-y1-t*ey); if(d<w) A[(j*N+i)*4]=Math.max(A[(j*N+i)*4],1-smooth(w*0.5,w,d)); } }
 const SCENES={
-  sandbox:{name:'四律沙盒', note:'石、木（預設含 1 對暗魔素可供遠端淨化）、鐵各一塊，搭配 1 顆可點選的實體息孢。所有魔素皆由息孢或法陣發出；用構相拖出導波管／盾，再用塑相、空相、迴相遠端施展！',
+  sandbox:{name:'四律沙盒', note:'自由實驗場：點左側「四律」任一工具，在畫布按住拖曳即可直接放出實體息孢並運作！點「四律導覽」看白話教學。',
     build(){ riftReset(false,false); P.lam=LAM0; P.gamma=0.01; settleT=2.2; const Lw=L();
       bodies=[...groundBodies(),
         makeBody({kind:'box',size:8,x:Lw*0.32,y:12.2,density:1.5,mat:'stone'}),
         makeBody({kind:'box',size:8,x:Lw*0.52,y:12.2,density:0.6,mat:'wood'}),
         makeBody({kind:'box',size:5,x:Lw*0.72,y:10.6,density:7.87,mat:'iron'})];
       return {S:vacuumState(P.rho0,0.005),aux:emptyAux(), after:()=>{
-        // 木塊預放 1 對暗魔素供立刻測試遠端迴相淨化
-        placePair(Lw*0.52-1.4, 12.2, Lw*0.52+1.4, 12.2);
-        addSpore({x:Lw*0.16, y:24, tx:Lw*0.52, ty:12.2, law:'hui', mode:'purify', on:false});
+        placePair(Lw*0.52-2.0, 12.2, Lw*0.52+2.0, 12.2);
+        addSpore({x:Lw*0.20, y:26, tx:Lw*0.52, ty:12.2, law:'hui', mode:'purify', on:false});
       }}; } },
   demo_lift:{name:'示範：導波管轉彎撐石塊',
-    note:'左側息孢 #1 用構相（−V 導波管）從地面穿過土石繞到 40 cm 石塊正下方並折轉 90° 向上；息孢 #2 用塑相朝管口射入定向波束，波沿導波管轉彎從正下方把石塊穩穩撐起來！（點選任一息孢可開關或改方向）',
-    build(){ riftReset(false,false); P.rho0=1.0; P.lam=LAM0; P.gamma=0.006; settleT=0; const Lw=L();
-      bodies=[...groundBodies(),
-        makeBody({kind:'box',size:8,x:52,y:12.2,density:1.5,mat:'stone'}),
-        makeBody({kind:'box',size:6,x:76,y:11.2,density:0.6,mat:'wood'})];
+    note:'左右對稱「構相 −V 導波管」穿過土石地面折轉至石塊底部兩角，配合管內「塑相波束」從遠處穩穩將 40 cm 石塊垂直托起懸浮！按上方鈕放鉛牆可立即截斷導波管。',
+    build(){ riftReset(false,false); P.rho0=1.0; P.lam=LAM0; P.gamma=0.012; settleT=0;
+      const st=makeBody({kind:'box',size:8,x:52,y:12.2,density:1.15,mat:'stone'}); st.tag='lift_stone'; st.y0=st.y;
+      bodies=[...groundBodies(), st];
       return {S:vacuumState(P.rho0,0.002),aux:emptyAux(), after:()=>{
-        addSpore({x:34, y:11.5, law:'gou', mode:'guide', V0:1.42, r:2.7, on:true,
-          path:[[34,11.5],[36,6.2],[40,4.8],[48,4.8],[52.2,5.0],[52.2,7.4],[52.2,9.8]]});
-        addSpore({x:35, y:10.0, tx:39, ty:5.0, law:'su', mode:'beam', amp:1.18, omega:1.05, r:2.0, on:true});
+        // 左右完全對稱 −V 導波管（塑相息孢置於 −V 管內：厚場零撕裂、零暗魔素、20 秒續航）
+        addSpore({x:20, y:14.0, law:'gou', mode:'guide', V0:1.35, r:2.5, on:true,
+          path:[[20,14.0],[24,7.8],[31,4.8],[44,4.8],[49.0,5.6],[49.0,9.6]]});
+        addSpore({x:24, y:7.8, tx:31, ty:4.8, law:'su', mode:'beam', amp:0.92, omega:1.05, r:2.0, on:true});
+        addSpore({x:84, y:14.0, law:'gou', mode:'guide', V0:1.35, r:2.5, on:true,
+          path:[[84,14.0],[80,7.8],[73,4.8],[60,4.8],[55.0,5.6],[55.0,9.6]]});
+        addSpore({x:80, y:7.8, tx:73, ty:4.8, law:'su', mode:'beam', amp:0.92, omega:1.05, r:2.0, on:true});
       }}; } },
   demo_shield:{name:'示範：構相盾擋波＋空相平波', grav:false,
-    note:'上排：左息孢射出塑相波束，中息孢伸出「構相魔素盾（排場壁）」將波反彈擋住、保護右方木塊（點選中息孢關閉盾即可看到木塊被吹飛）。下排：左方亂波震盪石塊，右方「空相平波息孢」遠端平息波動穩住石塊！',
-    build(){ riftReset(false,false); P.rho0=1.0; P.lam=LAM0; P.gamma=0.006; settleT=0;
-      bodies=[...groundBodies(),
-        makeBody({kind:'box',size:5,x:54,y:68,density:0.4,mat:'wood'}),
-        makeBody({kind:'box',size:7,x:50,y:30,density:1.5,mat:'stone'})];
+    note:'上排：左側導波管與塑相波束射向木塊，中央「構相魔素盾」截斷導波管並全反射擋波（按上方鈕關盾即可看導波管貫通把木塊轟飛！）。下排：右側「空相平波息孢」遠端壓平亂波穩住石塊！',
+    build(){ riftReset(false,false); P.rho0=1.0; P.lam=LAM0; P.gamma=0.015; settleT=0;
+      const wd=makeBody({kind:'box',size:7,x:56,y:68,density:0.45,mat:'wood'}); wd.tag='shield_wood'; wd.x0=wd.x;
+      const st=makeBody({kind:'box',size:7,x:50,y:28,density:1.5,mat:'stone'}); st.tag='calm_stone'; st.x0=st.x;
+      bodies=[...groundBodies(), wd, st];
       const S=vacuumState(P.rho0,0.002), N=P.N, dx=P.dx;
-      // 下排初始注入一片亂流波動讓石塊劇烈震盪
       for(let j=0;j<N;j++) for(let i=0;i<N;i++){
-        const x=(i+0.5)*dx, y=(j+0.5)*dx, d=Math.hypot(x-50,y-30);
-        if(d<16){ const f=0.55*Math.exp(-d*d/120), k=(j*N+i)*4; S[k]+=f*Math.cos(0.7*x+0.5*y); S[k+1]+=f*Math.sin(0.6*x-0.8*y); S[k+2]+=1.1*f*Math.sin(0.9*x); S[k+3]-=1.1*f*Math.cos(0.8*y); }
+        const x=(i+0.5)*dx, y=(j+0.5)*dx, d=Math.hypot(x-50,y-28);
+        if(d<15){ const f=0.45*Math.exp(-d*d/110), k=(j*N+i)*4; S[k]+=f*Math.cos(0.7*x+0.5*y); S[k+1]+=f*Math.sin(0.6*x-0.8*y); S[k+2]+=0.9*f*Math.sin(0.9*x); S[k+3]-=0.9*f*Math.cos(0.8*y); }
       }
       return {S, aux:emptyAux(), after:()=>{
-        // 上排：塑相攻擊息孢 + 構相魔素盾息孢（排場壁 Δρ₀＜0，截止頻率 ω_c≈1.31 ＞ 1.15，可同時反彈波束並阻擋遠端迴相／空相光束）
-        addSpore({x:34, y:68, tx:54, ty:68, law:'su', mode:'beam', amp:0.85, omega:1.15, r:2.2, on:true});
-        addSpore({x:45, y:56, law:'gou', mode:'barrier', V0:1.65, r:3.2, on:true,
-          path:[[45,56],[45,62],[45,68],[45,74],[45,80]]});
-        // 下排：持續攪波息孢 + 右側空相平波穩相息孢
-        addSpore({x:24, y:30, tx:50, ty:30, law:'kong', mode:'wave', amp:0.95, omega:1.25, r:2.2, on:true});
-        addSpore({x:76, y:30, tx:50, ty:30, law:'kong', mode:'calm', r:7.0, on:true});
+        // 上排：先建構相魔素盾（x=40, V0=1.85），再建導波管與管內塑相息孢；開盾時導波管於盾前截斷、關盾瞬間貫通至 x=51 轟飛木塊
+        addSpore({x:40, y:52, law:'gou', mode:'barrier', V0:1.85, r:2.8, on:true,
+          path:[[40,52],[40,60],[40,68],[40,76],[40,84]]});
+        addSpore({x:16, y:68, law:'gou', mode:'guide', V0:1.35, r:2.5, on:true,
+          path:[[16,68],[26,68],[34,68],[42,68],[50.5,68]]});
+        addSpore({x:26, y:68, tx:52, ty:68, law:'su', mode:'beam', amp:0.78, omega:1.05, r:2.0, on:true});
+        // 下排：零撕裂持續攪波息孢 + 右側空相平波穩相息孢
+        addSpore({x:22, y:28, tx:50, ty:28, law:'kong', mode:'wave', amp:0.45, omega:1.15, r:2.0, Emax:40000, Qmax:30000, on:true});
+        addSpore({x:78, y:28, tx:50, ty:28, law:'kong', mode:'calm', r:7.5, on:true});
       }}; } },
   demo_hui:{name:'示範：迴相遠端淨化與劣化', grav:false,
-    note:'左石塊內嵌 2 對暗魔素，左側「迴相（淨化）息孢」遠端射出交變解釘波，震鬆並讓正負暗魔素配對湮滅歸零；右木塊旁「迴相（劣化）息孢」遠端撕出新暗魔素釘入木塊！（白域或鉛牆擋在中間即無法穿過）',
-    build(){ riftReset(false,false); P.rho0=1.0; P.lam=LAM0; P.gamma=0.008; settleT=0;
-      bodies=[...groundBodies(),
-        makeBody({kind:'box',size:8,x:42,y:58,density:1.5,mat:'stone'}),
-        makeBody({kind:'box',size:8,x:64,y:34,density:0.6,mat:'wood'})];
+    note:'左上固定石塊內嵌 2 對暗魔素，「迴相淨化息孢」遠端震鬆使其配對湮滅歸零；右下固定骨塊原本乾淨，「迴相劣化息孢」遠端撕出暗魔素穩穩釘入！（按上方鈕放白域牆可阻斷兩邊）',
+    build(){ riftReset(false,false); P.rho0=1.0; P.lam=LAM0; P.gamma=0.010; settleT=0;
+      const sA=makeBody({kind:'box',size:8,x:42,y:64,density:1.5,mat:'stone',fixed:true}); sA.tag='hui_purify';
+      const sB=makeBody({kind:'box',size:9,x:62,y:32,density:1.9,mat:'bone',fixed:true}); sB.tag='hui_degrade';
+      bodies=[...groundBodies(), sA, sB];
       return {S:vacuumState(P.rho0,0.002), aux:emptyAux(), after:()=>{
-        placePair(40.4, 59.5, 43.6, 59.5);
-        placePair(40.4, 56.5, 43.6, 56.5);
-        addSpore({x:18, y:58, tx:42, ty:58, law:'hui', mode:'purify', on:true});
-        addSpore({x:86, y:34, tx:64, ty:34, law:'hui', mode:'degrade', on:true});
+        placePair(39.8, 65.5, 44.2, 65.5);
+        placePair(44.2, 62.5, 39.8, 62.5);
+        addSpore({x:18, y:64, tx:42, ty:64, law:'hui', mode:'purify', on:true});
+        addSpore({x:86, y:32, tx:62, ty:32, law:'hui', mode:'degrade', on:true});
       }}; } },
   array:{name:'封印匣與構相法陣',
     note:'左側為實體鉛封魔素匣（ρ＝11.34，截止頻率 ω_m≈1.13，內部預封 ω＝0.70 定頻魔素、零維持費常駐）；中央為預存能量固定幾何觸發法陣（符合 K4L8 方案 a，受波觸發、含關機保證金）；右下為 40 cm 石塊。',
@@ -2001,15 +2028,15 @@ const SCENES={
         addArray({x:54, y:54, r:6.0, mode:'barrier', V0:1.2, Ebuf:240, Qbuf:160, autoTrig:true});
       }}; } },
   rift:{name:'空間裂隙（艾菲拉↔白域）', grav:false,
-    note:'平面版蟲洞頸口（PRP-ALL-T5K9，C）：左側艾菲拉（ρ₀=1），右側白域（ρ₀<0）。已預設一顆對準頸口頻率 ω_k＝1.15 的空相發波息孢（點選打開即可共鳴開門），也可放暗魔素對測試炸門。',
-    build(){ riftReset(true,false); P.rho0=1.0; P.lam=LAM0; P.gamma=0.01; settleT=2.2;
+    note:'平面版蟲洞頸口（PRP-ALL-T5K9，C）：左側艾菲拉（ρ₀=1），右側白域（ρ₀<0）。按上方按鈕開啟空相共鳴息孢（ω_k＝1.15）即可共鳴開門，也可放暗魔素對測試炸門。',
+    build(){ riftReset(true,false); P.rho0=1.0; P.lam=LAM0; P.gamma=0.01; settleT=0.5;
       const N=P.N, dx=P.dx, xA=(rift.iA+1)*dx, yM=0.5*(rift.j0+rift.j1+1)*dx;
       const S=new Float32Array(N*N*4), [A,B]=emptyAux(), a=Math.sqrt(Math.max(P.rho0,0));
       for(let j=0;j<N;j++) for(let i=0;i<=rift.iA;i++){ const k=(j*N+i)*4; S[k]=a; }
       for(let j=rift.j0;j<=rift.j1;j++){ A[(j*N+rift.iA)*4]=0.35; if(rift.iA>0) A[(j*N+rift.iA-1)*4]=0.15; }
       bodies=[makeBody({kind:'box',size:6,x:xA-14,y:yM-8,density:1.5,mat:'stone'})];
       return {S,aux:[A,B], after:()=>{
-        addSpore({x:xA-7, y:yM, tx:xA, ty:yM, law:'kong', mode:'wave', amp:1.20, omega:P.riftOmega, r:2.2, on:false});
+        addSpore({x:xA-7, y:yM, tx:xA, ty:yM, law:'kong', mode:'wave', amp:0.78, omega:P.riftOmega, r:2.2, Emax:48000, Qmax:36000, on:false});
       }}; } },
   chain:{name:'多傷痕連鎖（裂潮）', grav:false,
     note:'多道古頸口傷痕陣列（PRP-ALL-T5K9，C）：每道古傷痕帶有限儲能 E_store＝2200，引爆中心傷痕觀察分支比 R（密陣 R＞1 連鎖、疏陣 R＜1 收斂，總帳嚴格守恆）。',
@@ -2018,7 +2045,7 @@ const SCENES={
 };
 function startQuench(a,b,tau){ quench={a,b,tau,t0:null}; P.rho0=a; }
 function loadScene(k){
-  currentScene=k; quench=null; settleT=0; selected=null; selectedSpore=null; drag.body=null; drag.spore=null; drag.aimSpore=null;
+  currentScene=k; demoWallOn=false; quench=null; settleT=0; selected=null; selectedSpore=null; drag.body=null; drag.spore=null; drag.aimSpore=null;
   spore.on=false; mmSel=null; mmCost=null; hui.on=false; hui.check=null;
   gravOn=SCENES[k].grav??true;
   const sc=SCENES[k].build();
@@ -2093,30 +2120,29 @@ function refillSpore(force){
 /* ================= 工具定義 ================= */
 const GROUPS=[
   {id:'obj',name:'物件',tools:[['select','選取'],['circle','圓形'],['box','方形'],['tri','三角'],['plate','板'],['gear','齒輪'],['terrain','地形'],['delete','刪除']]},
-  {id:'law',name:'四律',tools:[['spnode','放息孢'],['kong','空相'],['gou','構相'],['hui','迴相'],['su','塑相']]},
+  {id:'law',name:'四律',tools:[['kong','空相息孢'],['gou','構相息孢'],['hui','迴相息孢'],['su','塑相息孢']]},
   {id:'place',name:'佈置',tools:[['array','構相法陣'],['bg','白域無場'],['scar','空間傷痕'],['pair','暗魔素對'],['cond','定頻魔素'],['tear','撕裂']]}
 ];
 const TOOLNAME={}; GROUPS.forEach(g=>g.tools.forEach(([id,n])=>TOOLNAME[id]=[g,n]));
 const TOOLOPTS={
-  select:{hint:'點選物件或實體息孢可調屬性與開關；拖曳息孢中心可移動、拖曳箭頭尖端可即時轉向。雙指（或右鍵）平移、捏合（或滾輪）縮放。'},
-  spnode:{hint:'點一下放置一顆常駐「實體息孢」，拖曳可順手瞄準方向；點選該息孢可切換四律、開關啟動、或多顆聯手運作！'},
-  circle:{params:['newSize','newDensity'],mat:true,fixed:true,hint:'在畫面上點一下放置。'},
-  box:{params:['newSize','newDensity'],mat:true,fixed:true,hint:'在畫面上點一下放置。'},
-  tri:{params:['newSize','newDensity'],mat:true,fixed:true,hint:'在畫面上點一下放置。'},
-  gear:{params:['newSize','newDensity'],mat:true,gear:true,hint:'在畫面上點一下放置（大小是直徑，齒距固定 10 cm）。勾「裝在牆上」時軸固定、只能轉；放在另一個裝軸齒輪旁邊會自動對準咬合。之後用「選取」點齒輪可開關馬達、改轉速與扭矩。'},
-  plate:{params:['newSize','newDensity'],mat:true,fixed:true,hint:'在畫面上點一下放置（寬為大小、厚為五分之一）。磁浮用的鐵板、銅板就是這種形狀。'},
-  terrain:{hint:'按住拖出一個矩形，放開後成為固定地形。'},
-  delete:{hint:'點一下要刪除的物件、實體息孢或構相法陣。'},
-  kong:{seg:['kongMode',[['calm','遠端平波穩相'],['wave','定向定頻發波']]],params:['drvAmp','drvOmega','drvR'],hint:'空相律（由息孢遠端射出）：「遠端平波穩相」按住起點拖向目標，主動壓平目標周圍亂掉的波動使震盪實體平穩（不消暗魔素）；「定向定頻發波」射出定向相位波束（對準 ω_k＝1.15 可共鳴開裂隙、或遠端觸發法陣）。遇白域或重金屬即受阻。'},
-  gou:{seg:['gouMode',[['guide','導波管 −V（讓波轉彎）'],['barrier','魔素盾（排場壁擋波）']]],params:['gouS','gouR','tauV'],gou:true,hint:'構相律（方案二，C）：按住拖曳即可從起點息孢連續長出一條可彎曲的「導波管 −V」（引導塑相／空相／迴相波轉彎、甚至穿過土石地面鑽到石塊正下方往上頂！）或「魔素盾（排場壁 Δρ₀＜0）」（反彈擋住低於截止頻率 ω_c 的魔素波並阻擋遠端光束）。碰到白域或鐵／銅／鉛立刻截斷；勾選「留駐為場上息孢」後放手可保留，方便單手再灌塑相波進去。'},
-  hui:{seg:['huiMode',[['purify','遠端淨化'],['degrade','遠端劣化']]],params:['huiR','tauQ'],hui:true,hint:'迴相律（由息孢遠端射出，改變被釘住的繞數）：「遠端淨化」按住起點拖向帶暗魔素的物體，發射交變解釘波震鬆正負暗魔素使其配對湮滅（不會冷卻反生）；「遠端劣化」發射高剪切波束在遠處物體撕出暗魔素對並釘入侵蝕（餘額不足拒絕生成；遇白域／重金屬受阻）。'},
-  su:{params:['suAmp','suOmega','suR'],hint:'塑相律（純定向相控定頻波束，無 W 外掛）：按住起點（息孢位置）並拖曳瞄準目標方向，集中發射定向輻射壓波束推動物件；配合構相「導波管 −V」把波導到石塊正下方，即可遠端把地上石塊垂直撐起來！'},
-  array:{seg:['arrMode',[['barrier','觸發勢壘 +V'],['well','觸發勢井 −V']]],params:['arrV','arrR','arrE'],hint:'點一下放置預存能量的固定幾何開關法陣（C，符合 K4L8 方案 a）：待機僅耗極微感測功，受外來定頻魔素波觸發即撐起局域位勢 V(x)；靜默自動休眠，能量觸及關機保證金即立即歸零結算、絕不漏帳。'},
-  bg:{seg:['bgMode',[['off','塗成白域無場'],['on','恢復艾菲拉有場']]],params:['bgR'],hint:'環境設定：塗出白域無場區（ρ₀＜0），低於門檻的波與構相導波管皆無法穿過。'},
-  cond:{params:['condOmega','condR'],hint:'環境測試筆（不扣息孢）：刷出定頻魔素。'},
-  pair:{params:['pairGap'],hint:'環境測試筆：點一下放入一正一反兩個暗魔素（供測試遠端淨化）。'},
-  tear:{params:['tearR'],hint:'環境測試筆：按住在局部快速撕裂場。'},
-  scar:{seg:['scarMode',[['draw','畫'],['erase','擦']]],params:['scarW','scarD'],hint:'環境設定：畫出空間傷痕（從當地背景 ρ₀ 扣深度，淺傷痕釘暗魔素、深傷痕成無場區）。四律無法改動傷痕。'}
+  select:{short:'點選物體或息孢調整屬性；拖曳息孢可移動或轉向',hint:'點選物件或實體息孢可調屬性與開關；拖曳息孢中心可移動、拖曳箭頭尖端可即時轉向。雙指（或右鍵）平移、捏合（或滾輪）縮放。'},
+  circle:{params:['newSize','newDensity'],mat:true,fixed:true,short:'在畫布點一下放置圓形物件',hint:'在畫面上點一下放置。'},
+  box:{params:['newSize','newDensity'],mat:true,fixed:true,short:'在畫布點一下放置方形物件',hint:'在畫面上點一下放置。'},
+  tri:{params:['newSize','newDensity'],mat:true,fixed:true,short:'在畫布點一下放置三角物件',hint:'在畫面上點一下放置。'},
+  gear:{params:['newSize','newDensity'],mat:true,gear:true,short:'點一下放置齒輪，靠緊另一齒輪自動咬合',hint:'在畫面上點一下放置（大小是直徑，齒距固定 10 cm）。勾「裝在牆上」時軸固定、只能轉；放在另一個裝軸齒輪旁邊會自動對準咬合。'},
+  plate:{params:['newSize','newDensity'],mat:true,fixed:true,short:'在畫布點一下放置薄板',hint:'在畫面上點一下放置（寬為大小、厚為五分之一）。磁浮用的鐵板、銅板就是這種形狀。'},
+  terrain:{short:'按住拖曳畫出固定矩形地形',hint:'按住拖出一個矩形，放開後成為固定地形。'},
+  delete:{short:'點一下刪除物件、息孢或法陣',hint:'點一下要刪除的物件、實體息孢或構相法陣。'},
+  kong:{seg:['kongMode',[['calm','遠端平波穩相'],['wave','定頻發波']]],params:['drvAmp','drvOmega','drvR'],short:'拖曳放空相息孢：起點＝息孢，終點＝平波／發波目標',hint:'空相息孢：按住拖曳即可在起點放出一顆實體空相息孢。「遠端平波穩相」主動壓平亂波穩住震盪物體；「定頻發波」射出定向相位波束（對準 ω_k＝1.15 可共鳴開裂隙）。點既有息孢可直接移位或轉向。'},
+  gou:{seg:['gouMode',[['guide','導波管 −V（讓波轉彎）'],['barrier','魔素盾（擋波反彈）']]],params:['gouS','gouR','tauV'],short:'拖曳放構相息孢：沿軌跡長出可轉彎導波管或魔素盾',hint:'構相息孢：按住拖曳即可從起點息孢連續長出一條可彎曲的「導波管 −V」（可穿土石把塑相波導到石塊下方往上撐）或「魔素盾」（全反射擋波並阻隔遠端光束）。遇白域或鐵／銅／鉛立即截斷。'},
+  hui:{seg:['huiMode',[['purify','遠端淨化'],['degrade','遠端劣化']]],params:['huiR','tauQ'],hui:true,short:'拖曳放迴相息孢：起點＝息孢，終點＝淨化／劣化目標',hint:'迴相息孢：按住拖曳即可放出一顆實體迴相息孢。「遠端淨化」震鬆目標物體內的暗魔素使其配對湮滅；「遠端劣化」撕出暗魔素並釘入目標侵蝕。點既有息孢可開關或改模式。'},
+  su:{params:['suAmp','suOmega','suR'],short:'拖曳放塑相息孢：起點＝息孢，終點＝發射推／托方向',hint:'塑相息孢：按住拖曳即可在起點放出一顆實體塑相息孢，朝拖曳方向集中發射定向波束推動物體；配合構相「導波管 −V」把波導到石塊正下方，即可遠端撐起石塊！'},
+  array:{seg:['arrMode',[['barrier','觸發勢壘 +V'],['well','觸發勢井 −V']]],params:['arrV','arrR','arrE'],short:'點一下放置預存能量觸發法陣',hint:'點一下放置預存能量的固定幾何開關法陣（C，符合 K4L8 方案 a）：待機極微耗，受波觸發即撐起局域位勢 V(x)。'},
+  bg:{seg:['bgMode',[['off','塗成白域無場'],['on','恢復艾菲拉有場']]],params:['bgR'],short:'按住塗畫白域無場區（阻斷波與導波管）',hint:'環境設定：塗出白域無場區（ρ₀＜0），低於門檻的波與構相導波管皆無法穿過。'},
+  cond:{params:['condOmega','condR'],short:'按住刷出定頻魔素波（環境測試筆）',hint:'環境測試筆（不扣息孢）：刷出定頻魔素。'},
+  pair:{params:['pairGap'],short:'點一下放入一正一反暗魔素對',hint:'環境測試筆：點一下放入一正一反兩個暗魔素（供測試遠端淨化）。'},
+  tear:{params:['tearR'],short:'按住在局部快速撕裂場（環境測試筆）',hint:'環境測試筆：按住在局部快速撕裂場。'},
+  scar:{seg:['scarMode',[['draw','畫'],['erase','擦']]],params:['scarW','scarD'],short:'按住畫出空間傷痕（四律無法改動）',hint:'環境設定：畫出空間傷痕（從當地背景 ρ₀ 扣深度，淺傷痕釘暗魔素、深傷痕成無場區）。四律無法改動傷痕。'}
 };
 const PARAM={
   newSize:{l:'大小',min:3,max:24,step:0.5,c:'len'}, newDensity:{l:'密度',min:0.2,max:10,step:0.1,c:'dens'},
@@ -2131,7 +2157,7 @@ const PARAM={
   rho0:{l:'背景 ρ₀',min:-1,max:2,step:0.05}, g:{l:'自作用 g',min:0.2,max:3,step:0.05}, lam:{l:'耦合 λ',min:0,max:2,step:0.05},
   gamma:{l:'環境耗散 γ',min:0,max:0.5,step:0.005,c:'rate'}, noise:{l:'原生雜訊 η',min:0,max:0.05,step:0.001},
   gravSI:{l:'重力',min:0,max:20,step:0.1,c:'si',u:'m/s²',on:syncGrav}, timeRate:{l:'時間倍率',min:0.05,max:2,step:0.05,c:'si',u:'×'},
-  sporeE:{l:'息孢能量',min:20,max:5000,step:20,c:'E'}, sporeQ:{l:'息孢魔素荷',min:20,max:5000,step:20,c:'Q'},
+  sporeE:{l:'息孢能量',min:200,max:40000,step:200,c:'E'}, sporeQ:{l:'息孢魔素荷',min:200,max:30000,step:200,c:'Q'},
   loss:{l:'熱損 L',min:0,max:1,step:0.05},
   riftK:{l:'穿隧耦合 K',min:0.05,max:1.5,step:0.05}, riftOmega:{l:'頸口頻率 ω_k',min:0.3,max:2.5,step:0.05,c:'hz'},
   riftWd:{l:'對面背景 ρ₀',min:-1.5,max:1.5,step:0.05}, riftEstar:{l:'炸門門檻 E*',min:150,max:1500,step:25,c:'E'},
@@ -2152,14 +2178,15 @@ function sliderRow(key,host,onchange){
 }
 
 /* ================= 介面 ================= */
-let openGroup=null, optsMini=false;
+let openGroup=null, optsMini=true;
 const isMobile=()=>innerWidth<=767;
 function syncSheetState(){
-  const fOn=$('formula').classList.contains('show'), sOn=$('settings').classList.contains('show');
-  const popOn=!!openGroup || (isMobile()&&($('scenemenu').classList.contains('show')||$('menu').classList.contains('show')));
+  const fOn=$('formula').classList.contains('show'), sOn=$('settings').classList.contains('show'), gOn=$('guide').classList.contains('show');
+  const popOn=!!openGroup || gOn || (isMobile()&&($('scenemenu').classList.contains('show')||$('menu').classList.contains('show')));
   const open=fOn||sOn;
   document.body.classList.toggle('sheet-open',open);
   $('bFormula').classList.toggle('on',fOn);
+  $('bGuide').classList.toggle('on',gOn);
   $('toolopts').classList.toggle('hideByFormula',open);
   $('toolopts').classList.toggle('hideByFlyout',popOn);
 }
@@ -2169,7 +2196,8 @@ function closePopovers(keep){
   if(keep!=='menu') $('menu').classList.remove('show');
   if(keep!=='formula') $('formula').classList.remove('show');
   if(keep!=='settings') $('settings').classList.remove('show');
-  if(isMobile() && (keep==='formula'||keep==='settings'||keep==='flyout')){
+  if(keep!=='guide') $('guide').classList.remove('show');
+  if(isMobile() && (keep==='formula'||keep==='settings'||keep==='flyout'||keep==='guide')){
     if(selected||selectedSpore){ selected=null; selectedSpore=null; renderObjPanel(); }
     if(!$('hud').classList.contains('collapsed')){ $('hud').classList.add('collapsed'); $('hudToggle').textContent='展開'; }
   }
@@ -2182,7 +2210,8 @@ function buildToolbar(){
   syncToolbar();
 }
 function syncToolbar(){
-  const [g,n]=TOOLNAME[tool];
+  const tn=TOOLNAME[tool]||[GROUPS[0],'選取'];
+  const [g,n]=tn;
   document.querySelectorAll('#toolbar>button').forEach(b=>{ const on=b.dataset.g===g.id; b.classList.toggle('on',on); b.querySelector('span').textContent=on?n:''; });
 }
 function renderFlyout(){
@@ -2193,28 +2222,128 @@ function renderFlyout(){
   f.classList.add('show'); syncSheetState();
 }
 function setTool(id){
-  tool=id; if(isMobile()) optsMini=true; syncToolbar(); renderToolOpts();
-  if(id!=='select' && id!=='spnode'){ selected=null; selectedSpore=null; renderObjPanel(); }
+  if(!TOOLNAME[id]) id='select';
+  tool=id; optsMini=true; syncToolbar(); renderToolOpts();
+  if(id!=='select' && !['kong','gou','hui','su'].includes(id)){ selected=null; selectedSpore=null; renderObjPanel(); }
+  fitCamera();
 }
 function renderToolOpts(){
   const host=$('toolopts'), o=TOOLOPTS[tool]; host.innerHTML='';
-  if(!o.params&&!o.seg){ host.classList.remove('show'); $('hud').classList.remove('withopts'); if(booted) toast(o.hint,3500); return; }
+  if(!o){ host.classList.remove('show'); return; }
+  const hasDetail=(o.params&&o.params.length)||o.hui||o.gear||o.fixed;
+  if(isMobile() && !o.seg && !o.mat && !hasDetail){ host.classList.remove('show'); $('hud').classList.remove('withopts'); syncSheetState(); return; }
   const [g,n]=TOOLNAME[tool];
-  host.insertAdjacentHTML('beforeend',`<h3><span>${optsMini?'▸':'▾'} ${g.name}：${n}${optsMini?'（點此展開參數）':''}</span></h3>`);
-  host.classList.toggle('mini',optsMini); host.querySelector('h3').onclick=()=>{ optsMini=!optsMini; renderToolOpts(); };
-  if(o.seg){ const [key,opts]=o.seg; const s=document.createElement('div'); s.className='seg';
-    for(const [v,l] of opts){ const b=document.createElement('button'); b.className='small'+(P[key]===v?' on':''); b.textContent=l; b.onclick=()=>{ P[key]=v; renderToolOpts(); }; s.appendChild(b); }
-    host.appendChild(s); }
-  if(o.mat){ const s=document.createElement('div'); s.className='seg';
-    for(const [k,m] of Object.entries(MATS)){ const b=document.createElement('button'); b.className='small'+(P.newMat===k?' on':''); b.textContent=m.l+' '+Math.round(m.d*1000); b.onclick=()=>{ P.newMat=k; P.newDensity=m.d; renderToolOpts(); }; s.appendChild(b); }
-    host.appendChild(s); }
-  (o.params||[]).forEach(k=>sliderRow(k,host));
-  if(o.gou){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P.gouKeep?'checked':''}> 放手後留駐為場上息孢（方便接著灌塑相波）`; lab.querySelector('input').onchange=e=>{ P.gouKeep=e.target.checked; }; host.appendChild(lab); }
-  if(o.hui){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P.huiLink?'checked':''}> 劣化兩塊排空金屬芯時連成魔素磁鐵`; lab.querySelector('input').onchange=e=>{ P.huiLink=e.target.checked; }; host.appendChild(lab); }
-  if(o.gear){ for(const [k,t] of [['newAxle','裝在牆上（軸固定，只能轉）'],['newMotor','接馬達（20 rpm、扭矩上限 60 N·m）']]){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P[k]?'checked':''}> ${t}`; lab.querySelector('input').onchange=e=>{ P[k]=e.target.checked; }; host.appendChild(lab); } }
-  if(o.fixed){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P.newFixed?'checked':''}> 固定不動`; lab.querySelector('input').onchange=e=>P.newFixed=e.target.checked; host.appendChild(lab); }
-  host.insertAdjacentHTML('beforeend',`<p class="hint">${o.hint}</p>`);
+  const bar=document.createElement('div'); bar.className='tbar';
+  bar.insertAdjacentHTML('beforeend',`<span class="tname">${n}</span>`);
+  if(o.seg){ const [key,opts]=o.seg;
+    for(const [v,l] of opts){ const b=document.createElement('button'); b.className='small'+(P[key]===v?' on':''); b.textContent=l; b.onclick=()=>{ P[key]=v; renderToolOpts(); }; bar.appendChild(b); }
+  }
+  if(o.mat){
+    for(const [k,m] of Object.entries(MATS)){ const b=document.createElement('button'); b.className='small'+(P.newMat===k?' on':''); b.textContent=m.l; b.onclick=()=>{ P.newMat=k; P.newDensity=m.d; renderToolOpts(); }; bar.appendChild(b); }
+  }
+  if(o.short) bar.insertAdjacentHTML('beforeend',`<span class="thint">${o.short}</span>`);
+  if(hasDetail){
+    const tb=document.createElement('button'); tb.className='small'+(optsMini?'':' on'); tb.textContent=optsMini?'細調 ▴':'收合 ▾';
+    tb.onclick=()=>{ optsMini=!optsMini; renderToolOpts(); }; bar.appendChild(tb);
+  }
+  host.appendChild(bar);
+  if(hasDetail){
+    const det=document.createElement('div'); det.className='tdetail';
+    (o.params||[]).forEach(k=>sliderRow(k,det));
+    if(o.hui){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P.huiLink?'checked':''}> 劣化兩塊排空金屬芯時連成魔素磁鐵`; lab.querySelector('input').onchange=e=>{ P.huiLink=e.target.checked; }; det.appendChild(lab); }
+    if(o.gear){ for(const [k,t] of [['newAxle','裝在牆上（軸固定，只能轉）'],['newMotor','接馬達（20 rpm、扭矩上限 60 N·m）']]){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P[k]?'checked':''}> ${t}`; lab.querySelector('input').onchange=e=>{ P[k]=e.target.checked; }; det.appendChild(lab); } }
+    if(o.fixed){ const lab=document.createElement('label'); lab.className='hint'; lab.style.display='block'; lab.innerHTML=`<input type="checkbox" ${P.newFixed?'checked':''}> 固定不動`; lab.querySelector('input').onchange=e=>P.newFixed=e.target.checked; det.appendChild(lab); }
+    det.insertAdjacentHTML('beforeend',`<p class="hint">${o.hint}</p>`);
+    host.appendChild(det);
+  }
+  host.classList.toggle('mini',optsMini);
   host.classList.add('show'); $('hud').classList.add('withopts'); syncSheetState();
+}
+function buildGuide(){
+  const g=$('guide'); g.innerHTML='';
+  g.insertAdjacentHTML('beforeend','<h3><span>四律白話導覽（所有魔素皆由「實體息孢」或「法陣」發出）</span><button class="xbtn" id="gClose" aria-label="關閉">✕</button></h3>');
+  $('gClose').onclick=()=>{ closePopovers(null); };
+  const cards=[
+    {col:'#ffd36b',title:'塑相息孢｜定向推與撐',desc:'像高壓魔素噴口，朝指定方向發射定向波束推開物體。把波灌進「構相導波管」就能從遠處把石塊垂直撐起懸浮。',how:'用法：選「四律 → 塑相息孢」，在畫布按住拖曳瞄準目標。',demo:'demo_lift',tool:'su'},
+    {col:'#f080d8',title:'構相息孢｜導波管與魔素盾',desc:'從息孢本體長出連續通道：「導波管 −V」能穿過土石讓波轉彎；「魔素盾」像防護牆一樣全反射來襲波束與光束。',how:'用法：選「四律 → 構相息孢」，拖出管線或盾牆（遇白域／重金屬截斷）。',demo:'demo_shield',tool:'gou'},
+    {col:'#66e0ff',title:'空相息孢｜平波穩相與共鳴',desc:'「遠端平波」可從遠處瞬間壓平亂波、讓晃動的物體停穩；「定頻發波」對準裂隙頻率可共鳴開啟空間裂隙。',how:'用法：選「四律 → 空相息孢」，拖向震盪物體或裂隙頸口。',demo:'demo_shield',tool:'kong'},
+    {col:'#7fd1b9',title:'迴相息孢｜遠端淨化與劣化',desc:'「淨化」遠端震鬆物體裡被釘住的暗魔素使其湮滅歸零；「劣化」則從遠處把成對暗魔素撕開並釘入目標侵蝕。',how:'用法：選「四律 → 迴相息孢」，切換淨化／劣化後拖向目標物體。',demo:'demo_hui',tool:'hui'}
+  ];
+  const grid=document.createElement('div'); grid.className='ggrid';
+  for(const c of cards){
+    const el=document.createElement('div'); el.className='gcard';
+    el.innerHTML=`<h4><i class="dot" style="background:${c.col}"></i>${c.title}</h4><p>${c.desc}</p><div class="ghow">${c.how}</div><div class="gact"><button class="small on">▶ 看示範</button><button class="small">✋ 自己試</button></div>`;
+    const [bDemo,bTry]=el.querySelectorAll('button');
+    bDemo.onclick=()=>{ closePopovers(null); loadScene(c.demo); };
+    bTry.onclick=()=>{ closePopovers(null); if(currentScene!=='sandbox') loadScene('sandbox'); setTool(c.tool); toast('在畫布任意處按住拖曳，就能直接放出「'+TOOLNAME[c.tool][1]+'」！',3500); };
+    grid.appendChild(el);
+  }
+  g.appendChild(grid);
+  g.insertAdjacentHTML('beforeend','<div class="gfoot"><span>提示：點場上任何一顆息孢，就能隨時開關、換四律、補滿能量或拖曳轉向。</span><button class="small" id="gStartDemo">從第一個示範開始看 →</button></div>');
+  $('gStartDemo').onclick=()=>{ closePopovers(null); loadScene('demo_lift'); };
+}
+let demoWallOn=false;
+function renderDemoBar(){
+  const bar=$('demobar'); bar.innerHTML='';
+  const showScenes=['demo_lift','demo_shield','demo_hui','rift'];
+  if(!showScenes.includes(currentScene)){ bar.classList.remove('show'); fitCamera(); return; }
+  const addBtn=(txt,on,fn)=>{ const b=document.createElement('button'); b.textContent=txt; if(on) b.classList.add('on'); b.onclick=fn; bar.appendChild(b); return b; };
+  if(currentScene==='demo_lift'){
+    bar.insertAdjacentHTML('beforeend','<span class="dtag">導波管撐舉實驗</span>');
+    const hasLead=bodies.some(b=>b.tag==='demo_lead');
+    addBtn(hasLead?'拆掉鉛牆（恢復撐舉）':'放鉛牆擋導波管',hasLead,()=>{
+      if(bodies.some(b=>b.tag==='demo_lead')){
+        bodies=bodies.filter(b=>b.tag!=='demo_lead');
+        toast('已拆掉鉛牆：導波管重新延伸並托起石塊！',2600);
+      } else {
+        const l1=slab(36,5.2,3.2,5.6,11.34,'lead'); l1.tag='demo_lead';
+        const l2=slab(68,5.2,3.2,5.6,11.34,'lead'); l2.tag='demo_lead';
+        bodies.push(l1,l2);
+        toast('已放入鉛牆（重金屬）：兩側導波管立即被截斷，石塊失去支撐落地！',3000);
+      }
+      renderDemoBar();
+    });
+    addBtn('重播',false,()=>loadScene('demo_lift'));
+    addBtn('下一個示範：魔素盾＋平波 →',false,()=>loadScene('demo_shield'));
+  } else if(currentScene==='demo_shield'){
+    bar.insertAdjacentHTML('beforeend','<span class="dtag">盾擋波與空相平波</span>');
+    const sh=spores.find(s=>s.law==='gou'&&s.mode==='barrier');
+    const cm=spores.find(s=>s.law==='kong'&&s.mode==='calm');
+    addBtn('魔素盾：'+(sh&&sh.on?'開啟中':'已關閉'),!!(sh&&sh.on),()=>{
+      if(sh){ sh.on=!sh.on; if(sh.on){ sh.empty=false; sh.E=sh.Emax; } renderDemoBar(); toast(sh.on?'魔素盾已開啟：全反射阻擋塑相波束':'魔素盾已關閉：觀察右側木塊立刻被塑相波吹飛！',2800); }
+    });
+    addBtn('空相平波：'+(cm&&cm.on?'開啟中':'已關閉'),!!(cm&&cm.on),()=>{
+      if(cm){ cm.on=!cm.on; if(cm.on){ cm.empty=false; cm.beamReach=0; cm.E=cm.Emax; } renderDemoBar(); toast(cm.on?'空相平波已開啟：遠端壓平亂波穩住石塊':'空相平波已關閉：觀察下排石塊立刻被亂波轟飛！',2800); }
+    });
+    addBtn('重播',false,()=>loadScene('demo_shield'));
+    addBtn('下一個示範：迴相淨化／劣化 →',false,()=>loadScene('demo_hui'));
+  } else if(currentScene==='demo_hui'){
+    bar.insertAdjacentHTML('beforeend','<span class="dtag">迴相遠端淨化與劣化</span>');
+    addBtn(demoWallOn?'撤除白域牆（恢復貫通）':'放白域牆阻斷兩邊',demoWallOn,()=>{
+      demoWallOn=!demoWallOn;
+      const B=eng.readB(), N=P.N, dx=P.dx;
+      for(let j=0;j<N;j++) for(let i=0;i<N;i++){
+        const x=(i+0.5)*dx;
+        if((x>=27&&x<=32)||(x>=72&&x<=77)) B[(j*N+i)*4+2]=demoWallOn?1:0;
+      }
+      eng.upload(eng.readS(),eng.readA(),B);
+      spores.forEach(s=>{ s.beamReach=0; });
+      toast(demoWallOn?'已升起白域無場牆：淨化與劣化波束均立即受阻！':'已撤除白域牆：兩側迴相息孢恢復遠端貫通！',2800);
+      renderDemoBar();
+    });
+    addBtn('重播',false,()=>loadScene('demo_hui'));
+    addBtn('下一個示範：空間裂隙 →',false,()=>loadScene('rift'));
+  } else if(currentScene==='rift'){
+    bar.insertAdjacentHTML('beforeend','<span class="dtag">空間裂隙共鳴</span>');
+    const rs=spores[0];
+    addBtn('空相共鳴息孢：'+(rs&&rs.on?'開啟中':'已關閉'),!!(rs&&rs.on),()=>{
+      if(rs){ rs.on=!rs.on; if(rs.on){ rs.empty=false; rs.E=rs.Emax; } renderDemoBar(); toast(rs.on?'共鳴息孢啟動（ω＝1.15）：觀察頸口綠光共鳴開啟！':'已關閉共鳴息孢',2600); }
+    });
+    addBtn('重播',false,()=>loadScene('rift'));
+    addBtn('← 回四律沙盒自由玩',false,()=>loadScene('sandbox'));
+  }
+  bar.classList.add('show');
+  fitCamera();
 }
 const LAW_LABEL={kong:'空相',gou:'構相',hui:'迴相',su:'塑相'};
 const LAW_MODES={
@@ -2313,7 +2442,7 @@ function buildFormula(){
   $('fClose').onclick=()=>{ closePopovers(null); fitCamera(); };
   const sec=(eq,keys,note)=>{ f.insertAdjacentHTML('beforeend',`<div class="eq">${eq}</div>`); const box=document.createElement('div'); f.appendChild(box); keys.forEach(k=>sliderRow(k,box,()=>{ if((k==='sporeE'||k==='sporeQ')&&!spore.on) refillSpore(); })); if(note) f.insertAdjacentHTML('beforeend',`<p class="hint">${note}</p>`); };
   sec('ℒ = |D<sub>0</sub>ψ|² − |<b>D</b>ψ|² − (<b>g</b>/2)(|ψ|² − <b>ρ₀</b>(x))² − <b>λ</b>ρ|ψ|²，D<sub>0</sub>＝∂<sub>t</sub>＋iV、<b>D</b>＝∇＋i<b>a</b>',['rho0','g','lam'],
-    'v0.6.0 全魔素源統一為「實體息孢群」與「實體法陣」，採二階對稱辛 Strang 分裂。構相（方案二，C）自息孢本體連續延伸出 −V 導波管（可穿普通土石使波轉彎）或魔素盾（排場壁 Δρ₀＜0，無約瑟夫森邊緣洩漏、反射魔素波並阻擋遠端光束），遇白域（ρ₀＜0）或重金屬（ρ≥ρ_c）立即截斷，全週期分別以正則做功 ΣδV·j⁰ 或精確勢能做功 ΔU 與關機保證金嚴格記帳，場能 E_ψ 恆非負。');
+    'v0.6.1 全四律工具統一由實體息孢發出（與實體法陣為唯二魔素源），採二階對稱辛 Strang 分裂。構相（方案二，C）自息孢本體連續延伸出 −V 導波管（可穿普通土石使波轉彎）或魔素盾（排場壁 Δρ₀＜0，無約瑟夫森邊緣洩漏、反射魔素波並阻擋遠端光束），遇白域（ρ₀＜0）或重金屬（ρ≥ρ_c）立即截斷，全週期分別以正則做功 ΣδV·j⁰ 或精確勢能做功 ΔU 與關機保證金嚴格記帳，場能 E_ψ 恆非負。');
   sec('D<sub>0</sub>²ψ = <b>D</b>²ψ − [<b>g</b>(|ψ|² − <b>ρ₀</b>(x)) + <b>λ</b>ρ]ψ − (<b>γ</b>+γ<sub>平</sub>)π + Σ<sub>m≤6</sub>S<sub>m</sub> + <b>η</b>ξ(x,t)',['gamma','noise'],
     'γ＝0、無外源時魔素荷 Q、正則能量 H＝E_ψ＋∫Vj⁰dA 與總帳嚴格守恆。塑相採純相控陣定向定頻波束 S<sub>m</sub> 配合導波管遠端撐舉／推動物件；空相支援遠端主動鎖相平波（γ<sub>平</sub> 耗散波動進熱帳、不動暗魔素）與定向共鳴發波；迴相支援遠端交變解釘淨化（零冷卻反生）與遠端劣化撕對（能量閘門計費），皆受因果與白域／重金屬阻隔。');
   sec('空間裂隙（C；PRP-ALL-T5K9）：E<sub>門</sub>＝−2<b>K</b>|ψ<sub>A</sub>||ψ<sub>B</sub>|cos(θ<sub>A</sub>−θ<sub>B</sub>)，ω<sub>c</sub>＝√(g|ρ₀<sup>W</sup>|)',['riftK','riftOmega','riftWd','riftEstar','chainSp'],
@@ -2324,7 +2453,7 @@ function buildFormula(){
     '第二項是魔素對物件的力：物件被推往魔素稀薄處（包括無場區）。第三項是雲的核能量 κ＝2πL<sub>c</sub>n 對物件的拉力，第四項是被物件帶著的暗魔素所受的力（過阻尼，全數傳給物件）。時間倍率 1× 表示畫面與真實時間同速。');
   sec('息孢付出 = 場得到的能量 × (1 + <b>L</b>)　回收 = 場還回的能量 × (1 − <b>L</b>)',['loss','sporeE','sporeQ']);
   sec('齒輪與馬達：咬合 r₁ω₁ ＋ r₂ω₂ ＝ 0；馬達 |τ| ≤ τ<sub>max</sub>，功率 P ＝ τω',[],'齒距固定 10 cm，兩個裝軸的齒輪中心距等於節圓半徑和時自動咬合並對齒。軸由牆承受，重力不會讓裝軸的物件掉落。碰撞時齒輪當成外圓（齒形只寫入魔素場與畫圖），卡進咬合處的物件靠擠壓與摩擦卡住齒輪。');
-  f.insertAdjacentHTML('beforeend','<p class="hint">息孢在手指放開時立刻回滿（操作便利設計；網址加 <code>?norefill</code> 可關閉自動回滿以進行嚴格守恆測試，加 <code>?cpu&amp;full</code> 可於 N＝256 同解析度比對 CPU／GPU）。</p>');
+  f.insertAdjacentHTML('beforeend','<p class="hint">點選場上任何實體息孢可開關、改律或補滿能量（網址加 <code>?norefill</code> 可關閉自動回滿以進行嚴格守恆測試，加 <code>?cpu&amp;full</code> 可於 N＝256 同解析度比對 CPU／GPU）。</p>');
   f.insertAdjacentHTML('beforeend','<div class="eq">單位：長度 ℓ、時間 ℓ/c、密度 1000 kg/m³ × 厚度 h</div>');
   const ub=document.createElement('div'); f.appendChild(ub);
   ['uEll','uC','uH'].forEach(k=>sliderRow(k,ub,()=>{ syncGrav(); const d=$('unitDerived'); if(d) d.innerHTML=unitText(); }));
@@ -2344,13 +2473,13 @@ function buildSettings(){
   s.insertAdjacentHTML('beforeend','<h3><span>息孢</span></h3>');
   const sp=document.createElement('div'); sp.className='sec'; s.appendChild(sp);
   ['sporeE','sporeQ','loss'].forEach(k=>sliderRow(k,sp,()=>{ if(!spore.on) refillSpore(); }));
-  const rf=document.createElement('button'); rf.className='small'; rf.textContent='補滿息孢'; rf.onclick=()=>refillSpore(true); sp.appendChild(rf);
+  const rf=document.createElement('button'); rf.className='small'; rf.textContent='補滿全部息孢'; rf.onclick=()=>{ refillSpore(true); spores.forEach(x=>{ x.E=x.Emax; x.Q=x.Qmax; x.debt=0; x.empty=false; }); toast('全部息孢已補滿'); }; sp.appendChild(rf);
   s.insertAdjacentHTML('beforeend','<h3><span>圖層（只影響畫面，不影響物理）</span></h3>');
   const ly=document.createElement('div'); ly.className='sec'; s.appendChild(ly);
   for(const [k,l] of [['bg','背景場'],['active','魔素活動（定頻魔素與波）'],['dark','暗魔素'],['rings','渦環剖面連線'],['laws','四律效果'],['scar','空間傷痕'],['arrows','力箭頭'],['phase','相位彩色圖（物理檢查用）']]){
     const lab=document.createElement('label'); lab.className='chk'; lab.innerHTML=`<input type="checkbox" ${LAYERS[k]?'checked':''}> ${l}`;
     lab.querySelector('input').onchange=e=>LAYERS[k]=e.target.checked; ly.appendChild(lab); }
-  s.insertAdjacentHTML('beforeend',`<p class="hint">運算：${backend}，網格 ${P.N}²。${unitText()}物理依據 ℒ＝|D₀ψ|²−|Dψ|²−(g/2)(|ψ|²−ρ₀)²−λρ|ψ|²（v0.6.0 實體息孢群與遠端四律、二階 Strang 分裂、全週期嚴格記帳）；構相連續延伸導波管／盾與空間裂隙為新加設定（C）。模擬結果屬研究參考，不作為設定依據。</p>`);
+  s.insertAdjacentHTML('beforeend',`<p class="hint">運算：${backend}，網格 ${P.N}²。${unitText()}物理依據 ℒ＝|D₀ψ|²−|Dψ|²−(g/2)(|ψ|²−ρ₀)²−λρ|ψ|²（v0.6.1 統一實體息孢四律、二階 Strang 分裂、全週期嚴格記帳）；構相連續延伸導波管／盾與空間裂隙為新加設定（C）。模擬結果屬研究參考，不作為設定依據。</p>`);
   const close=document.createElement('button'); close.textContent='關閉'; close.onclick=()=>{ closePopovers(null); fitCamera(); }; s.appendChild(close);
 }
 function buildSceneMenu(){
@@ -2375,12 +2504,13 @@ function buildMenu(){
   add('讀檔',()=>{ $('fileIn').click(); closePopovers(null); });
   add('設定',()=>{ buildSettings(); closePopovers('settings'); $('settings').classList.add('show'); syncSheetState(); fitCamera(); });
 }
-function syncAll(){ buildSettings(); buildFormula(); buildSceneMenu(); renderToolOpts(); renderObjPanel(); syncButtons(); }
+function syncAll(){ buildSettings(); buildFormula(); buildSceneMenu(); buildGuide(); renderToolOpts(); renderObjPanel(); renderDemoBar(); syncButtons(); }
 function syncButtons(){
   $('bPlay').textContent=running?'暫停':'播放'; $('bPlay').classList.toggle('on',running);
   $('bGrav').classList.toggle('on',gravOn); $('bMagic').classList.toggle('on',showMagic);
   const scName=SCENES[currentScene]?SCENES[currentScene].name.split('（')[0]:currentScene;
   $('bScene').textContent=isMobile()?'場景':'場景：'+scName;
+  $('bGuide').textContent=isMobile()?'導覽':'四律導覽';
   $('bMagic').textContent=isMobile()?'魔素':'顯示魔素';
 }
 let toastT=0; function toast(msg,ms){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),ms||2500); }
@@ -2410,7 +2540,11 @@ function loadSceneData(data){
 /* ================= 視角 ================= */
 function fitCamera(){
   const ov=$('overlay'), W=ov.width, H=ov.height, dpr=ov.width/innerWidth;
-  const mobile=isMobile(), top=(mobile?56:68)*dpr, bot=(mobile?112:62)*dpr;
+  const mobile=isMobile();
+  const demoOn=$('demobar')&&$('demobar').classList.contains('show');
+  const optsOn=$('toolopts')&&$('toolopts').classList.contains('show');
+  const top=(mobile?(demoOn?92:56):(demoOn?104:68))*dpr;
+  const bot=(mobile?(optsOn?148:112):(optsOn?100:62))*dpr;
   // 電腦版左側抽屜打開時，遊樂場自動讓到抽屜與右側讀數之間
   const side=!mobile&&($('formula').classList.contains('show')||$('settings').classList.contains('show'));
   syncSheetState();
@@ -2444,11 +2578,11 @@ function hitSpore(wx,wy){
   return null;
 }
 function nearestBody(wx,wy,maxd){ let best=null,bd=maxd; for(const b of bodies){ if(b.fixed) continue; const d=Math.max(0,Math.hypot(b.x-wx,b.y-wy)-bodyRadius(b)); if(d<bd){bd=d;best=b;} } return best; }
-let gouDrawSpore=null;
+let gouDrawSpore=null, newAimSpore=null;
 function onDown(e){
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.size>=2 || e.button===2 || e.button===1){ endTool(); const pts=[...pointers.values()]; gesture={pts:pts.map(p=>({...p})),scale:cam.scale,offX:cam.offX,offY:cam.offY,mouse:e.button===2||e.button===1,x:e.clientX,y:e.clientY}; return; }
-  const hadSheet=isMobile()&&($('formula').classList.contains('show')||$('settings').classList.contains('show'));
+  const hadSheet=isMobile()&&($('formula').classList.contains('show')||$('settings').classList.contains('show')||$('guide').classList.contains('show'));
   closePopovers(isMobile()?null:($('formula').classList.contains('show')?'formula':$('settings').classList.contains('show')?'settings':null));
   if(hadSheet){ fitCamera(); return; }
   if(isMobile()){
@@ -2468,11 +2602,6 @@ function onDown(e){
     selectedSpore=null;
     const b=hitBody(wx,wy); selected=b; renderObjPanel(); if(b&&!b.fixed){ pushUndo(); drag.body=b; drag.ox=b.x-wx; drag.oy=b.y-wy; b.vx=b.vy=b.w=0; }
   }
-  else if(tool==='spnode'){
-    const sp=addSpore({x:wx,y:wy,tx:wx+14,ty:wy,law:'su',mode:'beam',amp:P.suAmp,omega:P.suOmega,r:P.suR,V0:P.gouS,on:false});
-    selected=null; selectedSpore=sp; drag.aimSpore=sp; renderObjPanel();
-    toast('已放置實體息孢 #'+sp.id+'：拖曳設定瞄準方向，於面板點選四律並啟動',3200);
-  }
   else if(tool==='circle'||tool==='box'||tool==='tri'||tool==='plate'){ pushUndo(); bodies.push(makeBody({kind:tool,size:P.newSize,x:wx,y:wy,density:P.newDensity,mat:P.newMat,fixed:P.newFixed})); ptr.down=false; }
   else if(tool==='gear'){ pushUndo(); const sh=makeShape('gear',P.newSize); let x=wx,y=wy;
     if(P.newAxle){ let bd=2.5; for(const o of bodies){ if(!o.shape.gear||!(o.axle||o.fixed)) continue; const d=Math.hypot(wx-o.x,wy-o.y), t=o.shape.gear.rp+sh.gear.rp; if(d>1e-6&&Math.abs(d-t)<bd){ bd=Math.abs(d-t); x=o.x+(wx-o.x)/d*t; y=o.y+(wy-o.y)/d*t; } } }
@@ -2484,18 +2613,28 @@ function onDown(e){
     else { const ai=arrays.findIndex(a=>Math.hypot(a.x-wx,a.y-wy)<a.r); if(ai>=0) arrays.splice(ai,1); } ptr.down=false; }
   else if(tool==='array'){ addArray({x:wx,y:wy,r:P.arrR,mode:P.arrMode,V0:P.arrV,Ebuf:P.arrE,Qbuf:P.arrE*0.8,autoTrig:true}); toast('已放置預存定頻魔素法陣（待機極微耗，受波觸發即啟動）',2500); ptr.down=false; }
   else if(tool==='pair'){ const gap=P.pairGap/2; placePair(wx-gap,wy,wx+gap,wy); ptr.down=false; }
-  else if(tool==='hui'&&P.huiMode==='dephase'){ dephaseTap(wx,wy); ptr.down=false; }
-  else if(tool==='gou'){
-    if(!running) toast('模擬暫停中，構相息孢不會延伸');
-    const sp=addSpore({x:wx,y:wy,tx:wx,ty:wy,law:'gou',mode:P.gouMode,V0:P.gouS,r:P.gouR,path:[[wx,wy]],on:true,temp:!P.gouKeep});
-    gouDrawSpore=sp;
-    toast(P.gouMode==='guide'?'拖曳從息孢長出 −V 導波管（可穿土石、遇白域／重金屬截斷）':'拖曳從息孢長出 +V 魔素盾（反彈擋住所有魔素波）',2600);
-  }
-  else if(['kong','hui','su'].includes(tool)){
-    if(!running) toast('模擬暫停中，息孢不會釋放');
-    if(tool==='su'){ suDown(wx,wy); return; }
-    spore.on=true; spore.x=wx; spore.y=wy; spore.tx=wx; spore.ty=wy; spore.beamReach=0; spore.degradeCD=0; spore.target=null; spore.warned=false;
-    if(tool==='hui'&&P.huiMode==='purify') purifyStart(wx,wy);
+  else if(['kong','gou','hui','su'].includes(tool)){
+    // 統一實體息孢互動：點到既有息孢直接選取／拖移／轉向；空白處則放出一顆新的該律實體息孢！
+    const hs=hitSpore(wx,wy);
+    if(hs){
+      selected=null; selectedSpore=hs.sp; renderObjPanel();
+      if(hs.part==='body'){ drag.spore=hs.sp; drag.ox=hs.sp.x-wx; drag.oy=hs.sp.y-wy; }
+      else { drag.aimSpore=hs.sp; }
+      return;
+    }
+    if(!running) toast('模擬暫停中：已放置息孢，按「播放」即運作');
+    if(tool==='gou'){
+      const sp=addSpore({x:wx,y:wy,tx:wx,ty:wy,law:'gou',mode:P.gouMode,V0:P.gouS,r:P.gouR,path:[[wx,wy]],on:true,temp:false});
+      gouDrawSpore=sp; selected=null; selectedSpore=sp;
+    } else {
+      const mode=tool==='kong'?P.kongMode:tool==='hui'?P.huiMode:'beam';
+      const opts={x:wx,y:wy,tx:wx+12,ty:wy,law:tool,mode,on:true};
+      if(tool==='su'){ opts.amp=P.suAmp; opts.omega=P.suOmega; opts.r=P.suR; }
+      else if(tool==='kong'){ opts.amp=P.drvAmp; opts.omega=P.drvOmega; opts.r=mode==='calm'?Math.max(5.5,P.drvR*2.5):P.drvR; }
+      else if(tool==='hui'){ opts.r=P.huiR; }
+      const sp=addSpore(opts);
+      selected=null; selectedSpore=sp; drag.aimSpore=sp; newAimSpore=sp;
+    }
   }
 }
 function onMove(e){
@@ -2525,7 +2664,6 @@ function onMove(e){
     return;
   }
   if(spore.on){
-    // 遠端四律：息孢留在按下的實體起點，拖曳指定遠端瞄準目標
     spore.tx=wx; spore.ty=wy;
     if(tool==='hui'&&P.huiMode==='purify'){ hui.x=wx; hui.y=wy; hui.target=hitBody(wx,wy); }
   }
@@ -2539,12 +2677,36 @@ function onUp(e){
   endTool();
 }
 function endTool(){
-  // 放開手指預設回滿（操作便利設計；?norefill 可關閉以進行嚴格守恆測試）
   const wasSu=ptr.down&&tool==='su';
   if(gouDrawSpore){
-    if(gouDrawSpore.temp){ gouDrawSpore.on=false; gouDrawSpore.removing=true; }
-    else { selected=null; selectedSpore=gouDrawSpore; renderObjPanel(); }
+    const sp=gouDrawSpore;
+    if(sp.path.length<2){
+      if(sp.mode==='barrier') sp.path=[[sp.x,sp.y-10],[sp.x,sp.y],[sp.x,sp.y+10]];
+      else sp.path=[[sp.x,sp.y],[sp.x+16,sp.y]];
+      sp.tx=sp.path[sp.path.length-1][0]; sp.ty=sp.path[sp.path.length-1][1];
+    }
+    selected=null; selectedSpore=null; renderObjPanel();
+    toast('已放出構相息孢 #'+sp.id+'（點它可開關／調整／刪除）',2200);
     gouDrawSpore=null;
+  }
+  if(newAimSpore){
+    const sp=newAimSpore;
+    const d=Math.hypot(sp.tx-sp.x,sp.ty-sp.y);
+    if(d<2.2){
+      // 單點放置：自動對準附近物體（若直接點在物體上則把息孢自動移到旁邊瞄準它）
+      const hb=hitBody(sp.x,sp.y), nb=hb||nearestBody(sp.x,sp.y,38);
+      if(hb&&!hb.fixed){
+        const side=hb.x>L()*0.5?1:-1;
+        sp.x=clamp(hb.x-side*16,6,L()-6); sp.y=hb.y; sp.tx=hb.x; sp.ty=hb.y;
+      } else if(nb){
+        sp.tx=nb.x; sp.ty=nb.y;
+      } else {
+        sp.tx=clamp(sp.x+16,4,L()-4); sp.ty=sp.y;
+      }
+    }
+    selected=null; selectedSpore=null; renderObjPanel();
+    toast('已放出'+LAW_LABEL[sp.law]+'息孢 #'+sp.id+'（點它可開關／移位／轉向）',2200);
+    newAimSpore=null;
   }
   if(su.active) suRelease(); if(hui.on) purifyEnd(); if(!NO_REFILL&&(wasSu||spore.on)) refillSpore();
   drag.body=null; drag.spore=null; drag.aimSpore=null; ptr.down=false; ptr.start=null; ptr.id=null; spore.on=false; spore.target=null;
@@ -2902,13 +3064,16 @@ function applyDegradeBeam(owner,x0,y0,tx,ty,dtf,isFinger){
   if(!ownerPay(owner,0.12*dtf,0)){ owner.on=false; owner.empty=true; return; }
   // 僅當因果波束實際抵達目標且未被白域／重金屬阻斷時才可撕出暗魔素對
   if(tr.blocked || owner.beamReach<tr.dist-1.5) return;
-  if(!isFinger && owner.degradeCount>=2) return;
-  owner.degradeCD=(owner.degradeCD||0)-dtf;
-  if(owner.degradeCD>0) return;
   const tb=hitBody(tx,ty)||nearestBody(tx,ty,4.5);
   const cx=tb?tb.x:owner.rx, cy=tb?tb.y:owner.ry;
-  const rad=tb?Math.min(bodyRadius(tb)*0.45,1.6):1.4;
-  const px=cx-rad, py=cy, qx=cx+rad, qy=cy;
+  const curV=diag?diag.vort.filter(v=>Math.hypot(v[0]-cx,v[1]-cy)<=7.0).length:0;
+  if(!isFinger && curV>=4) return;
+  owner.degradeCD=(owner.degradeCD||0)-dtf;
+  if(owner.degradeCD>0) return;
+  const rad=tb?Math.min(bodyRadius(tb)*0.64,2.6):1.8;
+  const even=(owner.degradeCount%2===0);
+  const yOff=tb?(even?1.8:-1.8):0;
+  const px=even?cx-rad:cx+rad, py=cy+yOff, qx=even?cx+rad:cx-rad, qy=cy+yOff;
   const est=2*Math.PI*Lc()*(Math.max(rhoAt(px,py),0.1)+Math.max(rhoAt(qx,qy),0.1));
   if(!ownerPay(owner,est,0)){ owner.on=false; owner.empty=true; return; }
   const A0=lastA||eng.readA(), B0=lastB||eng.readB();
@@ -2917,7 +3082,7 @@ function applyDegradeBeam(owner,x0,y0,tx,ty,dtf,isFinger){
   const d1=diagnose(eng.readS(),A0,B0,eng.readC(),eng.readGa()), E1=d1.E+d1.Ecore;
   const diff=Math.max(0,E1-E0)-est;
   if(Math.abs(diff)>1e-5) ownerCharge(owner,diff,0);
-  owner.degradeCD=3.2; owner.degradeCount=(owner.degradeCount||0)+1;
+  owner.degradeCD=5.0; owner.degradeCount=(owner.degradeCount||0)+1;
 }
 function sporesStep(dtf){
   const N=P.N, dx=P.dx, NN=N*N, dA=dx*dx;
@@ -3077,13 +3242,13 @@ function sporesStep(dtf){
         sp.beamReach=Math.min(tr.dist,(sp.beamReach||0)+42*dtf);
         const frac=tr.dist>1e-4?clamp(sp.beamReach/tr.dist,0,1):1;
         sp.rx=sp.x+(tr.x-sp.x)*frac; sp.ry=sp.y+(tr.y-sp.y)*frac;
-        emitters.push({x:sp.x/dx,y:sp.y/dx,wp:1.6/dx,wt:2.0/dx,amp:0.55,ux,uy,kDir:calcKDir(0.85,sp.x,sp.y),omega:0.85,phase:0,owner:sp});
+        emitters.push({x:sp.x/dx,y:sp.y/dx,wp:1.6/dx,wt:2.0/dx,amp:0.28,ux,uy,kDir:calcKDir(0.85,sp.x,sp.y),omega:0.85,phase:0,owner:sp});
         if(!tr.blocked && sp.beamReach>=Math.max(0,tr.dist-2.5)){
           purifyZones.push({x:sp.rx,y:sp.ry,r:sp.r||7.0});
-          if(dtf>0 && !ownerPay(sp,0.12*dtf,0)){ sp.on=false; sp.empty=true; }
+          if(dtf>0 && !ownerPay(sp,0.08*dtf,0)){ sp.on=false; sp.empty=true; }
         }
       } else {
-        emitters.push({x:sp.x/dx,y:sp.y/dx,wp:1.6/dx,wt:2.0/dx,amp:0.75,ux,uy,kDir:calcKDir(1.65,sp.x,sp.y),omega:1.65,phase:0,owner:sp});
+        emitters.push({x:sp.x/dx,y:sp.y/dx,wp:1.6/dx,wt:2.0/dx,amp:0.22,ux,uy,kDir:calcKDir(1.35,sp.x,sp.y),omega:1.35,phase:0,owner:sp});
         applyDegradeBeam(sp,sp.x,sp.y,sp.tx,sp.ty,dtf,false);
       }
     }
@@ -3246,7 +3411,7 @@ function drawOverlay(){
     }
   }
   for(const b of bodies){
-    const [fill,stroke]=b.fixed?['#4b4540','#2f2b27']:MATCOL(b);
+    const [fill,stroke]=(b.fixed&&!b.tag)?['#4b4540','#2f2b27']:MATCOL(b);
     c.beginPath();
     if(b.shape.gear){ const g=b.shape.gear, n=g.z*10; for(let k=0;k<=n;k++){ const th=2*Math.PI*k/n, r=gearR(g,th), x=X(b.x+Math.cos(th+b.a)*r), y=Y(b.y+Math.sin(th+b.a)*r); k?c.lineTo(x,y):c.moveTo(x,y); } c.closePath(); }
     else if(b.shape.type==='circle'){ c.arc(X(b.x),Y(b.y),b.shape.r*cam.scale,0,Math.PI*2); }
@@ -3358,6 +3523,16 @@ function drawOverlay(){
               c.beginPath(); c.moveTo(mx-vy*hs,my+vx*hs); c.lineTo(mx+vy*hs,my-vx*hs); c.stroke();
             }
           }
+          // 導波管流動發光波脈點（視覺直觀呈現波沿管轉彎）
+          if(sp.mode==='guide' && sp.on && sp.grownPts.length>=3){
+            const nP=sp.grownPts.length-1;
+            for(let p=0;p<4;p++){
+              const t=((simT*0.45+p/4)%1)*nP, i0=Math.floor(t), i1=Math.min(nP,i0+1), f=t-i0;
+              const px=sp.grownPts[i0][0]*(1-f)+sp.grownPts[i1][0]*f, py=sp.grownPts[i0][1]*(1-f)+sp.grownPts[i1][1]*f;
+              c.beginPath(); c.arc(X(px),Y(py),3.6*dpr,0,Math.PI*2);
+              c.fillStyle='rgba(255,235,170,.92)'; c.fill();
+            }
+          }
         }
       } else {
         const tx=X(sp.tx), ty=Y(sp.ty);
@@ -3402,6 +3577,37 @@ function drawOverlay(){
       c.restore();
     }
   }
+  // 示範場景即時畫布狀態膠囊（一眼看懂每個律正在發生的效果）
+  const drawPill=(wx,wy,txt,fg,bg)=>{
+    c.save(); c.font=`600 ${11*dpr}px system-ui,sans-serif`;
+    const padX=7*dpr, h=20*dpr, tw=c.measureText(txt).width+padX*2, px=X(wx)-tw/2, py=Y(wy)-h/2;
+    c.fillStyle=bg||'rgba(15,20,27,.82)'; c.strokeStyle=fg||'#7fd1b9'; c.lineWidth=1.2*dpr;
+    c.beginPath(); c.roundRect(px,py,tw,h,6*dpr); c.fill(); c.stroke();
+    c.fillStyle=fg||'#e8ebf0'; c.textAlign='center'; c.textBaseline='middle';
+    c.fillText(txt,X(wx),Y(wy)); c.restore();
+  };
+  if(currentScene==='demo_lift'){
+    const st=bodies.find(b=>b.tag==='lift_stone');
+    if(st){
+      const dyCm=(st.y-(st.y0||12.2))*UNIT.ell*100;
+      const blocked=spores.some(s=>s.law==='gou'&&s.blocked);
+      const txt=blocked?'導波管受阻（鉛牆截斷）':dyCm>3?`↑ 懸浮撐起 +${dyCm.toFixed(0)} cm`:'導波管聚波托舉中…';
+      drawPill(st.x,st.y+8.5,txt,blocked?'#ff7b6b':'#ffd36b');
+    }
+  } else if(currentScene==='demo_shield'){
+    const sh=spores.find(s=>s.law==='gou'&&s.mode==='barrier');
+    const cm=spores.find(s=>s.law==='kong'&&s.mode==='calm');
+    const wd=bodies.find(b=>b.tag==='shield_wood');
+    const st=bodies.find(b=>b.tag==='calm_stone');
+    if(sh) drawPill(40,88,sh.on?'魔素盾｜全反射擋波中':'魔素盾｜已關閉',sh.on?'#7fd8ff':'#ff7b6b');
+    if(wd){ const raw=(wd.x-(wd.x0||54))*UNIT.ell*100, dCm=Math.abs(raw)<0.5?0:raw; drawPill(wd.x,wd.y+7.5,`木塊 位移 ${dCm>0?'+':''}${dCm.toFixed(0)} cm`,Math.abs(dCm)<8?'#7fd1b9':'#ffd36b'); }
+    if(st) drawPill(st.x,st.y+8.5,cm&&cm.on?'空相平波｜穩住石塊':'平波已關｜亂波沖飛！',cm&&cm.on?'#66e0ff':'#ff7b6b');
+  } else if(currentScene==='demo_hui' && diag){
+    const sA=bodies.find(b=>b.tag==='hui_purify'), sB=bodies.find(b=>b.tag==='hui_degrade');
+    const cnt=b=>diag.vort.filter(v=>Math.hypot(v[0]-b.x,v[1]-b.y)<=7.2).length;
+    if(sA){ const n=cnt(sA); drawPill(sA.x,sA.y+8.5,n===0?'暗魔素：0 顆（已淨化）':`暗魔素：${n} 顆（淨化中…）`,n===0?'#7fd1b9':'#f0b86e'); }
+    if(sB){ const n=cnt(sB); drawPill(sB.x,sB.y+8.5,n>0?`暗魔素：${n} 顆（已劣化釘入）`:'暗魔素：0 顆（劣化中…）',n>0?'#ff7b6b':'#cfd6e0'); }
+  }
   if(arrays.length){
     for(const ar of arrays){
       const ax=X(ar.x), ay=Y(ar.y), Rpx=ar.r*cam.scale, frac=ar.Emax>0?clamp(ar.Ebuf/ar.Emax,0,1):0;
@@ -3438,12 +3644,15 @@ function drawOverlay(){
 }
 function updateHUD(now){
   fpsN++; if(now-fpsT>1000){ fps=fpsN*1000/(now-fpsT); fpsN=0; fpsT=now; }
-  $('sporeBar').style.width=(100*clamp(spore.E/P.sporeE,0,1))+'%';
+  const spBarFrac=spores.length?clamp(spores.reduce((a,s)=>a+s.E,0)/Math.max(1,spores.reduce((a,s)=>a+s.Emax,0)),0,1):clamp(spore.E/P.sporeE,0,1);
+  $('sporeBar').style.width=(100*spBarFrac)+'%';
   if(!diag) return;
   const core=diag.vort.filter(isCoreCirc), cp=core.filter(v=>v[2]>0).length;
   const E=U.E0, Qu=U.E0*U.T0;
+  const spSpent=spores.reduce((a,s)=>a+s.spentE,0)+spore.spentE;
+  const spHeat=spores.reduce((a,s)=>a+s.heat,0)+spore.heat;
   const rows=[['魔素荷 Q',fmt(diag.Q*Qu)+' J·s'],['場能量 E_ψ',fmt(diag.E*E)+' J'],...(Math.abs(diag.EV)>1e-3?[['位勢能 ∫Vj⁰',fmt(diag.EV*E)+' J']]:[]),['總帳 ledger',fmt(diag.ledger*E)+' J'],['暗魔素 +／−',diag.Np+'／'+diag.Nm],['淨繞數',String(diag.Np-diag.Nm)],['雲核能量',fmt(diag.Ecore*E)+' J'],['湮滅放熱',fmt(cl.heat*E)+' J（'+cl.ann+' 對）'],['拖曳耗散',fmt(cl.drag*E)+' J'],...(Math.abs(cl.convE)>1e-3?[['轉雲核能台階',fmt(cl.convE*E)+' J']]:[]),...(Math.abs(cl.worldE)>1e-3?[['世界功',fmt(cl.worldE*E)+' J']]:[]),...(core.length?[['其中繞芯環流',cp+'／'+(core.length-cp)]]:[]),
-    ['息孢能量',fmt(spore.E*E)+'／'+fmt(P.sporeE*E)+' J'],['息孢魔素荷',fmt(spore.Q*Qu)+'／'+fmt(P.sporeQ*Qu)+' J·s'],['淨付出',fmt(spore.spentE*E)+' J'],['其中熱損',fmt(spore.heat*E)+' J'],...(spore.debt>1e-3?[['待清欠款',fmt(spore.debt*E)+' J']]:[]),...(Math.abs(spore.vDecay)>1e-3?[['V 衰減做功',fmt(spore.vDecay*E)+' J']]:[]),
+    ['息孢總付出',fmt(spSpent*E)+' J'],['其中熱損',fmt(spHeat*E)+' J'],...(spore.debt>1e-3?[['待清欠款',fmt(spore.debt*E)+' J']]:[]),...(Math.abs(spore.vDecay)>1e-3?[['V 衰減做功',fmt(spore.vDecay*E)+' J']]:[]),
     ['時間',(simT*U.T0).toFixed(2)+' s'],['時間倍率',rateShown.toFixed(2)+'×'],['幀數',fps.toFixed(0)]];
   if(spores.length){ const act=spores.filter(s=>s.on).length, eb=spores.reduce((a,s)=>a+s.E,0); rows.splice(4,0,['實體息孢',act+'／'+spores.length+' 運作'],['息孢群餘能',fmt(eb*E)+' J']); }
   if(arrays.length){ const act=arrays.filter(a=>a.active).length, eb=arrays.reduce((s,a)=>s+a.Ebuf,0); rows.splice(4,0,['構相法陣',act+'／'+arrays.length+' 運作'],['法陣餘能',fmt(eb*E)+' J']); }
@@ -3456,7 +3665,7 @@ function updateHUD(now){
   $('hudGrid').innerHTML=rows.map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join('');
   const el=$('objF'); if(el&&selected) el.textContent=fmt(Math.hypot(selected.fx,selected.fy)*U.F0)+' N';
   const spEl=$('spE'); if(spEl&&selectedSpore) spEl.textContent=fmt(selectedSpore.E*E)+'／'+fmt(selectedSpore.Emax*E)+' J';
-  if(spore.empty&&spore.on&&!spore.warned){ spore.warned=true; toast(NO_REFILL?'息孢耗盡（?norefill 模式：請至設定手動補滿）':'息孢耗盡：放開手指就會回滿（便利設定，?norefill 可關）',2200); }
+  if(spore.empty&&spore.on&&!spore.warned){ spore.warned=true; toast(NO_REFILL?'息孢耗盡（?norefill 模式：請至設定手動補滿）':'息孢耗盡：點選息孢可補滿能量',2200); }
 }
 
 /* ================= 啟動 ================= */
@@ -3471,7 +3680,7 @@ function init(){
     backend=FULL_CPU?'CPU 全解析度（N=256，測試用）':'CPU 備援（低解析度 N=128）';
   }
   if(isMobile()){ $('hud').classList.add('collapsed'); $('hudToggle').textContent='展開'; }
-  buildToolbar(); buildMenu(); buildSceneMenu(); setTool('select'); resize(); loadScene('sandbox');
+  buildToolbar(); buildMenu(); buildSceneMenu(); buildGuide(); setTool('select'); resize(); loadScene('sandbox');
   sliderRow('rho0',$('rhoRow'),()=>{ quench=null; });
   addEventListener('resize',resize);
   const st=$('overlay');
@@ -3482,6 +3691,7 @@ function init(){
   $('bPlay').onclick=()=>{ running=!running; syncButtons(); };
   $('bReset').onclick=()=>{ closePopovers(null); loadScene(currentScene); };
   $('bScene').onclick=()=>{ const was=$('scenemenu').classList.contains('show'); buildSceneMenu(); closePopovers(was?null:'scene'); if(!was) $('scenemenu').classList.add('show'); syncSheetState(); };
+  $('bGuide').onclick=()=>{ const g=$('guide'), was=g.classList.contains('show'); if(!was) buildGuide(); closePopovers(was?null:'guide'); if(!was) g.classList.add('show'); syncSheetState(); };
   $('bGrav').onclick=()=>{ gravOn=!gravOn; syncButtons(); };
   $('bMagic').onclick=()=>{ showMagic=!showMagic; syncButtons(); toast(showMagic?'顯示魔素':'隱藏魔素：只看物件（物理照常運作）'); };
   $('bUndo').onclick=undo;
