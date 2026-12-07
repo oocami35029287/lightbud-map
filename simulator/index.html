@@ -127,7 +127,7 @@ body.sheet-open #toolbar,body.sheet-open #toolopts{pointer-events:none;opacity:.
 </div>
 
 <div id="titlebar" class="float">
-  <h1>光芽之夢<small>魔素模擬器 v0.6.1</small></h1>
+  <h1>光芽之夢<small>魔素模擬器 v0.7.0</small></h1>
   <p>即使世界早已荒蕪，那些未曾被聽見的願望，仍會在某個角落，悄悄長出微光。</p>
 </div>
 
@@ -1949,7 +1949,7 @@ function groundBodies(){ const Lw=L(); return [slab(Lw/2,4,Lw,8,0.85), slab(1.5,
 function scarLine(A,x1,y1,x2,y2,w){ const N=P.N,dx=P.dx; for(let j=0;j<N;j++) for(let i=0;i<N;i++){ const px=(i+0.5)*dx,py=(j+0.5)*dx;
   const ex=x2-x1,ey=y2-y1,t=clamp(((px-x1)*ex+(py-y1)*ey)/(ex*ex+ey*ey),0,1),d=Math.hypot(px-x1-t*ex,py-y1-t*ey); if(d<w) A[(j*N+i)*4]=Math.max(A[(j*N+i)*4],1-smooth(w*0.5,w,d)); } }
 const SCENES={
-  sandbox:{name:'四律沙盒', note:'自由實驗場：點左側「四律」任一工具，在畫布按住拖曳即可直接放出實體息孢並運作！點「四律導覽」看白話教學。',
+  sandbox:{name:'四律沙盒', note:'自由實驗場：點左側「四律」任一工具，在畫布按住拖曳即可放出實體息孢並長出「息芽管」運作！點「四律導覽」看白話教學。',
     build(){ riftReset(false,false); P.lam=LAM0; P.gamma=0.01; settleT=2.2; const Lw=L();
       bodies=[...groundBodies(),
         makeBody({kind:'box',size:8,x:Lw*0.32,y:12.2,density:1.5,mat:'stone'}),
@@ -1957,15 +1957,15 @@ const SCENES={
         makeBody({kind:'box',size:5,x:Lw*0.72,y:10.6,density:7.87,mat:'iron'})];
       return {S:vacuumState(P.rho0,0.005),aux:emptyAux(), after:()=>{
         placePair(Lw*0.52-2.0, 12.2, Lw*0.52+2.0, 12.2);
-        addSpore({x:Lw*0.20, y:26, tx:Lw*0.52, ty:12.2, law:'hui', mode:'purify', on:false});
+        addSpore({x:Lw*0.20, y:26, tx:Lw*0.52, ty:12.2, path:[[Lw*0.20,26],[Lw*0.52,12.2]], law:'hui', mode:'purify', on:false});
       }}; } },
-  demo_lift:{name:'示範：導波管轉彎撐石塊',
-    note:'左右對稱「構相 −V 導波管」穿過土石地面折轉至石塊底部兩角，配合管內「塑相波束」從遠處穩穩將 40 cm 石塊垂直托起懸浮！按上方鈕放鉛牆可立即截斷導波管。',
-    build(){ riftReset(false,false); P.rho0=1.0; P.lam=LAM0; P.gamma=0.012; settleT=0;
-      const st=makeBody({kind:'box',size:8,x:52,y:12.2,density:1.15,mat:'stone'}); st.tag='lift_stone'; st.y0=st.y;
+  demo_lift:{name:'示範：息芽管轉彎撐石塊',
+    note:'左右對稱「構相息芽管（−V 導波管）」穿土以「假根」錨定折轉至石塊底部，配合管內「塑相波束」托起石塊；若石塊開始搖晃偏移，活體息孢會自主萌發「穩態側枝息芽管」扶正！（放鉛牆或丟鐵塊可測枯斷與斬斷）',
+    build(){ riftReset(false,false); P.rho0=1.0; P.lam=LAM0; P.gamma=0.028; settleT=0;
+      const st=makeBody({kind:'box',size:8,x:52,y:12.2,density:1.15,mat:'stone'}); st.tag='lift_stone'; st.y0=st.y; st.x0=st.x;
       bodies=[...groundBodies(), st];
       return {S:vacuumState(P.rho0,0.002),aux:emptyAux(), after:()=>{
-        // 左右完全對稱 −V 導波管（塑相息孢置於 −V 管內：厚場零撕裂、零暗魔素、20 秒續航）
+        // 左右完全對稱 −V 息芽管（貼地穿土由假根錨定承受轉彎反作用力；塑相息孢置於管內零撕裂，遇搖晃自主萌發側枝穩態）
         addSpore({x:20, y:14.0, law:'gou', mode:'guide', V0:1.35, r:2.5, on:true,
           path:[[20,14.0],[24,7.8],[31,4.8],[44,4.8],[49.0,5.6],[49.0,9.6]]});
         addSpore({x:24, y:7.8, tx:31, ty:4.8, law:'su', mode:'beam', amp:0.92, omega:1.05, r:2.0, on:true});
@@ -1973,8 +1973,8 @@ const SCENES={
           path:[[84,14.0],[80,7.8],[73,4.8],[60,4.8],[55.0,5.6],[55.0,9.6]]});
         addSpore({x:80, y:7.8, tx:73, ty:4.8, law:'su', mode:'beam', amp:0.92, omega:1.05, r:2.0, on:true});
       }}; } },
-  demo_shield:{name:'示範：構相盾擋波＋空相平波', grav:false,
-    note:'上排：左側導波管與塑相波束射向木塊，中央「構相魔素盾」截斷導波管並全反射擋波（按上方鈕關盾即可看導波管貫通把木塊轟飛！）。下排：右側「空相平波息孢」遠端壓平亂波穩住石塊！',
+  demo_shield:{name:'示範：菌膜盾擋波＋息芽管平波', grav:false,
+    note:'上排：中央構相息孢展開「菌膜魔素盾」截斷敵方息芽管並全反射塑相波束（關盾看木塊立刻被轟飛）。下排：右側空相息孢伸出「息芽管」包覆石塊就地鎖相平波穩住石塊！',
     build(){ riftReset(false,false); P.rho0=1.0; P.lam=LAM0; P.gamma=0.015; settleT=0;
       const wd=makeBody({kind:'box',size:7,x:56,y:68,density:0.45,mat:'wood'}); wd.tag='shield_wood'; wd.x0=wd.x;
       const st=makeBody({kind:'box',size:7,x:50,y:28,density:1.5,mat:'stone'}); st.tag='calm_stone'; st.x0=st.x;
@@ -1985,18 +1985,18 @@ const SCENES={
         if(d<15){ const f=0.45*Math.exp(-d*d/110), k=(j*N+i)*4; S[k]+=f*Math.cos(0.7*x+0.5*y); S[k+1]+=f*Math.sin(0.6*x-0.8*y); S[k+2]+=0.9*f*Math.sin(0.9*x); S[k+3]-=0.9*f*Math.cos(0.8*y); }
       }
       return {S, aux:emptyAux(), after:()=>{
-        // 上排：先建構相魔素盾（x=40, V0=1.85），再建導波管與管內塑相息孢；開盾時導波管於盾前截斷、關盾瞬間貫通至 x=51 轟飛木塊
+        // 上排：先建構相菌膜魔素盾（x=40, V0=1.85），再建導波息芽管與管內塑相息孢
         addSpore({x:40, y:52, law:'gou', mode:'barrier', V0:1.85, r:2.8, on:true,
           path:[[40,52],[40,60],[40,68],[40,76],[40,84]]});
         addSpore({x:16, y:68, law:'gou', mode:'guide', V0:1.35, r:2.5, on:true,
           path:[[16,68],[26,68],[34,68],[42,68],[50.5,68]]});
         addSpore({x:26, y:68, tx:52, ty:68, law:'su', mode:'beam', amp:0.78, omega:1.05, r:2.0, on:true});
-        // 下排：零撕裂持續攪波息孢 + 右側空相平波穩相息孢
+        // 下排：持續攪波息孢 + 右側空相息芽管包覆石塊就地鎖相平波
         addSpore({x:22, y:28, tx:50, ty:28, law:'kong', mode:'wave', amp:0.45, omega:1.15, r:2.0, Emax:40000, Qmax:30000, on:true});
-        addSpore({x:78, y:28, tx:50, ty:28, law:'kong', mode:'calm', r:7.5, on:true});
+        addSpore({x:78, y:28, tx:50, ty:28, path:[[78,28],[64,28],[50,28]], law:'kong', mode:'calm', r:7.5, on:true});
       }}; } },
-  demo_hui:{name:'示範：迴相遠端淨化與劣化', grav:false,
-    note:'左上固定石塊內嵌 2 對暗魔素，「迴相淨化息孢」遠端震鬆使其配對湮滅歸零；右下固定骨塊原本乾淨，「迴相劣化息孢」遠端撕出暗魔素穩穩釘入！（按上方鈕放白域牆可阻斷兩邊）',
+  demo_hui:{name:'示範：迴相息芽管淨化與劣化', grav:false,
+    note:'左上固定石塊內嵌 2 對暗魔素，迴相息孢伸出「息芽管」接觸石塊表層就地解釘淨化歸零；右下骨塊則由息芽管貼表近場劣化釘入暗魔素！（放白域牆立即枯斷兩側息芽管）',
     build(){ riftReset(false,false); P.rho0=1.0; P.lam=LAM0; P.gamma=0.010; settleT=0;
       const sA=makeBody({kind:'box',size:8,x:42,y:64,density:1.5,mat:'stone',fixed:true}); sA.tag='hui_purify';
       const sB=makeBody({kind:'box',size:9,x:62,y:32,density:1.9,mat:'bone',fixed:true}); sB.tag='hui_degrade';
@@ -2004,8 +2004,8 @@ const SCENES={
       return {S:vacuumState(P.rho0,0.002), aux:emptyAux(), after:()=>{
         placePair(39.8, 65.5, 44.2, 65.5);
         placePair(44.2, 62.5, 39.8, 62.5);
-        addSpore({x:18, y:64, tx:42, ty:64, law:'hui', mode:'purify', on:true});
-        addSpore({x:86, y:32, tx:62, ty:32, law:'hui', mode:'degrade', on:true});
+        addSpore({x:18, y:64, tx:42, ty:64, path:[[18,64],[30,64],[42,64]], law:'hui', mode:'purify', on:true});
+        addSpore({x:86, y:32, tx:62, ty:32, path:[[86,32],[74,32],[62,32]], law:'hui', mode:'degrade', on:true});
       }}; } },
   array:{name:'封印匣與構相法陣',
     note:'左側為實體鉛封魔素匣（ρ＝11.34，截止頻率 ω_m≈1.13，內部預封 ω＝0.70 定頻魔素、零維持費常駐）；中央為預存能量固定幾何觸發法陣（符合 K4L8 方案 a，受波觸發、含關機保證金）；右下為 40 cm 石塊。',
@@ -2133,14 +2133,14 @@ const TOOLOPTS={
   plate:{params:['newSize','newDensity'],mat:true,fixed:true,short:'在畫布點一下放置薄板',hint:'在畫面上點一下放置（寬為大小、厚為五分之一）。磁浮用的鐵板、銅板就是這種形狀。'},
   terrain:{short:'按住拖曳畫出固定矩形地形',hint:'按住拖出一個矩形，放開後成為固定地形。'},
   delete:{short:'點一下刪除物件、息孢或法陣',hint:'點一下要刪除的物件、實體息孢或構相法陣。'},
-  kong:{seg:['kongMode',[['calm','遠端平波穩相'],['wave','定頻發波']]],params:['drvAmp','drvOmega','drvR'],short:'拖曳放空相息孢：起點＝息孢，終點＝平波／發波目標',hint:'空相息孢：按住拖曳即可在起點放出一顆實體空相息孢。「遠端平波穩相」主動壓平亂波穩住震盪物體；「定頻發波」射出定向相位波束（對準 ω_k＝1.15 可共鳴開裂隙）。點既有息孢可直接移位或轉向。'},
-  gou:{seg:['gouMode',[['guide','導波管 −V（讓波轉彎）'],['barrier','魔素盾（擋波反彈）']]],params:['gouS','gouR','tauV'],short:'拖曳放構相息孢：沿軌跡長出可轉彎導波管或魔素盾',hint:'構相息孢：按住拖曳即可從起點息孢連續長出一條可彎曲的「導波管 −V」（可穿土石把塑相波導到石塊下方往上撐）或「魔素盾」（全反射擋波並阻隔遠端光束）。遇白域或鐵／銅／鉛立即截斷。'},
-  hui:{seg:['huiMode',[['purify','遠端淨化'],['degrade','遠端劣化']]],params:['huiR','tauQ'],hui:true,short:'拖曳放迴相息孢：起點＝息孢，終點＝淨化／劣化目標',hint:'迴相息孢：按住拖曳即可放出一顆實體迴相息孢。「遠端淨化」震鬆目標物體內的暗魔素使其配對湮滅；「遠端劣化」撕出暗魔素並釘入目標侵蝕。點既有息孢可開關或改模式。'},
-  su:{params:['suAmp','suOmega','suR'],short:'拖曳放塑相息孢：起點＝息孢，終點＝發射推／托方向',hint:'塑相息孢：按住拖曳即可在起點放出一顆實體塑相息孢，朝拖曳方向集中發射定向波束推動物體；配合構相「導波管 −V」把波導到石塊正下方，即可遠端撐起石塊！'},
+  kong:{seg:['kongMode',[['calm','息芽管平波穩相'],['wave','定頻發波']]],params:['drvAmp','drvOmega','drvR'],short:'拖曳放空相息孢：平波會沿軌跡長出息芽管包覆目標',hint:'空相息孢：「息芽管平波穩相」可拖出彎曲息芽管繞過障礙、貼近震盪物體就地鎖相吸波；「定頻發波」射出定向相位波束（對準 ω_k＝1.15 可共鳴開裂隙）。點既有息孢可直接移位或改方向。'},
+  gou:{seg:['gouMode',[['guide','息芽管導波 −V（假根承力）'],['barrier','菌膜魔素盾（擋波反彈）']]],params:['gouS','gouR','tauV'],short:'拖曳放構相息孢：沿軌跡長出息芽管導波或菌膜魔素盾',hint:'構相息孢：按住拖曳從息孢連續萌發「息芽管 −V 導波管」（貼地／穿土時會長出假根錨定承擔轉彎反作用力，懸空急轉遇強波會扯斷）或展開「菌膜魔素盾」（全反射擋波並截斷敵方息芽管）。遇白域、重金屬或高速物斬擊即枯斷。'},
+  hui:{seg:['huiMode',[['purify','息芽管近場淨化'],['degrade','息芽管近場劣化']]],params:['huiR','tauQ'],hui:true,short:'拖曳放迴相息孢：沿軌跡長出息芽管觸及物體表層施展',hint:'迴相息孢：按住拖曳長出可彎曲「息芽管」，尖端必須實際接觸物體表層才生效。「近場淨化」解釘震鬆暗魔素配對湮滅；「近場劣化」撕出暗魔素釘入目標。遇白域、重金屬或物理斬擊立即枯斷。'},
+  su:{params:['suAmp','suOmega','suR'],short:'拖曳放塑相息孢：起點＝息孢，終點＝發射推／托方向',hint:'塑相息孢：按住拖曳即可在起點放出一顆實體塑相息孢，朝拖曳方向集中發射定向波束推動物體；配合構相「息芽管導波 −V」把波導到石塊正下方，即可遠端撐起石塊！'},
   array:{seg:['arrMode',[['barrier','觸發勢壘 +V'],['well','觸發勢井 −V']]],params:['arrV','arrR','arrE'],short:'點一下放置預存能量觸發法陣',hint:'點一下放置預存能量的固定幾何開關法陣（C，符合 K4L8 方案 a）：待機極微耗，受波觸發即撐起局域位勢 V(x)。'},
-  bg:{seg:['bgMode',[['off','塗成白域無場'],['on','恢復艾菲拉有場']]],params:['bgR'],short:'按住塗畫白域無場區（阻斷波與導波管）',hint:'環境設定：塗出白域無場區（ρ₀＜0），低於門檻的波與構相導波管皆無法穿過。'},
+  bg:{seg:['bgMode',[['off','塗成白域無場'],['on','恢復艾菲拉有場']]],params:['bgR'],short:'按住塗畫白域無場區（枯斷波與息芽管）',hint:'環境設定：塗出白域無場區（ρ₀＜0），低於門檻的波與息芽管皆無法穿過。'},
   cond:{params:['condOmega','condR'],short:'按住刷出定頻魔素波（環境測試筆）',hint:'環境測試筆（不扣息孢）：刷出定頻魔素。'},
-  pair:{params:['pairGap'],short:'點一下放入一正一反暗魔素對',hint:'環境測試筆：點一下放入一正一反兩個暗魔素（供測試遠端淨化）。'},
+  pair:{params:['pairGap'],short:'點一下放入一正一反暗魔素對',hint:'環境測試筆：點一下放入一正一反兩個暗魔素（供測試息芽管淨化）。'},
   tear:{params:['tearR'],short:'按住在局部快速撕裂場（環境測試筆）',hint:'環境測試筆：按住在局部快速撕裂場。'},
   scar:{seg:['scarMode',[['draw','畫'],['erase','擦']]],params:['scarW','scarD'],short:'按住畫出空間傷痕（四律無法改動）',hint:'環境設定：畫出空間傷痕（從當地背景 ρ₀ 扣深度，淺傷痕釘暗魔素、深傷痕成無場區）。四律無法改動傷痕。'}
 };
@@ -2261,13 +2261,13 @@ function renderToolOpts(){
 }
 function buildGuide(){
   const g=$('guide'); g.innerHTML='';
-  g.insertAdjacentHTML('beforeend','<h3><span>四律白話導覽（所有魔素皆由「實體息孢」或「法陣」發出）</span><button class="xbtn" id="gClose" aria-label="關閉">✕</button></h3>');
+  g.insertAdjacentHTML('beforeend','<h3><span>四律白話導覽（所有遠端操縱皆透過活體「息芽管」延伸接觸）</span><button class="xbtn" id="gClose" aria-label="關閉">✕</button></h3>');
   $('gClose').onclick=()=>{ closePopovers(null); };
   const cards=[
-    {col:'#ffd36b',title:'塑相息孢｜定向推與撐',desc:'像高壓魔素噴口，朝指定方向發射定向波束推開物體。把波灌進「構相導波管」就能從遠處把石塊垂直撐起懸浮。',how:'用法：選「四律 → 塑相息孢」，在畫布按住拖曳瞄準目標。',demo:'demo_lift',tool:'su'},
-    {col:'#f080d8',title:'構相息孢｜導波管與魔素盾',desc:'從息孢本體長出連續通道：「導波管 −V」能穿過土石讓波轉彎；「魔素盾」像防護牆一樣全反射來襲波束與光束。',how:'用法：選「四律 → 構相息孢」，拖出管線或盾牆（遇白域／重金屬截斷）。',demo:'demo_shield',tool:'gou'},
-    {col:'#66e0ff',title:'空相息孢｜平波穩相與共鳴',desc:'「遠端平波」可從遠處瞬間壓平亂波、讓晃動的物體停穩；「定頻發波」對準裂隙頻率可共鳴開啟空間裂隙。',how:'用法：選「四律 → 空相息孢」，拖向震盪物體或裂隙頸口。',demo:'demo_shield',tool:'kong'},
-    {col:'#7fd1b9',title:'迴相息孢｜遠端淨化與劣化',desc:'「淨化」遠端震鬆物體裡被釘住的暗魔素使其湮滅歸零；「劣化」則從遠處把成對暗魔素撕開並釘入目標侵蝕。',how:'用法：選「四律 → 迴相息孢」，切換淨化／劣化後拖向目標物體。',demo:'demo_hui',tool:'hui'}
+    {col:'#ffd36b',title:'塑相息孢｜定向推與撐',desc:'像高壓魔素噴口，朝指定方向發射定向波束推開物體。把波灌進「構相息芽管」就能穿土轉彎把石塊垂直撐起懸浮。',how:'用法：選「四律 → 塑相息孢」，在畫布按住拖曳瞄準方向。',demo:'demo_lift',tool:'su'},
+    {col:'#f080d8',title:'構相息孢｜息芽管導波與菌膜盾',desc:'息芽管本身零機械硬度，全靠魔素場支撐：導波管穿土時生「假根」承擔轉彎反作用力（懸空急轉會先被波推歪再扯斷）；「菌膜魔素盾」全反射魔素波並截斷敵方息芽管。',how:'用法：選「四律 → 構相息孢」，拖出管線或盾牆（遇白域／重金屬／斬擊枯斷）。',demo:'demo_shield',tool:'gou'},
+    {col:'#66e0ff',title:'空相息孢｜息芽管平波與共鳴',desc:'「息芽管平波」沿路長出息芽管包覆晃動目標就地鎖相吸波（可繞路避障礙）；「定頻發波」對準裂隙頻率可共鳴開啟空間裂隙。',how:'用法：選「四律 → 空相息孢」，拖出息芽管路徑到目標或瞄準裂隙。',demo:'demo_shield',tool:'kong'},
+    {col:'#7fd1b9',title:'迴相息孢｜息芽管近場淨化與劣化',desc:'長出「息芽管」實際接觸目標表層後就地運作：「淨化」震鬆暗魔素使其湮滅歸零；「劣化」撕出暗魔素並釘入目標侵蝕。',how:'用法：選「四律 → 迴相息孢」，切換淨化／劣化後拖曳息芽管觸及物體。',demo:'demo_hui',tool:'hui'}
   ];
   const grid=document.createElement('div'); grid.className='ggrid';
   for(const c of cards){
@@ -2275,11 +2275,11 @@ function buildGuide(){
     el.innerHTML=`<h4><i class="dot" style="background:${c.col}"></i>${c.title}</h4><p>${c.desc}</p><div class="ghow">${c.how}</div><div class="gact"><button class="small on">▶ 看示範</button><button class="small">✋ 自己試</button></div>`;
     const [bDemo,bTry]=el.querySelectorAll('button');
     bDemo.onclick=()=>{ closePopovers(null); loadScene(c.demo); };
-    bTry.onclick=()=>{ closePopovers(null); if(currentScene!=='sandbox') loadScene('sandbox'); setTool(c.tool); toast('在畫布任意處按住拖曳，就能直接放出「'+TOOLNAME[c.tool][1]+'」！',3500); };
+    bTry.onclick=()=>{ closePopovers(null); if(currentScene!=='sandbox') loadScene('sandbox'); setTool(c.tool); toast('在畫布任意處按住拖曳，就能放出「'+TOOLNAME[c.tool][1]+'」並長出息芽管！',3500); };
     grid.appendChild(el);
   }
   g.appendChild(grid);
-  g.insertAdjacentHTML('beforeend','<div class="gfoot"><span>提示：點場上任何一顆息孢，就能隨時開關、換四律、補滿能量或拖曳轉向。</span><button class="small" id="gStartDemo">從第一個示範開始看 →</button></div>');
+  g.insertAdjacentHTML('beforeend','<div class="gfoot"><span>提示：息芽管遇白域、重金屬或移動重物斬擊會當場枯斷並須重新生長；點任何息孢可隨時調整。</span><button class="small" id="gStartDemo">從第一個示範開始看 →</button></div>');
   $('gStartDemo').onclick=()=>{ closePopovers(null); loadScene('demo_lift'); };
 }
 let demoWallOn=false;
@@ -2289,37 +2289,44 @@ function renderDemoBar(){
   if(!showScenes.includes(currentScene)){ bar.classList.remove('show'); fitCamera(); return; }
   const addBtn=(txt,on,fn)=>{ const b=document.createElement('button'); b.textContent=txt; if(on) b.classList.add('on'); b.onclick=fn; bar.appendChild(b); return b; };
   if(currentScene==='demo_lift'){
-    bar.insertAdjacentHTML('beforeend','<span class="dtag">導波管撐舉實驗</span>');
+    bar.insertAdjacentHTML('beforeend','<span class="dtag">息芽管撐舉實驗</span>');
     const hasLead=bodies.some(b=>b.tag==='demo_lead');
-    addBtn(hasLead?'拆掉鉛牆（恢復撐舉）':'放鉛牆擋導波管',hasLead,()=>{
+    addBtn(hasLead?'拆鉛牆':'放鉛牆阻斷',hasLead,()=>{
       if(bodies.some(b=>b.tag==='demo_lead')){
         bodies=bodies.filter(b=>b.tag!=='demo_lead');
-        toast('已拆掉鉛牆：導波管重新延伸並托起石塊！',2600);
+        toast('已拆掉鉛牆：息芽管重新生長並托起石塊！',2600);
       } else {
         const l1=slab(36,5.2,3.2,5.6,11.34,'lead'); l1.tag='demo_lead';
         const l2=slab(68,5.2,3.2,5.6,11.34,'lead'); l2.tag='demo_lead';
         bodies.push(l1,l2);
-        toast('已放入鉛牆（重金屬）：兩側導波管立即被截斷，石塊失去支撐落地！',3000);
+        toast('已放入鉛牆（重金屬）：兩側息芽管立即枯斷，石塊失去支撐！',3000);
       }
       renderDemoBar();
     });
+    addBtn('丟鐵塊斬管',false,()=>{
+      bodies=bodies.filter(b=>b.tag!=='demo_blade');
+      const bl=makeBody({kind:'box',size:4.2,x:22,y:24,density:7.87,mat:'iron'});
+      bl.tag='demo_blade'; bl.vx=0.4; bl.vy=-5.8;
+      bodies.push(bl);
+      toast('高速鐵塊落下斬斷左側息芽管！觀察斷點枯萎與再生。',2800);
+    });
     addBtn('重播',false,()=>loadScene('demo_lift'));
-    addBtn('下一個示範：魔素盾＋平波 →',false,()=>loadScene('demo_shield'));
+    addBtn('下一示範 →',false,()=>loadScene('demo_shield'));
   } else if(currentScene==='demo_shield'){
-    bar.insertAdjacentHTML('beforeend','<span class="dtag">盾擋波與空相平波</span>');
+    bar.insertAdjacentHTML('beforeend','<span class="dtag">菌膜盾與平波管</span>');
     const sh=spores.find(s=>s.law==='gou'&&s.mode==='barrier');
     const cm=spores.find(s=>s.law==='kong'&&s.mode==='calm');
-    addBtn('魔素盾：'+(sh&&sh.on?'開啟中':'已關閉'),!!(sh&&sh.on),()=>{
-      if(sh){ sh.on=!sh.on; if(sh.on){ sh.empty=false; sh.E=sh.Emax; } renderDemoBar(); toast(sh.on?'魔素盾已開啟：全反射阻擋塑相波束':'魔素盾已關閉：觀察右側木塊立刻被塑相波吹飛！',2800); }
+    addBtn('菌膜盾：'+(sh&&sh.on?'開':'關'),!!(sh&&sh.on),()=>{
+      if(sh){ sh.on=!sh.on; if(sh.on){ sh.empty=false; sh.E=sh.Emax; } renderDemoBar(); toast(sh.on?'菌膜魔素盾已展開：全反射擋波並截斷敵方息芽管':'菌膜魔素盾已關閉：觀察右側木塊立刻被塑相波吹飛！',2800); }
     });
-    addBtn('空相平波：'+(cm&&cm.on?'開啟中':'已關閉'),!!(cm&&cm.on),()=>{
-      if(cm){ cm.on=!cm.on; if(cm.on){ cm.empty=false; cm.beamReach=0; cm.E=cm.Emax; } renderDemoBar(); toast(cm.on?'空相平波已開啟：遠端壓平亂波穩住石塊':'空相平波已關閉：觀察下排石塊立刻被亂波轟飛！',2800); }
+    addBtn('平波管：'+(cm&&cm.on?'開':'關'),!!(cm&&cm.on),()=>{
+      if(cm){ cm.on=!cm.on; if(cm.on){ cm.empty=false; cm.growLen=0; cm.beamReach=0; cm.E=cm.Emax; } renderDemoBar(); toast(cm.on?'空相息芽管已伸出：貼近石塊就地鎖相平波':'空相息芽管已收回：觀察下排石塊立刻被亂波轟飛！',2800); }
     });
     addBtn('重播',false,()=>loadScene('demo_shield'));
-    addBtn('下一個示範：迴相淨化／劣化 →',false,()=>loadScene('demo_hui'));
+    addBtn('下一示範 →',false,()=>loadScene('demo_hui'));
   } else if(currentScene==='demo_hui'){
-    bar.insertAdjacentHTML('beforeend','<span class="dtag">迴相遠端淨化與劣化</span>');
-    addBtn(demoWallOn?'撤除白域牆（恢復貫通）':'放白域牆阻斷兩邊',demoWallOn,()=>{
+    bar.insertAdjacentHTML('beforeend','<span class="dtag">迴相息芽管實驗</span>');
+    addBtn(demoWallOn?'撤白域牆':'放白域牆枯斷',demoWallOn,()=>{
       demoWallOn=!demoWallOn;
       const B=eng.readB(), N=P.N, dx=P.dx;
       for(let j=0;j<N;j++) for(let i=0;i<N;i++){
@@ -2327,29 +2334,29 @@ function renderDemoBar(){
         if((x>=27&&x<=32)||(x>=72&&x<=77)) B[(j*N+i)*4+2]=demoWallOn?1:0;
       }
       eng.upload(eng.readS(),eng.readA(),B);
-      spores.forEach(s=>{ s.beamReach=0; });
-      toast(demoWallOn?'已升起白域無場牆：淨化與劣化波束均立即受阻！':'已撤除白域牆：兩側迴相息孢恢復遠端貫通！',2800);
+      if(!demoWallOn) spores.forEach(s=>{ s.beamReach=0; });
+      toast(demoWallOn?'已升起白域無場牆：兩側迴相息芽管立即枯斷！':'已撤除白域牆：兩側息芽管重新生長接觸物體！',2800);
       renderDemoBar();
     });
     addBtn('重播',false,()=>loadScene('demo_hui'));
-    addBtn('下一個示範：空間裂隙 →',false,()=>loadScene('rift'));
+    addBtn('下一示範 →',false,()=>loadScene('rift'));
   } else if(currentScene==='rift'){
     bar.insertAdjacentHTML('beforeend','<span class="dtag">空間裂隙共鳴</span>');
     const rs=spores[0];
-    addBtn('空相共鳴息孢：'+(rs&&rs.on?'開啟中':'已關閉'),!!(rs&&rs.on),()=>{
+    addBtn('共鳴息孢：'+(rs&&rs.on?'開':'關'),!!(rs&&rs.on),()=>{
       if(rs){ rs.on=!rs.on; if(rs.on){ rs.empty=false; rs.E=rs.Emax; } renderDemoBar(); toast(rs.on?'共鳴息孢啟動（ω＝1.15）：觀察頸口綠光共鳴開啟！':'已關閉共鳴息孢',2600); }
     });
     addBtn('重播',false,()=>loadScene('rift'));
-    addBtn('← 回四律沙盒自由玩',false,()=>loadScene('sandbox'));
+    addBtn('← 回沙盒',false,()=>loadScene('sandbox'));
   }
   bar.classList.add('show');
   fitCamera();
 }
 const LAW_LABEL={kong:'空相',gou:'構相',hui:'迴相',su:'塑相'};
 const LAW_MODES={
-  kong:[['calm','遠端平波穩相'],['wave','定向定頻發波']],
-  gou:[['guide','導波管 −V'],['barrier','魔素盾（排場壁）']],
-  hui:[['purify','遠端淨化'],['degrade','遠端劣化']],
+  kong:[['calm','息芽管平波穩相'],['wave','定向定頻發波']],
+  gou:[['guide','息芽管導波 −V'],['barrier','菌膜魔素盾']],
+  hui:[['purify','息芽管近場淨化'],['degrade','息芽管近場劣化']],
   su:[['beam','定向撐舉／推']]
 };
 function renderObjPanel(){
@@ -2360,21 +2367,21 @@ function renderObjPanel(){
     $('objClose').onclick=()=>{ selectedSpore=null; renderObjPanel(); };
     const topBtn=document.createElement('div'); topBtn.className='seg';
     const tg=document.createElement('button'); tg.className='small'+(sp.on?' on':''); tg.textContent=sp.on?'運作中（點此關閉）':'已關閉（點此啟動）';
-    tg.onclick=()=>{ sp.on=!sp.on; if(sp.on){ sp.empty=false; sp.beamReach=0; if(sp.E<=1&&!NO_REFILL){ sp.E=sp.Emax; sp.Q=sp.Qmax; } } renderObjPanel(); };
+    tg.onclick=()=>{ sp.on=!sp.on; if(sp.on){ sp.empty=false; sp.growLen=0; sp.beamReach=0; sp.snapT=0; if(sp.E<=1&&!NO_REFILL){ sp.E=sp.Emax; sp.Q=sp.Qmax; } } renderObjPanel(); };
     const rf=document.createElement('button'); rf.className='small'; rf.textContent='補滿能量';
     rf.onclick=()=>{ sp.E=sp.Emax; sp.Q=sp.Qmax; sp.debt=0; sp.empty=false; renderObjPanel(); };
     topBtn.appendChild(tg); topBtn.appendChild(rf); p.appendChild(topBtn);
     const ls=document.createElement('div'); ls.className='seg';
     for(const [lw,lb] of Object.entries(LAW_LABEL)){
       const bt=document.createElement('button'); bt.className='small'+(sp.law===lw?' on':''); bt.textContent=lb;
-      bt.onclick=()=>{ sp.law=lw; sp.mode=LAW_MODES[lw][0][0]; sp.beamReach=0; if(lw==='gou'&&(!sp.path||sp.path.length<2)) sp.path=[[sp.x,sp.y],[sp.tx,sp.ty]]; renderObjPanel(); };
+      bt.onclick=()=>{ sp.law=lw; sp.mode=LAW_MODES[lw][0][0]; sp.growLen=0; sp.beamReach=0; sp.snapT=0; if(usesTube(sp)&&(!sp.path||sp.path.length<2)) sp.path=[[sp.x,sp.y],[sp.tx,sp.ty]]; renderObjPanel(); };
       ls.appendChild(bt);
     }
     p.appendChild(ls);
     const ms=document.createElement('div'); ms.className='seg';
     for(const [m,lb] of LAW_MODES[sp.law]){
       const bt=document.createElement('button'); bt.className='small'+(sp.mode===m?' on':''); bt.textContent=lb;
-      bt.onclick=()=>{ sp.mode=m; sp.beamReach=0; renderObjPanel(); };
+      bt.onclick=()=>{ sp.mode=m; sp.growLen=0; sp.beamReach=0; sp.snapT=0; if(usesTube(sp)&&(!sp.path||sp.path.length<2)) sp.path=[[sp.x,sp.y],[sp.tx,sp.ty]]; renderObjPanel(); };
       ms.appendChild(bt);
     }
     p.appendChild(ms);
@@ -2390,9 +2397,11 @@ function renderObjPanel(){
       mk('波頻率 ω',()=>sp.omega,v=>sp.omega=v,0.2,2.8,0.05,'hz');
       mk('波束寬',()=>sp.r,v=>sp.r=v,1.2,6,0.2,'len');
     } else {
-      mk('作用半徑',()=>sp.r,v=>sp.r=v,2.5,14,0.5,'len');
+      mk('末端半徑',()=>sp.r,v=>sp.r=v,2.5,14,0.5,'len');
     }
-    p.insertAdjacentHTML('beforeend',`<p class="hint">餘能 <span id="spE">${fmt(sp.E*U.E0)}／${fmt(sp.Emax*U.E0)} J</span>${sp.blocked?'　<b style="color:#ff7b6b">路徑受阻（白域／重金屬）</b>':''}<br>拖曳息孢圓心可移動、拖曳箭頭尖端可轉向。</p>`);
+    const blkMsg=sp.blocked?(sp.blockReason==='cut'?'息芽管被物理斬斷':sp.blockReason==='stress'?'懸空轉彎應力扯斷（欠假根錨定）':'息芽管受阻（白域／重金屬／菌膜盾）'):sp.noContact?'息芽管尖端未接觸物體':'';
+    const lenInfo=usesTube(sp)?`｜管長 ${((sp.grownLen||0)*UNIT.ell*100).toFixed(0)} cm${sp.rhizoidPts&&sp.rhizoidPts.length?'（假根錨定）':''}`:'';
+    p.insertAdjacentHTML('beforeend',`<p class="hint">餘能 <span id="spE">${fmt(sp.E*U.E0)}／${fmt(sp.Emax*U.E0)} J</span>${lenInfo}${blkMsg?`　<b style="color:#ff7b6b">${blkMsg}</b>`:''}<br>拖曳息孢圓心可移動、拖曳末端把手可改目標。</p>`);
     const del=document.createElement('button'); del.className='small'; del.textContent='移除此息孢';
     del.onclick=()=>{ removeSpore(sp); selectedSpore=null; renderObjPanel(); };
     p.appendChild(del);
@@ -2442,9 +2451,9 @@ function buildFormula(){
   $('fClose').onclick=()=>{ closePopovers(null); fitCamera(); };
   const sec=(eq,keys,note)=>{ f.insertAdjacentHTML('beforeend',`<div class="eq">${eq}</div>`); const box=document.createElement('div'); f.appendChild(box); keys.forEach(k=>sliderRow(k,box,()=>{ if((k==='sporeE'||k==='sporeQ')&&!spore.on) refillSpore(); })); if(note) f.insertAdjacentHTML('beforeend',`<p class="hint">${note}</p>`); };
   sec('ℒ = |D<sub>0</sub>ψ|² − |<b>D</b>ψ|² − (<b>g</b>/2)(|ψ|² − <b>ρ₀</b>(x))² − <b>λ</b>ρ|ψ|²，D<sub>0</sub>＝∂<sub>t</sub>＋iV、<b>D</b>＝∇＋i<b>a</b>',['rho0','g','lam'],
-    'v0.6.1 全四律工具統一由實體息孢發出（與實體法陣為唯二魔素源），採二階對稱辛 Strang 分裂。構相（方案二，C）自息孢本體連續延伸出 −V 導波管（可穿普通土石使波轉彎）或魔素盾（排場壁 Δρ₀＜0，無約瑟夫森邊緣洩漏、反射魔素波並阻擋遠端光束），遇白域（ρ₀＜0）或重金屬（ρ≥ρ_c）立即截斷，全週期分別以正則做功 ΣδV·j⁰ 或精確勢能做功 ΔU 與關機保證金嚴格記帳，場能 E_ψ 恆非負。');
+    'v0.7.0 實裝單一活體延伸載體「息芽管（Germ tube，A）」：拉格朗日量保持單一複數純量場不改動，遠端構相、空相平波與迴相淨化／劣化皆由息孢沿有場空間（ρ₀＞0）實際長出息芽管送達接觸端。構相導波管穿土時生「假根」承擔轉彎反作用力（懸空急轉遇強波會應力扯斷）；魔素盾由「菌膜」排場壁（Δρ₀＜0）構成。凡遇白域、重金屬、先建菌膜盾或高速重物斬擊即枯斷並全額結算，場能 E_ψ 恆非負。');
   sec('D<sub>0</sub>²ψ = <b>D</b>²ψ − [<b>g</b>(|ψ|² − <b>ρ₀</b>(x)) + <b>λ</b>ρ]ψ − (<b>γ</b>+γ<sub>平</sub>)π + Σ<sub>m≤6</sub>S<sub>m</sub> + <b>η</b>ξ(x,t)',['gamma','noise'],
-    'γ＝0、無外源時魔素荷 Q、正則能量 H＝E_ψ＋∫Vj⁰dA 與總帳嚴格守恆。塑相採純相控陣定向定頻波束 S<sub>m</sub> 配合導波管遠端撐舉／推動物件；空相支援遠端主動鎖相平波（γ<sub>平</sub> 耗散波動進熱帳、不動暗魔素）與定向共鳴發波；迴相支援遠端交變解釘淨化（零冷卻反生）與遠端劣化撕對（能量閘門計費），皆受因果與白域／重金屬阻隔。');
+    'γ＝0、無外源時魔素荷 Q、正則能量 H＝E_ψ＋∫Vj⁰dA 與總帳嚴格守恆。塑相採純相控陣定向波束 S<sub>m</sub>；空相平波由息芽管包覆目標就地鎖相吸波（γ<sub>平</sub> 耗散進熱帳、不動暗魔素）；迴相淨化／劣化嚴格限定於息芽管前端實際接觸物體表層施展並按管長與實測能量差計費。');
   sec('空間裂隙（C；PRP-ALL-T5K9）：E<sub>門</sub>＝−2<b>K</b>|ψ<sub>A</sub>||ψ<sub>B</sub>|cos(θ<sub>A</sub>−θ<sub>B</sub>)，ω<sub>c</sub>＝√(g|ρ₀<sup>W</sup>|)',['riftK','riftOmega','riftWd','riftEstar','chainSp'],
     '<b>頸口（拓撲黏接）、穿隧耦合 K 與古傷痕有限儲能 E_store 是設定（C）</b>，不新增魔素來源。對準固有頻率 ω<sub>k</sub>（且往白域需 ω＞ω<sub>c</sub>）時共鳴開門，K 隨時間變動的耦合功 δW_K 由頸口儲能 E_store 扣除；卡暗魔素累積真實湮滅放熱達 E* 則釋放有限儲能 E_store（嚴格依總帳預算）炸開並成對撕出暗魔素。');
   sec('暗魔素（每個量子一顆，C）：核能量 ε＝2π·ρ_eff·L<sub>c</sub>，L<sub>c</sub>＝ln(<b>σ</b>／核寬)＋0.47（場上解析到的部分另計）<br>受力 G＝4πq(ρu)×ẑ − 2πL<sub>c</sub>∇ρ_eff；過阻尼 v＝<b>μ</b>G（|G|＜釘點門檻時不動）＋載體速度<br>移動時連結相位跟著跳 2π（相滑）→ 流被拖慢＝波被吸收；正負相距半格內湮滅，ε 記進熱帳',['mu0','Fstar','blurS'],
@@ -2479,7 +2488,7 @@ function buildSettings(){
   for(const [k,l] of [['bg','背景場'],['active','魔素活動（定頻魔素與波）'],['dark','暗魔素'],['rings','渦環剖面連線'],['laws','四律效果'],['scar','空間傷痕'],['arrows','力箭頭'],['phase','相位彩色圖（物理檢查用）']]){
     const lab=document.createElement('label'); lab.className='chk'; lab.innerHTML=`<input type="checkbox" ${LAYERS[k]?'checked':''}> ${l}`;
     lab.querySelector('input').onchange=e=>LAYERS[k]=e.target.checked; ly.appendChild(lab); }
-  s.insertAdjacentHTML('beforeend',`<p class="hint">運算：${backend}，網格 ${P.N}²。${unitText()}物理依據 ℒ＝|D₀ψ|²−|Dψ|²−(g/2)(|ψ|²−ρ₀)²−λρ|ψ|²（v0.6.1 統一實體息孢四律、二階 Strang 分裂、全週期嚴格記帳）；構相連續延伸導波管／盾與空間裂隙為新加設定（C）。模擬結果屬研究參考，不作為設定依據。</p>`);
+  s.insertAdjacentHTML('beforeend',`<p class="hint">運算：${backend}，網格 ${P.N}²。${unitText()}物理依據 ℒ＝|D₀ψ|²−|Dψ|²−(g/2)(|ψ|²−ρ₀)²−λρ|ψ|²（v0.7.0 息芽管單一延伸載體、二階 Strang 分裂、全週期嚴格記帳）；空間裂隙與部分遠端細部參數為演進設定（C）。模擬結果屬研究參考，不作為設定依據。</p>`);
   const close=document.createElement('button'); close.textContent='關閉'; close.onclick=()=>{ closePopovers(null); fitCamera(); }; s.appendChild(close);
 }
 function buildSceneMenu(){
@@ -2552,9 +2561,13 @@ function fitCamera(){
   const avail=Math.min(Wa*0.98,Math.max(120*dpr,H-top-bot));
   cam.scale=avail/L(); cam.offX=lft+(Wa-avail)/2; cam.offY=bot+(H-top-bot-avail)/2;
 }
+let lastMobile=false;
 function resize(){
   const dpr=Math.min(devicePixelRatio||1,2), W=Math.round(innerWidth*dpr), H=Math.round(innerHeight*dpr);
   for(const id of ['overlay','gl','cpu']){ const c=$(id); c.width=W; c.height=H; }
+  const mob=isMobile();
+  if(mob && !lastMobile){ $('hud').classList.add('collapsed'); $('hudToggle').textContent='展開'; }
+  lastMobile=mob;
   syncButtons(); fitCamera(); positionObjPanel();
 }
 function screenToWorld(cx,cy){ const ov=$('overlay'), dpr=ov.width/innerWidth; return [(cx*dpr-cam.offX)/cam.scale,(ov.height-cy*dpr-cam.offY)/cam.scale]; }
@@ -2570,14 +2583,15 @@ function hitSpore(wx,wy){
   }
   for(let i=spores.length-1;i>=0;i--){
     const sp=spores[i];
-    if(sp.law!=='gou'){
-      const ax=sp.tx!==undefined?sp.tx:sp.x, ay=sp.ty!==undefined?sp.ty:sp.y+8;
-      if(Math.hypot(ax-wx,ay-wy)<=3.0) return {sp, part:'aim'};
-    }
+    const lastPt=sp.path&&sp.path.length?sp.path[sp.path.length-1]:null;
+    const ax=lastPt?lastPt[0]:(sp.tx!==undefined?sp.tx:sp.x);
+    const ay=lastPt?lastPt[1]:(sp.ty!==undefined?sp.ty:sp.y+8);
+    if(Math.hypot(ax-wx,ay-wy)<=3.0) return {sp, part:'aim'};
   }
   return null;
 }
 function nearestBody(wx,wy,maxd){ let best=null,bd=maxd; for(const b of bodies){ if(b.fixed) continue; const d=Math.max(0,Math.hypot(b.x-wx,b.y-wy)-bodyRadius(b)); if(d<bd){bd=d;best=b;} } return best; }
+function nearestAnyBody(wx,wy,maxd){ let best=null,bd=maxd; for(const b of bodies){ if(b.kind==='terrain') continue; const d=Math.max(0,Math.hypot(b.x-wx,b.y-wy)-bodyRadius(b)); if(d<bd){bd=d;best=b;} } return best; }
 let gouDrawSpore=null, newAimSpore=null;
 function onDown(e){
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -2614,7 +2628,7 @@ function onDown(e){
   else if(tool==='array'){ addArray({x:wx,y:wy,r:P.arrR,mode:P.arrMode,V0:P.arrV,Ebuf:P.arrE,Qbuf:P.arrE*0.8,autoTrig:true}); toast('已放置預存定頻魔素法陣（待機極微耗，受波觸發即啟動）',2500); ptr.down=false; }
   else if(tool==='pair'){ const gap=P.pairGap/2; placePair(wx-gap,wy,wx+gap,wy); ptr.down=false; }
   else if(['kong','gou','hui','su'].includes(tool)){
-    // 統一實體息孢互動：點到既有息孢直接選取／拖移／轉向；空白處則放出一顆新的該律實體息孢！
+    // 統一實體息孢互動：點到既有息孢直接選取／拖移／改目標；空白處則放出一顆新的該律實體息孢！
     const hs=hitSpore(wx,wy);
     if(hs){
       selected=null; selectedSpore=hs.sp; renderObjPanel();
@@ -2623,15 +2637,19 @@ function onDown(e){
       return;
     }
     if(!running) toast('模擬暫停中：已放置息孢，按「播放」即運作');
-    if(tool==='gou'){
-      const sp=addSpore({x:wx,y:wy,tx:wx,ty:wy,law:'gou',mode:P.gouMode,V0:P.gouS,r:P.gouR,path:[[wx,wy]],on:true,temp:false});
+    const mode=tool==='gou'?P.gouMode:tool==='kong'?P.kongMode:tool==='hui'?P.huiMode:'beam';
+    const isTube=(tool==='gou'||(tool==='kong'&&mode==='calm')||tool==='hui');
+    if(isTube){
+      const opts={x:wx,y:wy,tx:wx,ty:wy,law:tool,mode,path:[[wx,wy]],on:true,temp:false};
+      if(tool==='gou'){ opts.V0=P.gouS; opts.r=P.gouR; }
+      else if(tool==='kong'){ opts.amp=P.drvAmp; opts.omega=P.drvOmega; opts.r=Math.max(5.5,P.drvR*2.5); }
+      else if(tool==='hui'){ opts.r=P.huiR; }
+      const sp=addSpore(opts);
       gouDrawSpore=sp; selected=null; selectedSpore=sp;
     } else {
-      const mode=tool==='kong'?P.kongMode:tool==='hui'?P.huiMode:'beam';
       const opts={x:wx,y:wy,tx:wx+12,ty:wy,law:tool,mode,on:true};
       if(tool==='su'){ opts.amp=P.suAmp; opts.omega=P.suOmega; opts.r=P.suR; }
-      else if(tool==='kong'){ opts.amp=P.drvAmp; opts.omega=P.drvOmega; opts.r=mode==='calm'?Math.max(5.5,P.drvR*2.5):P.drvR; }
-      else if(tool==='hui'){ opts.r=P.huiR; }
+      else if(tool==='kong'){ opts.amp=P.drvAmp; opts.omega=P.drvOmega; opts.r=P.drvR; }
       const sp=addSpore(opts);
       selected=null; selectedSpore=sp; drag.aimSpore=sp; newAimSpore=sp;
     }
@@ -2657,7 +2675,14 @@ function onMove(e){
     if(sp.path) sp.path=sp.path.map(([px,py])=>[px+dx_,py+dy_]);
     return;
   }
-  if(drag.aimSpore){ drag.aimSpore.tx=wx; drag.aimSpore.ty=wy; return; }
+  if(drag.aimSpore){
+    const sp=drag.aimSpore; sp.tx=wx; sp.ty=wy;
+    if(usesTube(sp) && sp.path && sp.path.length>=2){
+      sp.path[sp.path.length-1]=[wx,wy];
+      if(sp.path.length===2) sp.path[0]=[sp.x,sp.y];
+    }
+    return;
+  }
   if(gouDrawSpore){
     const lp=gouDrawSpore.path[gouDrawSpore.path.length-1];
     if(Math.hypot(wx-lp[0],wy-lp[1])>=1.6){ gouDrawSpore.path.push([wx,wy]); gouDrawSpore.tx=wx; gouDrawSpore.ty=wy; }
@@ -2681,19 +2706,30 @@ function endTool(){
   if(gouDrawSpore){
     const sp=gouDrawSpore;
     if(sp.path.length<2){
-      if(sp.mode==='barrier') sp.path=[[sp.x,sp.y-10],[sp.x,sp.y],[sp.x,sp.y+10]];
-      else sp.path=[[sp.x,sp.y],[sp.x+16,sp.y]];
+      if(sp.law==='gou' && sp.mode==='barrier') sp.path=[[sp.x,sp.y-10],[sp.x,sp.y],[sp.x,sp.y+10]];
+      else if(sp.law==='gou') sp.path=[[sp.x,sp.y],[sp.x+16,sp.y]];
+      else {
+        const hb=hitBody(sp.x,sp.y), nb=hb||nearestAnyBody(sp.x,sp.y,38);
+        if(hb && hb.kind!=='terrain'){
+          const side=hb.x>L()*0.5?1:-1;
+          sp.x=clamp(hb.x-side*16,6,L()-6); sp.y=hb.y;
+          sp.path=[[sp.x,sp.y],[hb.x,hb.y]];
+        } else if(nb){
+          sp.path=[[sp.x,sp.y],[nb.x,nb.y]];
+        } else {
+          sp.path=[[sp.x,sp.y],[clamp(sp.x+16,4,L()-4),sp.y]];
+        }
+      }
       sp.tx=sp.path[sp.path.length-1][0]; sp.ty=sp.path[sp.path.length-1][1];
     }
     selected=null; selectedSpore=null; renderObjPanel();
-    toast('已放出構相息孢 #'+sp.id+'（點它可開關／調整／刪除）',2200);
+    toast('已放出'+LAW_LABEL[sp.law]+'息孢 #'+sp.id+'並長出息芽管（點它可調整）',2200);
     gouDrawSpore=null;
   }
   if(newAimSpore){
     const sp=newAimSpore;
     const d=Math.hypot(sp.tx-sp.x,sp.ty-sp.y);
     if(d<2.2){
-      // 單點放置：自動對準附近物體（若直接點在物體上則把息孢自動移到旁邊瞄準它）
       const hb=hitBody(sp.x,sp.y), nb=hb||nearestBody(sp.x,sp.y,38);
       if(hb&&!hb.fixed){
         const side=hb.x>L()*0.5?1:-1;
@@ -2901,8 +2937,11 @@ function arrayStep(dtf){
   return drive2;
 }
 
-/* ================= 實體息孢群（v0.6.0：全四律遠端因果施展、連續延伸導波管／盾、嚴格總帳守恆） ================= */
+/* ================= 實體息孢群與息芽管統一載體（v0.7.0：息芽管／假根／菌膜、物理斬斷、懸空應力扯斷、管長計費） ================= */
 let spores=[], nextSporeId=1, calmDamp=null, shieldMap=null, purifyZones=[], gouTmp=null;
+function usesTube(sp){
+  return !!(sp && (sp.law==='gou' || (sp.law==='kong' && sp.mode==='calm') || sp.law==='hui'));
+}
 function sporesReset(){
   const NN=P.N*P.N;
   spores=[]; purifyZones=[]; gouDrawSpore=null;
@@ -2917,16 +2956,19 @@ function addSpore(opts){
   const ty=opts.ty!==undefined?opts.ty:(opts.path&&opts.path.length>1?opts.path[opts.path.length-1][1]:y);
   const Emax=opts.Emax!==undefined?opts.Emax:P.sporeE;
   const Qmax=opts.Qmax!==undefined?opts.Qmax:P.sporeQ;
+  const isTube=(law==='gou' || (law==='kong'&&mode==='calm') || law==='hui');
   const sp={
     id:nextSporeId++, x, y, tx, ty, law, mode, on:!!opts.on, temp:!!opts.temp, removing:false,
     amp:opts.amp!==undefined?opts.amp:(law==='su'?P.suAmp:P.drvAmp),
     omega:opts.omega!==undefined?opts.omega:(law==='su'?P.suOmega:P.drvOmega),
     r:opts.r!==undefined?opts.r:(law==='gou'?P.gouR:law==='su'?P.suR:law==='kong'&&mode==='calm'?6.5:P.huiR),
     V0:opts.V0!==undefined?opts.V0:P.gouS,
-    path:opts.path?opts.path.map(p=>[p[0],p[1]]):(law==='gou'?[[x,y],[tx,ty]]:null),
-    growLen:0, Vcur:0, prevV:null, prevBox:null,
+    path:opts.path?opts.path.map(p=>[p[0],p[1]]):(isTube?[[x,y],[tx,ty]]:null),
+    growLen:0, grownLen:0, Vcur:0, prevV:null, prevBox:null,
     E:Emax, Q:Qmax, Emax, Qmax, spentE:0, spentQ:0, heat:0, debt:0, empty:false,
-    beamReach:0, rx:x, ry:y, blocked:false, blockedAt:null, grownPts:[],
+    beamReach:0, rx:x, ry:y, blocked:false, blockReason:'', blockedAt:null, grownPts:[],
+    rhizoidPts:[], witherPts:null, witherT:0, bendStress:0, snapT:0, noContact:false,
+    branchPts:[], branchGrow:0, stabX:null, stabBody:null, stabNeed:0,
     degradeCD:0.6, degradeCount:0
   };
   spores.push(sp);
@@ -2978,6 +3020,38 @@ function cellBlocked(x,y,ignoreShield){
   if(x<dx || x>Lw-dx || y<dx || y>Lw-dx) return true;
   return localRhoEff(x,y,ignoreShield)<=0.02;
 }
+function isTerrainAnchored(x,y){
+  // 息芽管貼近固定土石地形（非重金屬）時可長出「假根」錨定大地、承受轉彎反作用動量
+  for(let i=0;i<bodies.length;i++){
+    const b=bodies[i];
+    if(!b.fixed || b.kind!=='terrain' || coreFull(b)) continue;
+    if(pointInBody(b,x,y)) return true;
+    // 檢查是否位於地形表面 3.2 單位（約 16 cm）內的假根抓附範圍
+    if(b.shape && b.shape.type==='poly' && b.shape.verts.length===4){
+      const hw=Math.abs(b.shape.verts[0][0]), hh=Math.abs(b.shape.verts[0][1]);
+      if(Math.abs(x-b.x)<=hw+3.2 && Math.abs(y-b.y)<=hh+3.2) return true;
+    }
+  }
+  return false;
+}
+function checkSeverBody(x,y,curDist,totalLen,sp){
+  const igSh=(sp && sp.law==='gou' && sp.mode==='barrier');
+  // 1) 動態移動重金屬塊或高速剛體掃過息芽管中段 → 物理斬斷 ('cut')
+  for(let i=0;i<bodies.length;i++){
+    const b=bodies[i];
+    if(b.fixed) continue;
+    const isHeavy=coreFull(b);
+    const spd=Math.hypot(b.vx||0,b.vy||0);
+    if(!isHeavy && spd<=1.8) continue;
+    if(!pointInBody(b,x,y)) continue;
+    if(isHeavy) return {sever:true, reason:'cut'};
+    // 高速非重金屬固體撞擊管身中段亦斬斷息芽管（保留末端接觸目標不被自切）
+    if(curDist>3.2 && (sp.law==='gou' || curDist<totalLen-4.2)) return {sever:true, reason:'cut'};
+  }
+  // 2) 白域／靜態重金屬／先建菌膜魔素盾 → 無場截斷 ('field')
+  if(cellBlocked(x,y,igSh)) return {sever:true, reason:'field'};
+  return null;
+}
 function rayTraceMedium(x0,y0,x1,y1,maxDist){
   const dx_=x1-x0, dy_=y1-y0, full=Math.hypot(dx_,dy_);
   const lim=maxDist!==undefined?Math.min(full,maxDist):full;
@@ -2991,15 +3065,15 @@ function rayTraceMedium(x0,y0,x1,y1,maxDist){
   }
   return {x:x0+ux*lim,y:y0+uy*lim,dist:lim,full,blocked:false,blockedAt:null};
 }
-function traceGouPath(sp,maxGrow){
-  const path=sp.path&&sp.path.length?sp.path:[[sp.x,sp.y]];
-  const igSh=(sp.mode==='barrier');
+function traceTubePath(sp,maxGrow){
+  const path=(sp.path&&sp.path.length>=2)?sp.path:[[sp.x,sp.y],[sp.tx!==undefined?sp.tx:sp.x,sp.ty!==undefined?sp.ty:sp.y]];
   let totalLen=0;
   for(let k=1;k<path.length;k++) totalLen+=Math.hypot(path[k][0]-path[k-1][0],path[k][1]-path[k-1][1]);
   const lim=Math.min(totalLen,maxGrow);
-  const pts=[[path[0][0],path[0][1]]];
-  if(cellBlocked(path[0][0],path[0][1],igSh)) return {pts:[],blocked:true,blockedAt:[path[0][0],path[0][1]],totalLen};
-  let acc=0, blocked=false, blockedAt=null;
+  const pts=[[path[0][0],path[0][1]]], rhizoidPts=[];
+  const chk0=checkSeverBody(path[0][0],path[0][1],0,totalLen,sp);
+  if(chk0) return {pts:[],rhizoidPts:[],blocked:true,blockReason:chk0.reason,blockedAt:[path[0][0],path[0][1]],totalLen,grownLen:0};
+  let acc=0, blocked=false, blockReason='', blockedAt=null, rhTick=0;
   const step=0.6*P.dx;
   for(let k=1;k<path.length && !blocked;k++){
     const ax=path[k-1][0], ay=path[k-1][1], bx=path[k][0], by=path[k][1];
@@ -3007,72 +3081,154 @@ function traceGouPath(sp,maxGrow){
     const rem=lim-acc; if(rem<=1e-6) break;
     const use=Math.min(seg,rem), ns=Math.max(1,Math.ceil(use/step));
     for(let s=1;s<=ns;s++){
-      const t=(use/seg)*(s/ns), px=ax+(bx-ax)*t, py=ay+(by-ay)*t;
-      if(cellBlocked(px,py,igSh)){ blocked=true; blockedAt=[px,py]; break; }
+      const frac=s/ns, curD=acc+use*frac, t=(use/seg)*frac, px=ax+(bx-ax)*t, py=ay+(by-ay)*t;
+      const chk=checkSeverBody(px,py,curD,totalLen,sp);
+      if(chk){ blocked=true; blockReason=chk.reason; blockedAt=[px,py]; acc=Math.max(0,curD-step); break; }
       pts.push([px,py]);
+      if(sp.law==='gou' && sp.mode==='guide' && (++rhTick%5===0) && isTerrainAnchored(px,py)) rhizoidPts.push([px,py]);
     }
-    acc+=use;
+    if(!blocked) acc+=use;
   }
-  return {pts,blocked,blockedAt,totalLen};
+  return {pts,rhizoidPts,blocked,blockReason,blockedAt,totalLen,grownLen:acc};
 }
-function applyCalmBeam(owner,x0,y0,tx,ty,r,dtf){
-  const N=P.N, dx=P.dx, dA=dx*dx;
-  const tr=rayTraceMedium(x0,y0,tx,ty);
-  owner.blocked=tr.blocked; owner.blockedAt=tr.blockedAt;
-  const speed=45.0; // 因果傳播速度（≤ 波速級，快速抵達但絕不穿白域／重金屬）
-  owner.beamReach=Math.min(tr.dist,(owner.beamReach||0)+speed*dtf);
-  const frac=tr.dist>1e-4?clamp(owner.beamReach/tr.dist,0,1):1;
-  const rx=x0+(tr.x-x0)*frac, ry=y0+(tr.y-y0)*frac;
-  owner.rx=rx; owner.ry=ry;
-  const Rw=Math.max(2.5,r||6.5), Rg=Math.ceil(Rw*1.4/dx), ci=Math.floor(rx/dx), cj=Math.floor(ry/dx);
-  let dEdamp=0;
-  // 沿波束尾跡加微弱穩相阻尼，抵達目標區施加強力主動鎖相平波
-  const steps=Math.max(1,Math.ceil(owner.beamReach/(1.5*dx)));
-  for(let s=1;s<steps;s++){
-    const f=s/steps, px=x0+(rx-x0)*f, py=y0+(ry-y0)*f;
-    const ii=clamp(Math.floor(px/dx),0,N-1), jj=clamp(Math.floor(py/dx),0,N-1), n=jj*N+ii;
-    if(!cellBlocked(px,py) && calmDamp[n]<0.35) calmDamp[n]=0.35;
+function triggerWither(sp,oldPts,cutLen){
+  if(!oldPts || oldPts.length<2) return;
+  let d=0, cutIdx=0;
+  for(let k=1;k<oldPts.length;k++){
+    d+=Math.hypot(oldPts[k][0]-oldPts[k-1][0],oldPts[k][1]-oldPts[k-1][1]);
+    if(d>=cutLen){ cutIdx=k-1; break; }
   }
-  for(let dj=-Rg;dj<=Rg;dj++) for(let di=-Rg;di<=Rg;di++){
-    const i=ci+di, j=cj+dj; if(i<0||j<0||i>=N||j>=N) continue;
-    const px=(i+0.5)*dx, py=(j+0.5)*dx, d=Math.hypot(px-rx,py-ry);
-    if(d>Rw*1.35 || cellBlocked(px,py)) continue;
-    const w=3.2*Math.exp(-(d*d)/(0.55*Rw*Rw)), n=j*N+i;
-    const prev=calmDamp[n];
-    if(w>prev){
-      const add=w-prev; calmDamp[n]=w;
-      if(lastS && dtf>0){
-        const k=n*4, pi2=lastS[k+2]*lastS[k+2]+lastS[k+3]*lastS[k+3];
-        dEdamp+=(1-Math.exp(-2*add*dtf))*pi2*dA;
+  if(cutIdx<oldPts.length-1){
+    sp.witherPts=oldPts.slice(cutIdx);
+    sp.witherT=0.85;
+  }
+}
+function checkAirborneBendStress(sp,pts,dtf){
+  // 零機械硬度＋守恆動量檢核：懸空息芽管無假根錨定時，波轉彎反作用衝量 Δp＝p_in−p_out 會先把懸空彎角向外推歪，過載即扯斷
+  if(!sp.on || sp.law!=='gou' || sp.mode!=='guide' || !lastS || dtf<=0 || pts.length<10) return null;
+  const N=P.N, dx=P.dx, Lw=L(), stride=5;
+  let maxLoad=0, worstPt=null, worstDist=0, accDist=0, worstOut=null;
+  for(let k=stride;k<pts.length-stride;k+=stride){
+    for(let q=k-stride+1;q<=k;q++) accDist+=Math.hypot(pts[q][0]-pts[q-1][0],pts[q][1]-pts[q-1][1]);
+    const p0=pts[k-stride], pm=pts[k], p1=pts[k+stride];
+    const ax=pm[0]-p0[0], ay=pm[1]-p0[1], la=Math.hypot(ax,ay);
+    const bx=p1[0]-pm[0], by=p1[1]-pm[1], lb=Math.hypot(bx,by);
+    if(la<0.5 || lb<0.5) continue;
+    const uix=ax/la, uiy=ay/la, uox=bx/lb, uoy=by/lb;
+    const cosA=clamp(uix*uox+uiy*uoy,-1,1), ang=Math.acos(cosA);
+    if(ang<=0.35) continue;
+    if(isTerrainAnchored(pm[0],pm[1])) continue; // 有假根錨定大地，反作用力導地安全承載
+    // 量測真正行進波的時變率 ∂_t ψ ＝ π − iVψ（靜態空管嚴格為 0）
+    const ci=clamp(Math.floor(pm[0]/dx),1,N-2), cj=clamp(Math.floor(pm[1]/dx),1,N-2);
+    let flux=0;
+    for(let dj=-1;dj<=1;dj++) for(let di=-1;di<=1;di++){
+      const n=(cj+dj)*N+(ci+di), kk=n*4;
+      const vn=clamp((lastA?lastA[kk+1]:0)+(Vext?Vext[n]:0),-3,3);
+      const dtr=lastS[kk+2]+vn*lastS[kk+1], dti=lastS[kk+3]-vn*lastS[kk];
+      const f2=dtr*dtr+dti*dti;
+      if(f2>flux) flux=f2;
+    }
+    const load=flux*Math.sin(ang*0.5);
+    if(load>maxLoad){
+      maxLoad=load; worstPt=pm; worstDist=accDist;
+      const ox=uix-uox, oy=uiy-uoy, ol=Math.hypot(ox,oy)||1;
+      worstOut=[ox/ol, oy/ol];
+    }
+  }
+  if(maxLoad>0.42){
+    // 零硬度軟管偏移：沿波反作用力方向（u_in − u_out）推歪鄰近懸空控制點
+    if(worstPt && worstOut && sp.path && sp.path.length>=3){
+      const push=Math.min(0.45, (maxLoad-0.42)*0.22*dtf);
+      for(let p=1;p<sp.path.length-1;p++){
+        const wp=sp.path[p], d=Math.hypot(wp[0]-worstPt[0],wp[1]-worstPt[1]);
+        if(d<6.5 && !isTerrainAnchored(wp[0],wp[1])){
+          const w=1-d/6.5;
+          wp[0]=clamp(wp[0]+worstOut[0]*push*w, dx*2, Lw-dx*2);
+          wp[1]=clamp(wp[1]+worstOut[1]*push*w, dx*2, Lw-dx*2);
+        }
+      }
+    }
+    sp.bendStress=(sp.bendStress||0)+(maxLoad-0.42)*dtf;
+  } else {
+    sp.bendStress=Math.max(0,(sp.bendStress||0)-0.85*dtf);
+  }
+  if(sp.bendStress>=1.15 && worstPt){
+    sp.bendStress=0;
+    sp.snapT=2.0;
+    return {pt:worstPt, dist:worstDist};
+  }
+  return null;
+}
+function applyCalmTube(owner,tr,dtf){
+  const N=P.N, dx=P.dx, dA=dx*dx;
+  const pts=tr.pts;
+  if(!pts.length) return;
+  const tip=pts[pts.length-1], rx=tip[0], ry=tip[1];
+  owner.rx=rx; owner.ry=ry;
+  // 息芽管管身微弱穩相阻尼
+  for(let s=1;s<pts.length;s+=2){
+    const px=pts[s][0], py=pts[s][1];
+    const ii=clamp(Math.floor(px/dx),0,N-1), jj=clamp(Math.floor(py/dx),0,N-1), n=jj*N+ii;
+    if(!cellBlocked(px,py) && calmDamp[n]<0.30) calmDamp[n]=0.30;
+  }
+  // 僅當息芽管尖端實際抵達目標（未被斬斷／受阻）才展開末端鎖相包覆環
+  let dEdamp=0;
+  const reached=!tr.blocked && (owner.growLen>=Math.max(0,tr.totalLen-1.8));
+  if(reached){
+    const Rw=Math.max(2.5,owner.r||6.5), Rg=Math.ceil(Rw*1.4/dx), ci=Math.floor(rx/dx), cj=Math.floor(ry/dx);
+    for(let dj=-Rg;dj<=Rg;dj++) for(let di=-Rg;di<=Rg;di++){
+      const i=ci+di, j=cj+dj; if(i<0||j<0||i>=N||j>=N) continue;
+      const px=(i+0.5)*dx, py=(j+0.5)*dx, d=Math.hypot(px-rx,py-ry);
+      if(d>Rw*1.35 || cellBlocked(px,py)) continue;
+      const w=3.2*Math.exp(-(d*d)/(0.55*Rw*Rw)), n=j*N+i;
+      const prev=calmDamp[n];
+      if(w>prev){
+        const add=w-prev; calmDamp[n]=w;
+        if(lastS && dtf>0){
+          const k=n*4, pi2=lastS[k+2]*lastS[k+2]+lastS[k+3]*lastS[k+3];
+          dEdamp+=(1-Math.exp(-2*add*dtf))*pi2*dA;
+        }
       }
     }
   }
   if(dtf>0){
     cl.heat+=dEdamp;
-    const actCost=0.18*dEdamp+0.08*dtf;
+    // 按實測耗散＋息芽管真實長度計費
+    const lenCost=0.008*(tr.grownLen||0)*dtf;
+    const actCost=0.18*dEdamp+0.05*dtf+lenCost;
     if(!ownerPay(owner,actCost,0)){ owner.on=false; owner.empty=true; }
   }
 }
-function applyDegradeBeam(owner,x0,y0,tx,ty,dtf,isFinger){
+function applyCalmBeam(owner,x0,y0,tx,ty,r,dtf){
+  // 保留給舊手指／程式化路徑使用
   const tr=rayTraceMedium(x0,y0,tx,ty);
-  owner.blocked=tr.blocked; owner.blockedAt=tr.blockedAt;
-  const speed=36.0;
-  owner.beamReach=Math.min(tr.dist,(owner.beamReach||0)+speed*dtf);
+  owner.blocked=tr.blocked; owner.blockedAt=tr.blockedAt; owner.blockReason=tr.blocked?'field':'';
+  owner.beamReach=Math.min(tr.dist,(owner.beamReach||0)+45*dtf);
   const frac=tr.dist>1e-4?clamp(owner.beamReach/tr.dist,0,1):1;
-  owner.rx=x0+(tr.x-x0)*frac; owner.ry=y0+(tr.y-y0)*frac;
+  const rx=x0+(tr.x-x0)*frac, ry=y0+(tr.y-y0)*frac;
+  owner.growLen=owner.beamReach;
+  applyCalmTube(owner,{pts:[[x0,y0],[rx,ry]],blocked:tr.blocked,totalLen:tr.dist,grownLen:owner.beamReach},dtf);
+}
+function applyDegradeTip(owner,tr,dtf,isFinger){
+  const pts=tr.pts;
+  const tip=pts.length?pts[pts.length-1]:[owner.x,owner.y];
+  owner.rx=tip[0]; owner.ry=tip[1];
+  owner.noContact=false;
   if(dtf<=0) return;
-  if(!ownerPay(owner,0.12*dtf,0)){ owner.on=false; owner.empty=true; return; }
-  // 僅當因果波束實際抵達目標且未被白域／重金屬阻斷時才可撕出暗魔素對
-  if(tr.blocked || owner.beamReach<tr.dist-1.5) return;
-  const tb=hitBody(tx,ty)||nearestBody(tx,ty,4.5);
-  const cx=tb?tb.x:owner.rx, cy=tb?tb.y:owner.ry;
+  const lenCost=0.008*(tr.grownLen||0)*dtf;
+  if(!ownerPay(owner,0.06*dtf+lenCost,0)){ owner.on=false; owner.empty=true; return; }
+  // 嚴格限定：息芽管尖端必須抵達且實際接觸物體表層才可施展劣化（不可在空曠處隔空生暗魔素）
+  if(tr.blocked || owner.growLen<Math.max(0,tr.totalLen-1.8)) return;
+  const tb=hitBody(owner.rx,owner.ry)||nearestAnyBody(owner.rx,owner.ry,3.2);
+  if(!tb){ owner.noContact=true; return; }
+  const cx=tb.x, cy=tb.y;
   const curV=diag?diag.vort.filter(v=>Math.hypot(v[0]-cx,v[1]-cy)<=7.0).length:0;
   if(!isFinger && curV>=4) return;
   owner.degradeCD=(owner.degradeCD||0)-dtf;
   if(owner.degradeCD>0) return;
-  const rad=tb?Math.min(bodyRadius(tb)*0.64,2.6):1.8;
+  const rad=Math.min(bodyRadius(tb)*0.64,2.6);
   const even=(owner.degradeCount%2===0);
-  const yOff=tb?(even?1.8:-1.8):0;
+  const yOff=even?1.8:-1.8;
   const px=even?cx-rad:cx+rad, py=cy+yOff, qx=even?cx+rad:cx-rad, qy=cy+yOff;
   const est=2*Math.PI*Lc()*(Math.max(rhoAt(px,py),0.1)+Math.max(rhoAt(qx,qy),0.1));
   if(!ownerPay(owner,est,0)){ owner.on=false; owner.empty=true; return; }
@@ -3084,13 +3240,22 @@ function applyDegradeBeam(owner,x0,y0,tx,ty,dtf,isFinger){
   if(Math.abs(diff)>1e-5) ownerCharge(owner,diff,0);
   owner.degradeCD=5.0; owner.degradeCount=(owner.degradeCount||0)+1;
 }
+function applyDegradeBeam(owner,x0,y0,tx,ty,dtf,isFinger){
+  const tr=rayTraceMedium(x0,y0,tx,ty);
+  owner.blocked=tr.blocked; owner.blockedAt=tr.blockedAt; owner.blockReason=tr.blocked?'field':'';
+  owner.beamReach=Math.min(tr.dist,(owner.beamReach||0)+36*dtf);
+  const frac=tr.dist>1e-4?clamp(owner.beamReach/tr.dist,0,1):1;
+  const rx=x0+(tr.x-x0)*frac, ry=y0+(tr.y-y0)*frac;
+  owner.growLen=owner.beamReach;
+  applyDegradeTip(owner,{pts:[[x0,y0],[rx,ry]],blocked:tr.blocked,totalLen:tr.dist,grownLen:owner.beamReach},dtf,isFinger);
+}
 function sporesStep(dtf){
   const N=P.N, dx=P.dx, NN=N*N, dA=dx*dx;
   if(!calmDamp||calmDamp.length!==NN){ calmDamp=new Float32Array(NN); shieldMap=new Float32Array(NN); gouTmp=new Float32Array(NN); }
   calmDamp.fill(0); shieldMap.fill(0); purifyZones=[];
   const emitters=[], toRemove=[];
   const Uof=(s2,r0)=>0.5*P.g*(s2-r0)**2-(r0<0?0.5*P.g*r0*r0:0);
-  // 手指按住之遠端空相（平波）與遠端迴相（淨化／劣化）共用同一套因果射線與記帳
+  // 保留舊手指按住鉤子相容
   if(spore.on && !spore.empty && dtf>0){
     const tx=spore.tx!==undefined?spore.tx:spore.x, ty=spore.ty!==undefined?spore.ty:spore.y;
     if(tool==='kong' && P.kongMode==='calm'){
@@ -3110,16 +3275,78 @@ function sporesStep(dtf){
     }
   }
   for(const sp of spores){
+    if(sp.witherT>0 && dtf>0){ sp.witherT=Math.max(0,sp.witherT-dtf*0.04); if(sp.witherT<=0) sp.witherPts=null; }
+    if(sp.snapT>0 && dtf>0) sp.snapT=Math.max(0,sp.snapT-dtf);
     if(sp.E<=1e-6 && sp.on){ sp.on=false; sp.empty=true; }
     if(sp.law==='gou'){
       if(!sp.prevV || sp.prevV.length!==NN){ sp.prevV=new Float32Array(NN); sp.prevBox=null; }
       const isBar=(sp.mode==='barrier');
-      const tr0=traceGouPath(sp,1e9);
-      if(sp.on && dtf>0) sp.growLen=Math.min(tr0.totalLen,(sp.growLen||0)+28*dtf);
-      else if(!sp.on && Math.abs(sp.Vcur)<1e-4) sp.growLen=0;
-      const tr=traceGouPath(sp,sp.growLen||0);
-      sp.grownPts=tr.pts; sp.blocked=tr.blocked||(sp.on&&tr0.blocked); sp.blockedAt=tr.blocked?tr.blockedAt:(sp.on?tr0.blockedAt:null);
-      // 導波管：−V 時間位勢（n=1+|V|/ω 折射導波）；魔素盾：排場壁 Δρ₀＝−1.65·V₀（緩降排場，無真空塌縮衝擊波與約瑟夫森洩漏、反射魔素波並阻擋遠端波束）
+      const oldPts=sp.grownPts, oldGrown=sp.grownLen||0;
+      const tr0=traceTubePath(sp,1e9);
+      const prevGrow=sp.growLen||0;
+      if(sp.on && dtf>0 && sp.snapT<=0){
+        sp.growLen=Math.min(tr0.totalLen,prevGrow+28*dtf);
+        const dG=sp.growLen-prevGrow;
+        if(dG>1e-4 && !ownerPay(sp,0.05*dG,0)){ sp.on=false; sp.empty=true; }
+      } else if(!sp.on && Math.abs(sp.Vcur)<1e-4){
+        sp.growLen=0;
+      }
+      let tr=traceTubePath(sp,sp.growLen||0);
+      // 檢查懸空急轉彎應力扯斷（無假根錨定時承受強波衝量即斷）
+      const snap=checkAirborneBendStress(sp,tr.pts,dtf);
+      if(snap){
+        triggerWither(sp,tr.pts,snap.dist);
+        sp.growLen=snap.dist;
+        tr=traceTubePath(sp,sp.growLen);
+        tr.blocked=true; tr.blockReason='stress'; tr.blockedAt=snap.pt;
+      } else if(tr.blocked && oldGrown>tr.grownLen+1.2){
+        // 既有息芽管被移動重物或新鉛牆斬斷：記錄枯萎尾段並縮回斷點，障礙移開後須重新生長
+        triggerWither(sp,oldPts,tr.grownLen);
+        sp.growLen=tr.grownLen;
+      }
+      sp.grownPts=tr.pts; sp.rhizoidPts=tr.rhizoidPts; sp.grownLen=tr.grownLen;
+      sp.blocked=tr.blocked||(sp.on&&tr0.blocked);
+      sp.blockReason=tr.blocked?tr.blockReason:(sp.on&&tr0.blocked?tr0.blockReason:'');
+      sp.blockedAt=tr.blocked?tr.blockedAt:(sp.on?tr0.blockedAt:null);
+      if(sp.snapT>0 && !sp.blocked){ sp.blocked=true; sp.blockReason='stress'; }
+      // 活體息孢自主反應（K4L8）：感測所托物體搖晃／偏移時，自假根主幹自主萌發「穩態側枝息芽管」扶正（純 −V 導波場、全額記帳、同樣怕斬斷）
+      sp.branchPts=[]; sp.stabBody=null; sp.stabNeed=0;
+      if(!isBar && sp.on && !sp.blocked && !sp.empty && tr.pts.length>=6){
+        const tip=tr.pts[tr.pts.length-1];
+        const tb=nearestBody(tip[0],tip[1],7.5);
+        if(tb){
+          sp.stabBody=tb;
+          if(sp.stabX===null) sp.stabX=(tb.x0!==undefined?tb.x0:tb.x);
+          const side=sp.x<sp.stabX?-1:1; // -1=左側息孢, +1=右側息孢
+          const drift=side*((tb.x-sp.stabX)+2.2*(tb.vx||0));
+          const wob=Math.max(0,Math.abs(tb.a||0)-0.06)*2.0;
+          const need=clamp((drift-0.12)*1.2+wob,0,1);
+          sp.stabNeed=need;
+          if(need>0.04){
+            const tk=tr.pts[Math.floor(tr.pts.length*0.64)];
+            const rad=bodyRadius(tb);
+            const midX=tb.x+side*(rad+2.0), midY=Math.max(5.2,tb.y-3.4);
+            const endX=tb.x+side*(rad-0.4), endY=Math.max(6.4,tb.y-1.6);
+            const brPath=[tk,[midX,midY],[endX,endY]];
+            const bLen=Math.hypot(midX-tk[0],midY-tk[1])+Math.hypot(endX-midX,endY-midY);
+            const prevBG=sp.branchGrow||0;
+            if(dtf>0){
+              sp.branchGrow=Math.min(bLen,prevBG+26*dtf);
+              const dBG=sp.branchGrow-prevBG;
+              if(dBG>1e-4) ownerPay(sp,0.05*dBG,0);
+            }
+            const bTr=traceTubePath({x:tk[0],y:tk[1],law:'gou',mode:'guide',path:brPath},sp.branchGrow||0);
+            sp.branchPts=bTr.pts;
+          } else if(dtf>0 && sp.branchGrow>0){
+            sp.branchGrow=Math.max(0,sp.branchGrow-20*dtf);
+          }
+        } else if(dtf>0 && sp.branchGrow>0){
+          sp.branchGrow=Math.max(0,sp.branchGrow-20*dtf);
+        }
+      } else if(dtf>0 && sp.branchGrow>0){
+        sp.branchGrow=Math.max(0,sp.branchGrow-28*dtf);
+      }
+      // 導波息芽管：−V 時間位勢；菌膜魔素盾：排場壁 Δρ₀＝−1.65·V₀
       const tgt=sp.on?(isBar?sp.V0*1.65:-sp.V0):0, vOld=sp.Vcur;
       let vTry=vOld;
       if(dtf>0) vTry=vOld+(tgt-vOld)*clamp(dtf/(isBar?2.2:0.45),0,1);
@@ -3131,12 +3358,12 @@ function sporesStep(dtf){
         if(sp.removing) toRemove.push(sp);
         continue;
       }
-      // 計算本幀導波管／盾包絡之聯集邊界盒並以平滑 max 寫入 gouTmp（不疊加過衝）
       let minI=N, maxI=-1, minJ=N, maxJ=-1;
       if(hasPrev){ minI=sp.prevBox[0]; minJ=sp.prevBox[1]; maxI=sp.prevBox[2]; maxJ=sp.prevBox[3]; }
       const Rw=Math.max(1.5,sp.r), Rg=Math.ceil(Rw/dx);
-      if(Math.abs(vTry)>1e-7 && tr.pts.length){
-        for(const [px,py] of tr.pts){
+      const allPts=sp.branchPts.length?tr.pts.concat(sp.branchPts):tr.pts;
+      if(Math.abs(vTry)>1e-7 && allPts.length){
+        for(const [px,py] of allPts){
           const ci=Math.floor(px/dx), cj=Math.floor(py/dx);
           const x0=Math.max(0,ci-Rg), x1=Math.min(N-1,ci+Rg), y0=Math.max(0,cj-Rg), y1=Math.min(N-1,cj+Rg);
           if(x0<minI) minI=x0; if(x1>maxI) maxI=x1; if(y0<minJ) minJ=y0; if(y1>maxJ) maxJ=y1;
@@ -3144,18 +3371,19 @@ function sporesStep(dtf){
       }
       if(minI>maxI || minJ>maxJ){ sp.prevBox=null; sp.Vcur=0; if(sp.removing) toRemove.push(sp); continue; }
       for(let j=minJ;j<=maxJ;j++) for(let i=minI;i<=maxI;i++) gouTmp[j*N+i]=0;
-      if(Math.abs(vTry)>1e-7 && tr.pts.length){
-        for(const [px,py] of tr.pts){
+      if(Math.abs(vTry)>1e-7 && allPts.length){
+        const nMain=tr.pts.length;
+        for(let idx=0;idx<allPts.length;idx++){
+          const [px,py]=allPts[idx], isBr=(idx>=nMain), scaleW=isBr?0.82:1.0, rw=Rw*scaleW, rg=Math.ceil(rw/dx);
           const ci=Math.floor(px/dx), cj=Math.floor(py/dx);
-          const x0=Math.max(0,ci-Rg), x1=Math.min(N-1,ci+Rg), y0=Math.max(0,cj-Rg), y1=Math.min(N-1,cj+Rg);
+          const x0=Math.max(0,ci-rg), x1=Math.min(N-1,ci+rg), y0=Math.max(0,cj-rg), y1=Math.min(N-1,cj+rg);
           for(let j=y0;j<=y1;j++) for(let i=x0;i<=x1;i++){
             const cx_=(i+0.5)*dx, cy_=(j+0.5)*dx, d=Math.hypot(cx_-px,cy_-py);
-            if(d>Rw) continue;
-            const f=1-smooth(Rw*0.48,Rw,d), n=j*N+i;
+            if(d>rw) continue;
+            const f=(1-smooth(rw*0.48,rw,d))*(isBr?0.92:1.0), n=j*N+i;
             if(f>gouTmp[n]) gouTmp[n]=f;
           }
         }
-        // 白域／重金屬內強制清零，防止導波管／盾邊緣滲透受阻區
         for(let j=minJ;j<=maxJ;j++) for(let i=minI;i<=maxI;i++){
           const n=j*N+i; if(gouTmp[n]>0 && cellBlocked((i+0.5)*dx,(j+0.5)*dx,isBar)) gouTmp[n]=0;
         }
@@ -3167,7 +3395,6 @@ function sporesStep(dtf){
         if(lastS && dtf>0){
           const k=n*4;
           if(isBar){
-            // 排場壁精確勢能做功 ΔU＝U(|ψ|², r0−sh₁) − U(|ψ|², r0−sh₀)（含關機還原保證金）
             const s2=lastS[k]*lastS[k]+lastS[k+1]*lastS[k+1];
             const r0b=(rift.on&&i>=rift.iB)?P.riftWd:((P.rho0+(WORLD.wd-P.rho0)*(lastB?lastB[k+2]:0))-Math.max(0,lastA?lastA[k]:0)-shieldMap[n]);
             const mt=Math.max(lastA?lastA[k+2]:0,lastB?lastB[k+1]:0);
@@ -3199,7 +3426,6 @@ function sporesStep(dtf){
           sp.E=Math.min(sp.Emax,sp.E-stepCost);
           sp.spentE+=stepCost; sp.heat+=(Math.abs(dWstep)+maint)*P.loss;
         } else {
-          // 觸及關機保證金或被移除：立即歸零並於當刻結算全部撤場做功（零無償衰減）
           accepted=false;
           const closeCost=dWcloseNow>0?dWcloseNow*(1+P.loss):dWcloseNow*(1-P.loss);
           sp.Vcur=0; sp.on=false;
@@ -3225,31 +3451,69 @@ function sporesStep(dtf){
       continue;
     }
     if(sp.removing){ toRemove.push(sp); continue; }
-    if(!sp.on || sp.empty){ sp.beamReach=0; sp.blocked=false; sp.blockedAt=null; continue; }
+    if(!sp.on || sp.empty){
+      sp.beamReach=0; sp.growLen=0; sp.grownLen=0; sp.grownPts=[]; sp.blocked=false; sp.blockReason=''; sp.blockedAt=null; sp.noContact=false;
+      continue;
+    }
     const [ux,uy]=aimVec(sp.x,sp.y,sp.tx,sp.ty,1,0);
     if(sp.law==='su'){
-      emitters.push({x:sp.x/dx,y:sp.y/dx,wp:sp.r*0.85/dx,wt:sp.r*1.05/dx,amp:sp.amp,ux,uy,kDir:calcKDir(sp.omega,sp.x,sp.y),omega:sp.omega,phase:0,owner:sp});
-    } else if(sp.law==='kong'){
-      if(sp.mode==='wave'){
-        emitters.push({x:sp.x/dx,y:sp.y/dx,wp:sp.r*0.85/dx,wt:sp.r*1.05/dx,amp:sp.amp,ux,uy,kDir:calcKDir(sp.omega,sp.x,sp.y),omega:sp.omega,phase:0,owner:sp});
-      } else {
-        applyCalmBeam(sp,sp.x,sp.y,sp.tx,sp.ty,sp.r,dtf);
+      // 若塑相息孢正配對於構相導波息芽管內托舉物體，隨活體感測微調波幅協助穩態回正（100% 真實波與全額扣帳）
+      let effAmp=sp.amp;
+      for(const gSp of spores){
+        if(gSp.law!=='gou' || gSp.mode!=='guide' || !gSp.on || gSp.blocked || !gSp.stabBody || gSp.stabX===null) continue;
+        if(Math.hypot(sp.x-gSp.x,sp.y-gSp.y)>10) continue;
+        const side=gSp.x<gSp.stabX?-1:1;
+        const drift=side*((gSp.stabBody.x-gSp.stabX)+2.5*(gSp.stabBody.vx||0));
+        effAmp=clamp(sp.amp*(1+clamp(drift*0.30,-0.06,0.34)),0.35,2.2);
+        break;
       }
-    } else if(sp.law==='hui'){
-      if(sp.mode==='purify'){
-        const tr=rayTraceMedium(sp.x,sp.y,sp.tx,sp.ty);
-        sp.blocked=tr.blocked; sp.blockedAt=tr.blockedAt;
-        sp.beamReach=Math.min(tr.dist,(sp.beamReach||0)+42*dtf);
-        const frac=tr.dist>1e-4?clamp(sp.beamReach/tr.dist,0,1):1;
-        sp.rx=sp.x+(tr.x-sp.x)*frac; sp.ry=sp.y+(tr.y-sp.y)*frac;
-        emitters.push({x:sp.x/dx,y:sp.y/dx,wp:1.6/dx,wt:2.0/dx,amp:0.28,ux,uy,kDir:calcKDir(0.85,sp.x,sp.y),omega:0.85,phase:0,owner:sp});
-        if(!tr.blocked && sp.beamReach>=Math.max(0,tr.dist-2.5)){
-          purifyZones.push({x:sp.rx,y:sp.ry,r:sp.r||7.0});
-          if(dtf>0 && !ownerPay(sp,0.08*dtf,0)){ sp.on=false; sp.empty=true; }
+      emitters.push({x:sp.x/dx,y:sp.y/dx,wp:sp.r*0.85/dx,wt:sp.r*1.05/dx,amp:effAmp,ux,uy,kDir:calcKDir(sp.omega,sp.x,sp.y),omega:sp.omega,phase:0,owner:sp});
+    } else if(sp.law==='kong' && sp.mode==='wave'){
+      emitters.push({x:sp.x/dx,y:sp.y/dx,wp:sp.r*0.85/dx,wt:sp.r*1.05/dx,amp:sp.amp,ux,uy,kDir:calcKDir(sp.omega,sp.x,sp.y),omega:sp.omega,phase:0,owner:sp});
+    } else {
+      // 空相平波（calm）與迴相淨化／劣化（purify／degrade）：統一走「息芽管」生長、物理斬斷與管長計費！
+      if(!sp.path || sp.path.length<2) sp.path=[[sp.x,sp.y],[sp.tx,sp.ty]];
+      const oldPts=sp.grownPts, oldGrown=sp.grownLen||0;
+      const tr0=traceTubePath(sp,1e9);
+      const prevGrow=sp.growLen||0;
+      if(dtf>0){
+        sp.growLen=Math.min(tr0.totalLen,prevGrow+36*dtf);
+        const dG=sp.growLen-prevGrow;
+        if(dG>1e-4 && !ownerPay(sp,0.05*dG,0)){ sp.on=false; sp.empty=true; continue; }
+      }
+      const tr=traceTubePath(sp,sp.growLen||0);
+      if(tr.blocked && oldGrown>tr.grownLen+1.2){
+        triggerWither(sp,oldPts,tr.grownLen);
+        sp.growLen=tr.grownLen;
+      }
+      sp.grownPts=tr.pts; sp.grownLen=tr.grownLen; sp.beamReach=tr.grownLen;
+      sp.blocked=tr.blocked||tr0.blocked;
+      sp.blockReason=tr.blocked?tr.blockReason:(tr0.blocked?tr0.blockReason:'');
+      sp.blockedAt=tr.blocked?tr.blockedAt:tr0.blockedAt;
+      if(sp.law==='kong'){
+        applyCalmTube(sp,tr,dtf);
+      } else if(sp.law==='hui'){
+        const tip=tr.pts.length?tr.pts[tr.pts.length-1]:[sp.x,sp.y];
+        sp.rx=tip[0]; sp.ry=tip[1];
+        if(sp.mode==='purify'){
+          sp.noContact=false;
+          const reached=!tr.blocked && sp.growLen>=Math.max(0,tr.totalLen-1.8);
+          if(reached){
+            purifyZones.push({x:sp.rx,y:sp.ry,r:sp.r||7.0});
+            // 息芽管末端就地發出近場交變微擾波（只在接觸端作用）
+            emitters.push({x:sp.rx/dx,y:sp.ry/dx,wp:1.5/dx,wt:1.5/dx,amp:0.24,ux,uy,kDir:0,omega:0.85,phase:0,owner:sp});
+          }
+          if(dtf>0){
+            const lenCost=0.008*(tr.grownLen||0)*dtf;
+            if(!ownerPay(sp,(reached?0.06:0.02)*dtf+lenCost,0)){ sp.on=false; sp.empty=true; }
+          }
+        } else {
+          const reached=!tr.blocked && sp.growLen>=Math.max(0,tr.totalLen-1.8);
+          if(reached && (hitBody(sp.rx,sp.ry)||nearestAnyBody(sp.rx,sp.ry,3.2))){
+            emitters.push({x:sp.rx/dx,y:sp.ry/dx,wp:1.4/dx,wt:1.4/dx,amp:0.20,ux,uy,kDir:0,omega:1.35,phase:0,owner:sp});
+          }
+          applyDegradeTip(sp,tr,dtf,false);
         }
-      } else {
-        emitters.push({x:sp.x/dx,y:sp.y/dx,wp:1.6/dx,wt:2.0/dx,amp:0.22,ux,uy,kDir:calcKDir(1.35,sp.x,sp.y),omega:1.35,phase:0,owner:sp});
-        applyDegradeBeam(sp,sp.x,sp.y,sp.tx,sp.ty,dtf,false);
       }
     }
   }
@@ -3494,70 +3758,105 @@ function drawOverlay(){
     };
     for(const sp of spores){
       const col=spCol(sp), sx=X(sp.x), sy=Y(sp.y), isSel=(sp===selectedSpore), frac=sp.Emax>0?clamp(sp.E/sp.Emax,0,1):0;
+      const isTube=usesTube(sp);
       c.save();
-      if(sp.law==='gou'){
-        // 預覽虛線路徑
+      if(isTube){
+        // 預覽虛線規劃路徑＋可拖曳末端把手
         if(sp.path && sp.path.length>=2){
-          c.strokeStyle=isSel?'rgba(255,255,255,.45)':'rgba(255,255,255,.16)';
-          c.lineWidth=1.4*dpr; c.setLineDash([4*dpr,4*dpr]);
+          c.strokeStyle=isSel?'rgba(255,255,255,.45)':'rgba(255,255,255,.15)';
+          c.lineWidth=1.3*dpr; c.setLineDash([4*dpr,4*dpr]);
           c.beginPath(); sp.path.forEach(([px,py],i)=>i?c.lineTo(X(px),Y(py)):c.moveTo(X(px),Y(py))); c.stroke(); c.setLineDash([]);
+          const lp=sp.path[sp.path.length-1];
+          c.beginPath(); c.arc(X(lp[0]),Y(lp[1]),(isSel?5.5:3.4)*dpr,0,Math.PI*2);
+          c.fillStyle=isSel?'#fff':col; c.globalAlpha=sp.on||isSel?0.85:0.4; c.fill(); c.globalAlpha=1;
         }
-        // 已生長之連續導波管 (−V) 或魔素盾 (+V)
-        if(sp.grownPts && sp.grownPts.length>=2 && Math.abs(sp.Vcur)>0.02){
+        // 已生長之活體「息芽管」本體（構相導波管／菌膜盾、空相平波管、迴相淨化／劣化管）
+        const activeTube=sp.law==='gou'?(sp.grownPts && sp.grownPts.length>=2 && Math.abs(sp.Vcur)>0.02):(sp.on && sp.grownPts && sp.grownPts.length>=2);
+        if(activeTube){
           c.lineCap='round'; c.lineJoin='round';
-          c.strokeStyle=sp.mode==='guide'?'rgba(240,128,216,.28)':'rgba(127,216,255,.32)';
-          c.lineWidth=Math.max(4*dpr,sp.r*cam.scale*1.15);
+          // 外層半透明有機鞘膜（構相為管寬／菌膜寬，空相／迴相為細息芽管鞘）
+          c.strokeStyle=col; c.globalAlpha=sp.law==='gou'?(sp.mode==='barrier'?0.34:0.26):0.24;
+          c.lineWidth=sp.law==='gou'?Math.max(4*dpr,sp.r*cam.scale*1.15):Math.max(5.5*dpr,1.5*cam.scale);
           c.beginPath(); sp.grownPts.forEach(([px,py],i)=>i?c.lineTo(X(px),Y(py)):c.moveTo(X(px),Y(py))); c.stroke();
-          c.strokeStyle=col; c.lineWidth=2.2*dpr;
+          c.globalAlpha=1;
+          // 內層發光息芽管主芯
+          c.strokeStyle=col; c.lineWidth=(sp.law==='gou'?2.2:2.0)*dpr;
           c.beginPath(); sp.grownPts.forEach(([px,py],i)=>i?c.lineTo(X(px),Y(py)):c.moveTo(X(px),Y(py))); c.stroke();
-          // 方向箭頭（導波管）或盾緣刻度（魔素盾）
-          const stepIdx=Math.max(4,Math.floor(sp.grownPts.length/6));
-          for(let k=stepIdx;k<sp.grownPts.length-1;k+=stepIdx){
-            const [ax,ay]=sp.grownPts[k-1], [bx,by]=sp.grownPts[k];
-            const ux=X(bx)-X(ax), uy=Y(by)-Y(ay), d=Math.hypot(ux,uy)||1, vx=ux/d, vy=uy/d;
-            const mx=X(bx), my=Y(by), hs=5.5*dpr;
-            c.strokeStyle=col; c.lineWidth=1.6*dpr;
-            if(sp.mode==='guide'){
-              c.beginPath(); c.moveTo(mx-vx*hs-vy*hs*0.65,my-vy*hs+vx*hs*0.65); c.lineTo(mx,my); c.lineTo(mx-vx*hs+vy*hs*0.65,my-vy*hs-vx*hs*0.65); c.stroke();
-            } else {
+          // 構相導波管「假根（Rhizoid）」：貼土處繪製細微錨定分支
+          if(sp.law==='gou' && sp.mode==='guide' && sp.rhizoidPts && sp.rhizoidPts.length){
+            c.strokeStyle='rgba(255,220,150,.72)'; c.lineWidth=1.2*dpr;
+            for(let k=0;k<sp.rhizoidPts.length;k++){
+              const [rx_,ry_]=sp.rhizoidPts[k], px=X(rx_), py=Y(ry_);
+              c.beginPath();
+              c.moveTo(px,py); c.lineTo(px-3.5*dpr,py+5.5*dpr);
+              c.moveTo(px,py); c.lineTo(px+3.5*dpr,py+5.5*dpr);
+              c.stroke();
+            }
+          }
+          // 活體息孢自主萌發之「穩態側枝息芽管」（物體搖晃偏移時長出扶正、穩住後自動收回）
+          if(sp.law==='gou' && sp.mode==='guide' && sp.branchPts && sp.branchPts.length>=2){
+            c.save(); c.lineCap='round'; c.lineJoin='round';
+            c.strokeStyle='rgba(168,240,198,.36)'; c.lineWidth=Math.max(4*dpr,sp.r*cam.scale*0.85);
+            c.beginPath(); sp.branchPts.forEach(([px,py],i)=>i?c.lineTo(X(px),Y(py)):c.moveTo(X(px),Y(py))); c.stroke();
+            c.strokeStyle='#a8f0c6'; c.lineWidth=2.0*dpr;
+            c.beginPath(); sp.branchPts.forEach(([px,py],i)=>i?c.lineTo(X(px),Y(py)):c.moveTo(X(px),Y(py))); c.stroke();
+            const bt=sp.branchPts[sp.branchPts.length-1];
+            c.beginPath(); c.arc(X(bt[0]),Y(bt[1]),3.8*dpr,0,Math.PI*2); c.fillStyle='#ffe89a'; c.fill();
+            c.restore();
+          }
+          // 構相菌膜盾：沿線繪製菌膜橫紋
+          if(sp.law==='gou' && sp.mode==='barrier'){
+            const stepIdx=Math.max(3,Math.floor(sp.grownPts.length/8));
+            for(let k=stepIdx;k<sp.grownPts.length-1;k+=stepIdx){
+              const [ax,ay]=sp.grownPts[k-1], [bx,by]=sp.grownPts[k];
+              const ux=X(bx)-X(ax), uy=Y(by)-Y(ay), d=Math.hypot(ux,uy)||1, vx=ux/d, vy=uy/d;
+              const mx=X(bx), my=Y(by), hs=6*dpr;
+              c.strokeStyle=col; c.lineWidth=1.5*dpr;
               c.beginPath(); c.moveTo(mx-vy*hs,my+vx*hs); c.lineTo(mx+vy*hs,my-vx*hs); c.stroke();
             }
-          }
-          // 導波管流動發光波脈點（視覺直觀呈現波沿管轉彎）
-          if(sp.mode==='guide' && sp.on && sp.grownPts.length>=3){
-            const nP=sp.grownPts.length-1;
-            for(let p=0;p<4;p++){
-              const t=((simT*0.45+p/4)%1)*nP, i0=Math.floor(t), i1=Math.min(nP,i0+1), f=t-i0;
+          } else if(sp.on && sp.grownPts.length>=3){
+            // 息芽管尖端流動光脈點（呈現魔素沿息芽管送達末端）
+            const nP=sp.grownPts.length-1, nBeads=sp.law==='gou'?4:3;
+            for(let p=0;p<nBeads;p++){
+              const t=((simT*0.45+p/nBeads)%1)*nP, i0=Math.floor(t), i1=Math.min(nP,i0+1), f=t-i0;
               const px=sp.grownPts[i0][0]*(1-f)+sp.grownPts[i1][0]*f, py=sp.grownPts[i0][1]*(1-f)+sp.grownPts[i1][1]*f;
-              c.beginPath(); c.arc(X(px),Y(py),3.6*dpr,0,Math.PI*2);
-              c.fillStyle='rgba(255,235,170,.92)'; c.fill();
+              c.beginPath(); c.arc(X(px),Y(py),(sp.law==='gou'?3.5:2.8)*dpr,0,Math.PI*2);
+              c.fillStyle=sp.law==='gou'?'rgba(255,235,170,.92)':'rgba(255,255,255,.88)'; c.fill();
             }
           }
+          // 空相平波／迴相淨化與劣化：息芽管抵達目標後展開接觸環
+          if(sp.law!=='gou' && !sp.blocked && sp.grownPts.length>=2){
+            const tip=sp.grownPts[sp.grownPts.length-1], rx=X(tip[0]), ry=Y(tip[1]);
+            const Rpx=Math.max(10*dpr,(sp.r||6.5)*cam.scale*(0.85+0.10*Math.sin(simT*4)));
+            c.strokeStyle=sp.noContact?'rgba(255,180,100,.65)':col; c.lineWidth=1.8*dpr; c.setLineDash([4*dpr,3*dpr]);
+            c.beginPath(); c.arc(rx,ry,Rpx,0,Math.PI*2); c.stroke(); c.setLineDash([]);
+            if(sp.noContact){
+              c.fillStyle='#f0b86e'; c.font=`bold ${10*dpr}px system-ui,sans-serif`; c.textAlign='center';
+              c.fillText('未接觸物體',rx,ry-Rpx-5*dpr);
+            }
+          }
+        }
+        // 被斬斷或應力扯斷後的枯萎尾段消散動畫
+        if(sp.witherT>0 && sp.witherPts && sp.witherPts.length>=2){
+          c.save(); c.globalAlpha=clamp(sp.witherT,0,1)*0.85;
+          c.strokeStyle='#ff8a6b'; c.lineWidth=2.4*dpr; c.setLineDash([5*dpr,5*dpr]);
+          c.beginPath(); sp.witherPts.forEach(([px,py],i)=>i?c.lineTo(X(px),Y(py)):c.moveTo(X(px),Y(py))); c.stroke();
+          c.setLineDash([]); c.restore();
         }
       } else {
         const tx=X(sp.tx), ty=Y(sp.ty);
-        // 瞄準虛線與可拖曳方向把手
+        // 純發波息孢（塑相／空相發波）：方向箭頭與可拖曳把手
         drawArrow(sx,sy,tx,ty,sp.on?col:'rgba(200,215,230,.38)',!sp.on);
         c.beginPath(); c.arc(tx,ty,(isSel?5.5:3.8)*dpr,0,Math.PI*2);
         c.fillStyle=isSel?'#fff':col; c.globalAlpha=sp.on||isSel?0.9:0.45; c.fill(); c.globalAlpha=1;
-        // 遠端因果波束與抵達區光環（平波／淨化／劣化）
-        if(sp.on && (sp.law==='hui'||(sp.law==='kong'&&sp.mode==='calm'))){
-          const rx=X(sp.rx), ry=Y(sp.ry);
-          c.strokeStyle=col; c.lineWidth=3.2*dpr; c.globalAlpha=0.55;
-          c.beginPath(); c.moveTo(sx,sy); c.lineTo(rx,ry); c.stroke(); c.globalAlpha=1;
-          if(!sp.blocked){
-            const Rpx=Math.max(10*dpr,(sp.r||6.5)*cam.scale*(0.85+0.12*Math.sin(simT*4)));
-            c.strokeStyle=col; c.lineWidth=1.8*dpr; c.setLineDash([4*dpr,3*dpr]);
-            c.beginPath(); c.arc(rx,ry,Rpx,0,Math.PI*2); c.stroke(); c.setLineDash([]);
-          }
-        }
       }
       if(sp.blocked && sp.blockedAt){
         const bx=X(sp.blockedAt[0]), by=Y(sp.blockedAt[1]);
         c.strokeStyle='#ff6b6b'; c.lineWidth=2.2*dpr;
         c.beginPath(); c.moveTo(bx-5*dpr,by-5*dpr); c.lineTo(bx+5*dpr,by+5*dpr); c.moveTo(bx+5*dpr,by-5*dpr); c.lineTo(bx-5*dpr,by+5*dpr); c.stroke();
         c.fillStyle='#ff7b6b'; c.font=`bold ${10.5*dpr}px system-ui,sans-serif`; c.textAlign='center';
-        c.fillText('✕ 受阻',bx,by-9*dpr);
+        const bTxt=sp.blockReason==='cut'?'✕ 斬斷':sp.blockReason==='stress'?'✕ 應力扯斷':'✕ 枯斷';
+        c.fillText(bTxt,bx,by-9*dpr);
       }
       // 息孢本體發光球與餘能環
       const r=8.5*dpr;
@@ -3572,7 +3871,7 @@ function drawOverlay(){
       c.beginPath(); c.arc(sx,sy,r*1.25,0,Math.PI*2); c.stroke();
       if(frac>0){ c.strokeStyle=sp.empty?'#ff7b6b':col; c.beginPath(); c.arc(sx,sy,r*1.25,-Math.PI/2,-Math.PI/2+frac*Math.PI*2); c.stroke(); }
       c.font=`${10*dpr}px system-ui,sans-serif`; c.fillStyle=isSel?'#fff':col; c.textAlign='center';
-      const stTag=sp.law==='gou'?(sp.mode==='guide'?'導波管':'魔素盾'):sp.law==='kong'?(sp.mode==='calm'?'平波':'發波'):sp.law==='hui'?(sp.mode==='purify'?'淨化':'劣化'):'塑相';
+      const stTag=sp.law==='gou'?(sp.mode==='guide'?'息芽管':'菌膜盾'):sp.law==='kong'?(sp.mode==='calm'?'平波管':'發波'):sp.law==='hui'?(sp.mode==='purify'?'淨化管':'劣化管'):'塑相';
       c.fillText(`#${sp.id} ${stTag}${sp.on?'':'(關)'}`,sx,sy-r*1.65);
       c.restore();
     }
@@ -3590,18 +3889,19 @@ function drawOverlay(){
     const st=bodies.find(b=>b.tag==='lift_stone');
     if(st){
       const dyCm=(st.y-(st.y0||12.2))*UNIT.ell*100;
-      const blocked=spores.some(s=>s.law==='gou'&&s.blocked);
-      const txt=blocked?'導波管受阻（鉛牆截斷）':dyCm>3?`↑ 懸浮撐起 +${dyCm.toFixed(0)} cm`:'導波管聚波托舉中…';
-      drawPill(st.x,st.y+8.5,txt,blocked?'#ff7b6b':'#ffd36b');
+      const bSp=spores.find(s=>s.law==='gou'&&s.blocked);
+      const hasBr=spores.some(s=>s.law==='gou'&&s.branchPts&&s.branchPts.length>=2);
+      const txt=bSp?(bSp.blockReason==='cut'?'息芽管被鐵塊斬斷（再生中…）':'息芽管遇鉛牆枯斷'):dyCm>3?`↑ 懸浮撐起 +${dyCm.toFixed(0)} cm${hasBr?'｜側枝穩態中':''}`:'息芽管聚波托舉中…';
+      drawPill(st.x,st.y+8.5,txt,bSp?'#ff7b6b':hasBr?'#a8f0c6':'#ffd36b');
     }
   } else if(currentScene==='demo_shield'){
     const sh=spores.find(s=>s.law==='gou'&&s.mode==='barrier');
     const cm=spores.find(s=>s.law==='kong'&&s.mode==='calm');
     const wd=bodies.find(b=>b.tag==='shield_wood');
     const st=bodies.find(b=>b.tag==='calm_stone');
-    if(sh) drawPill(40,88,sh.on?'魔素盾｜全反射擋波中':'魔素盾｜已關閉',sh.on?'#7fd8ff':'#ff7b6b');
+    if(sh) drawPill(40,88,sh.on?'菌膜魔素盾｜全反射擋波中':'菌膜魔素盾｜已關閉',sh.on?'#7fd8ff':'#ff7b6b');
     if(wd){ const raw=(wd.x-(wd.x0||54))*UNIT.ell*100, dCm=Math.abs(raw)<0.5?0:raw; drawPill(wd.x,wd.y+7.5,`木塊 位移 ${dCm>0?'+':''}${dCm.toFixed(0)} cm`,Math.abs(dCm)<8?'#7fd1b9':'#ffd36b'); }
-    if(st) drawPill(st.x,st.y+8.5,cm&&cm.on?'空相平波｜穩住石塊':'平波已關｜亂波沖飛！',cm&&cm.on?'#66e0ff':'#ff7b6b');
+    if(st) drawPill(st.x,st.y+8.5,cm&&cm.on?'息芽管平波｜穩住石塊':'平波管已收｜亂波沖飛！',cm&&cm.on?'#66e0ff':'#ff7b6b');
   } else if(currentScene==='demo_hui' && diag){
     const sA=bodies.find(b=>b.tag==='hui_purify'), sB=bodies.find(b=>b.tag==='hui_degrade');
     const cnt=b=>diag.vort.filter(v=>Math.hypot(v[0]-b.x,v[1]-b.y)<=7.2).length;
@@ -3704,7 +4004,7 @@ function init(){
 }
 window.APP={P,UNIT,U,spore,su,rift,setupChain,triggerChainCenter,chainStats,coreFull,L,get diag(){return diag},get lastS(){return lastS},get fps(){return fps},suDown,suRelease,ptr,cam,LAYERS,SCENES,get bodies(){return bodies},set bodies(v){bodies=v},get eng(){return eng},get simT(){return simT},
   get arrays(){return arrays},addArray,arraysReset,arrayStep,get Vext(){return Vext},NO_REFILL,FULL_CPU,sporeCharge,riftStoreTotal,
-  get spores(){return spores},addSpore,removeSpore,sporesReset,sporesStep,rayTraceMedium,cellBlocked,get calmDamp(){return calmDamp},get purifyZones(){return purifyZones},
+  get spores(){return spores},addSpore,removeSpore,sporesReset,sporesStep,rayTraceMedium,traceTubePath,usesTube,isTerrainAnchored,cellBlocked,get calmDamp(){return calmDamp},get purifyZones(){return purifyZones},
   get lastA(){return lastA},brushFor,get running(){return running},set running(v){running=v},get gravOn(){return gravOn},set gravOn(v){gravOn=v},get showMagic(){return showMagic},set showMagic(v){showMagic=v},get tool(){return tool},
   loadScene,setTool,screenToWorld,makeBody,placePair,frameStep,convertKnots,cloudIn,cl,Lc,purifyStart,purifyEnd,hui,dephaseTap,get lastC(){return lastC},get lastGa(){return lastGa},get lastB(){return lastB},refillSpore,saveData:()=>({bodies:bodies.map(serializeBody)}),loadSceneData};
 init();
