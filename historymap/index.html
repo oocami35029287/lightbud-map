@@ -682,7 +682,7 @@
   async function boot() {
     let MAP_DATA;
     try {
-      const res = await fetch("./data.json?v=clean201_20261214");
+      const res = await fetch("./data.json?v=clean201_m2_20261214");
       if (!res.ok) throw new Error("HTTP " + res.status);
       MAP_DATA = await res.json();
     } catch (err) {
@@ -1098,19 +1098,26 @@
         if (m.toYear && state.year > m.toYear) continue;
         const [x, y] = m.pos;
         const g = el("g");
+        const isActive = !m.activeYear || state.year >= m.activeYear;
         const color = m.type === "hazard" ? "#e879f9" : m.type === "scar" ? "#f59e0b" : m.type === "future" ? "#34d399" : m.type === "mineral" ? "#fbbf24" : "#38bdf8";
         if (m.type === "hazard") {
           g.appendChild(el("circle", { cx: x, cy: y, r: rDot * 2.2, fill: "rgba(217,70,239,0.28)", stroke: "#f0abfc", "stroke-width": rDot * 0.35, class: "hazard-pulse" }));
         } else if (m.type === "scar") {
-          g.appendChild(el("circle", { cx: x, cy: y, r: rDot * 2.4, fill: "rgba(245,158,11,0.28)", stroke: "#fbbf24", "stroke-width": rDot * 0.38, class: "hazard-pulse" }));
+          if (isActive) {
+            g.appendChild(el("circle", { cx: x, cy: y, r: rDot * 2.4, fill: "rgba(245,158,11,0.28)", stroke: "#fbbf24", "stroke-width": rDot * 0.38, class: "hazard-pulse" }));
+          } else {
+            g.appendChild(el("circle", { cx: x, cy: y, r: rDot * 1.75, fill: "none", stroke: "#f59e0b", "stroke-opacity": "0.72", "stroke-width": rDot * 0.32, "stroke-dasharray": `${rDot*0.8} ${rDot*0.6}` }));
+          }
         } else if (m.type === "future") {
-          const pulse = state.year >= 2040;
-          g.appendChild(el("circle", { cx: x, cy: y, r: rDot * (pulse ? 2.6 : 1.9), fill: pulse ? "rgba(52,211,153,0.28)" : "none", stroke: "#34d399", "stroke-width": rDot * 0.38, "stroke-dasharray": pulse ? "none" : `${rDot*0.8} ${rDot*0.6}`, class: pulse ? "hazard-pulse" : "" }));
+          g.appendChild(el("circle", { cx: x, cy: y, r: rDot * (isActive ? 2.5 : 1.85), fill: isActive ? "rgba(52,211,153,0.26)" : "none", stroke: "#34d399", "stroke-width": rDot * 0.36, "stroke-dasharray": isActive ? "none" : `${rDot*0.8} ${rDot*0.6}`, class: (isActive && !m.zoomOnly) ? "hazard-pulse" : "" }));
         }
-        g.appendChild(el("circle", { cx: x, cy: y, r: rDot, fill: color, stroke: "#0f172a", "stroke-width": rDot * 0.35 }));
-        if (zoomScale >= 1.55 || m.type === "hazard" || m.type === "scar" || m.type === "future") {
-          const t = el("text", { x: x + rDot * 1.5, y: y - rDot * 0.6, "font-size": fSize.toFixed(1), fill: color, class: "map-label" });
-          t.textContent = m.short;
+        g.appendChild(el("circle", { cx: x, cy: y, r: isActive ? rDot : rDot * 0.72, fill: color, "fill-opacity": isActive ? "1" : "0.65", stroke: "#0f172a", "stroke-width": rDot * 0.32 }));
+        const showLabel = m.zoomOnly
+          ? (zoomScale >= 2.0)
+          : (zoomScale >= 1.55 || m.type === "hazard" || (m.type === "scar" && isActive) || m.type === "future");
+        if (showLabel) {
+          const t = el("text", { x: x + rDot * 1.5, y: y - rDot * 0.6, "font-size": fSize.toFixed(1), fill: color, "fill-opacity": isActive ? "1" : "0.78", class: "map-label" });
+          t.textContent = (!isActive && m.type === "scar") ? `${m.short}(探明)` : m.short;
           g.appendChild(t);
         }
         const title = el("title");
