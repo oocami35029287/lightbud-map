@@ -211,7 +211,7 @@
       vector-effect: non-scaling-stroke;
       stroke-linejoin: round;
     }
-    .map-region:hover { filter: brightness(1.14); }
+    .map-region.country-hover { filter: brightness(1.18); }
     .map-region.selected { stroke: #facc15 !important; stroke-width: 2.2px !important; filter: brightness(1.18); }
     .map-region.flash { animation: regionFlash 0.9s ease-out 2; }
     @keyframes regionFlash { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.65); } }
@@ -477,10 +477,10 @@
         <div class="title-row">
           <h1>光芽之夢｜前文明寫實分岔演變圖</h1>
           <span class="badge accent">階段 1–4：1943–2260</span>
-          <span class="badge">138 國獨立建檔・442 動態國界・C 級推演</span>
+          <span class="badge">201 國獨立建檔・442 動態國界・C 級推演</span>
         </div>
         <p class="subtitle">
-          同國省界自動融合隱藏、國境線隨吞併與反攻即時移動；支援國家／陣營視圖切換與逐年／關鍵年播放。
+          同國省界自動融合隱藏、國境線隨吞併與反攻即時移動；滑鼠移過自動整國高亮，支援國家／陣營視圖切換。
         </p>
       </div>
       <div class="top-controls">
@@ -501,8 +501,8 @@
           <div class="hud-tl">
             <div class="hud-box">
               <div class="hud-head">
-                <span id="hudYear" class="hud-year">2120</span>
-                <span id="hudStageBadge" class="badge accent">階段 4</span>
+                <span id="hudYear" class="hud-year">2068</span>
+                <span id="hudStageBadge" class="badge accent">階段 3</span>
                 <span id="hudEra" class="hud-era">載入地圖資料中...</span>
               </div>
               <div class="hud-tech">
@@ -587,8 +587,8 @@
               <div class="seg">
                 <button id="btnJumpS1">階段 1（43–55）</button>
                 <button id="btnJumpS2">階段 2（56–40）</button>
-                <button id="btnJumpS3">階段 3（40–2120）</button>
-                <button id="btnJumpS4" class="active">階段 4（2120–2260）</button>
+                <button id="btnJumpS3" class="active">階段 3（40–2120）</button>
+                <button id="btnJumpS4">階段 4（2120–2260）</button>
               </div>
               <select id="playStepSel" title="播放模式">
                 <option value="key" selected>播關鍵變動年</option>
@@ -603,7 +603,7 @@
           </div>
 
           <div>
-            <input id="yearSlider" type="range" min="1943" max="2260" step="1" value="2120" />
+            <input id="yearSlider" type="range" min="1943" max="2260" step="1" value="2068" />
             <div class="tl-ticks">
               <span>1943</span>
               <span>1962</span>
@@ -682,7 +682,7 @@
   async function boot() {
     let MAP_DATA;
     try {
-      const res = await fetch("./data.json?v=stage4_20261214");
+      const res = await fetch("./data.json?v=clean201_20261214");
       if (!res.ok) throw new Error("HTTP " + res.status);
       MAP_DATA = await res.json();
     } catch (err) {
@@ -753,9 +753,9 @@
       { id: "japan", label: "日韓", vb: [1135, 165, 165, 130] },
     ];
 
-    // Allow ?year=2212 deep link; default to 2120 (Stage 4 entry)
+    // Allow ?year=2068 deep link; default to 2068 (Stage 3 ceasefire & buffers verification)
     const urlYear = Number(new URLSearchParams(window.location.search).get("year"));
-    const initYear = (urlYear >= minYear && urlYear <= maxYear) ? urlYear : 2120;
+    const initYear = (urlYear >= minYear && urlYear <= maxYear) ? urlYear : 2068;
 
     const state = {
       year: initYear,
@@ -983,19 +983,44 @@
     document.getElementById("btnZoomOut").addEventListener("click", () => zoomAt(1.33));
     document.getElementById("btnZoomReset").addEventListener("click", () => animateViewBox([0, 0, 1400, 720]));
 
+    let hoveredEls = [];
+    function clearCountryHover() {
+      for (const node of hoveredEls) node.classList.remove("country-hover");
+      hoveredEls = [];
+    }
+    function setCountryHover(rid) {
+      clearCountryHover();
+      const owners = yearlyStates[state.year];
+      const targetKey = getColorAndKey(owners[rid], state.year).key;
+      for (const r of regions) {
+        if (getColorAndKey(owners[r.id], state.year).key === targetKey) {
+          const node = pathEls.get(r.id);
+          if (node) {
+            node.classList.add("country-hover");
+            hoveredEls.push(node);
+          }
+        }
+      }
+    }
+
     function showTooltip(rid, e) {
+      setCountryHover(rid);
       const r = regionMap.get(rid);
-      const polId = yearlyStates[state.year][rid];
+      const owners = yearlyStates[state.year];
+      const polId = owners[rid];
       const pol = polities[polId];
       const bl = blocs[getBlocId(polId, state.year)];
       const st = yearMap.get(state.year).statuses?.[rid];
       const stBadge = st === "contested" ? " ・⚔ 交戰拉鋸" : "";
+      let regCount = 0;
+      for (const p of Object.values(owners)) { if (p === polId) regCount++; }
+      const showSubArea = regCount > 1 || r.name !== pol.short;
       hoverTip.innerHTML = `
-        <div style="font-weight:700;">${r.name}</div>
-        <div style="display:flex;align-items:center;gap:6px;margin-top:3px;">
+        <div style="display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px;">
           <span class="swatch" style="background:${pol.color}"></span>
           <span>${pol.name}${stBadge}</span>
         </div>
+        ${showSubArea ? `<div style="font-size:11.5px;color:#cbd5e1;margin-top:3px;">轄下地理區：${r.name}</div>` : ""}
         <div style="font-size:11px;color:var(--muted);margin-top:2px;">陣營：${bl.name}</div>
       `;
       hoverTip.classList.remove("hidden");
@@ -1005,7 +1030,10 @@
       hoverTip.style.left = Math.min(window.innerWidth - 300, e.clientX + 14) + "px";
       hoverTip.style.top = Math.max(10, e.clientY - 56) + "px";
     }
-    function hideTooltip() { hoverTip.classList.add("hidden"); }
+    function hideTooltip() {
+      clearCountryHover();
+      hoverTip.classList.add("hidden");
+    }
 
     const PREFERRED_ANCHOR = {
       USSR: "RUS", RUS_FED: "RUS", USA: "USA", NA_FED: "USA", GBR: "GBR", FRA: "FRA", GER_AXIS: "DE-WEST", JPN_EMP: "JP-EAST",
@@ -1018,10 +1046,10 @@
       ARAB_UNION: "SAU",
       DE_WEST: "DE-WEST", DE_EAST: "DE-EAST", POL: "PL-WEST", HUN: "HUN", ITA: "IT-NORTH",
       KOR_NORTH: "KR-N", KOR_SOUTH: "KR-BUSAN", VN_NORTH: "VN-NORTH", VN_SOUTH: "VN-SOUTH", VNM: "VN-NORTH",
-      GR_NORTH: "GR-NORTH", GR_SOUTH: "GR-SOUTH", YUG: "SRB", BALKAN_W: "BIH", CSK: "CZE",
-      UKR: "UA-EAST", UKR_WEST: "UA-WEST", BLR: "BLR", BLR_BUF: "BLR", BALTIC: "LVA", CAUCASUS: "GEO", KAZ: "KAZ", C_ASIA: "UZB",
-      UAR: "EGY", DZA: "DZA", MAR: "MAR", SDN: "SDN", NGA: "NGA", GHA: "GHA",
-      W_AFR: "MLI", C_AFR: "TCD", COD_N: "COD-N", KATANGA: "COD-S", E_AFR: "TZA",
+      GR_NORTH: "GR-NORTH", GR_SOUTH: "GR-SOUTH", YUG: "SRB", CSK: "CZE",
+      UKR: "UA-EAST", UKR_WEST: "UA-WEST", BLR: "BLR", BLR_BUF: "BLR", KAZ: "KAZ",
+      UAR: "EGY", DZA: "DZA", MAR: "MAR", SDN: "SDN", NGA: "NGA", GHA: "GHA", SOM: "SOM",
+      COD_N: "COD-N", KATANGA: "COD-S",
       AGO: "AGO", MOZ: "MOZ", ZMB: "ZMB", MDG: "MDG", S_AFR_MIN: "ZMB", ANDEAN: "PER", CUB_RED: "CUB"
     };
 
@@ -1103,6 +1131,7 @@
     }
 
     function renderYear() {
+      clearCountryHover();
       const yobj = yearMap.get(state.year);
       const owners = yearlyStates[state.year];
       const statuses = yobj.statuses || {};
