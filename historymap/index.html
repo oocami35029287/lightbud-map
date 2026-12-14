@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex" />
-  <title>光芽之夢｜前文明寫實分岔演變圖（1943–2120）</title>
+  <title>光芽之夢｜前文明寫實分岔演變圖（1943–2260）</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -476,8 +476,8 @@
       <div>
         <div class="title-row">
           <h1>光芽之夢｜前文明寫實分岔演變圖</h1>
-          <span class="badge accent">階段 1–3：1943–2120</span>
-          <span class="badge">129 國獨立建檔・442 動態國界・C 級推演</span>
+          <span class="badge accent">階段 1–4：1943–2260</span>
+          <span class="badge">138 國獨立建檔・442 動態國界・C 級推演</span>
         </div>
         <p class="subtitle">
           同國省界自動融合隱藏、國境線隨吞併與反攻即時移動；支援國家／陣營視圖切換與逐年／關鍵年播放。
@@ -501,8 +501,8 @@
           <div class="hud-tl">
             <div class="hud-box">
               <div class="hud-head">
-                <span id="hudYear" class="hud-year">2040</span>
-                <span id="hudStageBadge" class="badge accent">階段 3</span>
+                <span id="hudYear" class="hud-year">2120</span>
+                <span id="hudStageBadge" class="badge accent">階段 4</span>
                 <span id="hudEra" class="hud-era">載入地圖資料中...</span>
               </div>
               <div class="hud-tech">
@@ -521,7 +521,7 @@
             <div class="ctrl-pill">
               <label><input id="chkLabels" type="checkbox" checked /><span>國名</span></label>
               <label><input id="chkMarkers" type="checkbox" checked /><span>地標</span></label>
-              <label><input id="chkHazard" type="checkbox" checked /><span>暗魔素災區</span></label>
+              <label><input id="chkHazard" type="checkbox" checked /><span>災區／傷痕圈</span></label>
               <label title="預設關閉以保持真正國界乾淨，核對省分時可開啟"><input id="chkSubBorders" type="checkbox" /><span>內部省界</span></label>
             </div>
           </div>
@@ -542,6 +542,10 @@
                 <pattern id="patHazardPlume" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
                   <rect width="6" height="6" fill="rgba(168,85,247,0.22)" />
                   <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(232,121,249,0.58)" stroke-width="1.2" />
+                </pattern>
+                <pattern id="patHazardScar" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
+                  <rect width="6" height="6" fill="rgba(245,158,11,0.24)" />
+                  <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(251,191,36,0.78)" stroke-width="1.35" />
                 </pattern>
               </defs>
               <rect x="0" y="0" width="1400" height="720" class="ocean-bg" />
@@ -583,11 +587,12 @@
               <div class="seg">
                 <button id="btnJumpS1">階段 1（43–55）</button>
                 <button id="btnJumpS2">階段 2（56–40）</button>
-                <button id="btnJumpS3" class="active">階段 3（40–2120）</button>
+                <button id="btnJumpS3">階段 3（40–2120）</button>
+                <button id="btnJumpS4" class="active">階段 4（2120–2260）</button>
               </div>
               <select id="playStepSel" title="播放模式">
                 <option value="key" selected>播關鍵變動年</option>
-                <option value="every">逐年 1943–2120</option>
+                <option value="every">逐年 1943–2260</option>
               </select>
               <select id="speedSel" title="播放速度">
                 <option value="2000">慢（2.0 秒）</option>
@@ -598,16 +603,17 @@
           </div>
 
           <div>
-            <input id="yearSlider" type="range" min="1943" max="2120" step="1" value="2040" />
+            <input id="yearSlider" type="range" min="1943" max="2260" step="1" value="2120" />
             <div class="tl-ticks">
               <span>1943</span>
-              <span>1962（三線紅潮）</span>
-              <span>1989（反攻歐洲）</span>
-              <span>2004（蘇聯解體）</span>
-              <span>2040（潘諾尼亞）</span>
-              <span>2054（歐俄大戰）</span>
-              <span>2070（黃金和平）</span>
-              <span>2120</span>
+              <span>1962</span>
+              <span>1989</span>
+              <span>2004</span>
+              <span>2040</span>
+              <span>2068 緩衝停火</span>
+              <span>2120 黃金期</span>
+              <span>2212 次級點</span>
+              <span>2260</span>
             </div>
           </div>
           <div id="keyYearStrip"></div>
@@ -644,11 +650,11 @@
         <div id="tab-inspect" class="tab-pane hidden">
           <div>
             <label style="color:var(--muted);display:block;margin-bottom:4px;">搜尋任一地區／國家（或直接點地圖）</label>
-            <input id="regionSearch" type="text" style="width:100%;" placeholder="例：烏克蘭、哈薩克、匈牙利、巴伐利亞、湖南、加丹加..." />
+            <input id="regionSearch" type="text" style="width:100%;" placeholder="例：台灣、烏克蘭、白俄、哈薩克、匈牙利、西伯利亞、加丹加..." />
             <div id="searchResults" class="search-list hidden"></div>
           </div>
           <div id="inspectorBody" style="display:flex;flex-direction:column;gap:10px;">
-            <div class="dashed-box">請點擊地圖上任一地區，檢視該區 1943–2120 完整易手歷史與因果。</div>
+            <div class="dashed-box">請點擊地圖上任一地區，檢視該區 1943–2260 完整易手歷史與因果。</div>
           </div>
         </div>
 
@@ -661,8 +667,8 @@
           <div id="factionStats" style="display:flex;flex-direction:column;gap:6px;"></div>
           <div class="foot-note">
             <div>・黑實線＝當年實際移動的國境線（同國省界自動融合隱藏）。</div>
-            <div>・紫紅密集紋＝2 級暗魔素死城核心；淡紫羽流＝1 級黑雨隔離帶（不綁縣界）。</div>
-            <div>・切換「陣營視圖」可看見 1948 南斯拉夫脫蘇、1982 北華脫蘇、2004 華沙瓦解與 2025 泛歐誕生。</div>
+            <div>・紫紅密集紋＝2 級暗魔素死城核心；淡紫羽流＝1 級黑雨隔離帶；琥珀斜紋圈＝2212 後人工二級次級點空間傷痕警戒圈。</div>
+            <div>・切換「陣營視圖」可看見 1982 北華脫蘇、2004 蘇聯瓦解、2135 俄國稀礦翻身、2205 北非電網依附與 2245 鎵鍺卡特爾。</div>
             <div>・底圖來源：Natural Earth 10m（Public Domain，無版權限制）。</div>
           </div>
         </div>
@@ -676,7 +682,7 @@
   async function boot() {
     let MAP_DATA;
     try {
-      const res = await fetch("./data.json?v=stage3_fine_20261214");
+      const res = await fetch("./data.json?v=stage4_20261214");
       if (!res.ok) throw new Error("HTTP " + res.status);
       MAP_DATA = await res.json();
     } catch (err) {
@@ -723,7 +729,7 @@
       } else {
         yearMap.set(yr, {
           year: yr,
-          stage: yr <= 1955 ? 1 : (yr <= 2040 ? 2 : 3),
+          stage: yr <= 1955 ? 1 : (yr <= 2040 ? 2 : (yr <= 2120 ? 3 : 4)),
           isKey: false,
           era: lastMeta.era,
           tech: lastMeta.tech,
@@ -747,9 +753,9 @@
       { id: "japan", label: "日韓", vb: [1135, 165, 165, 130] },
     ];
 
-    // Allow ?year=2054 deep link; default to 2040 (Stage 3 entry)
+    // Allow ?year=2212 deep link; default to 2120 (Stage 4 entry)
     const urlYear = Number(new URLSearchParams(window.location.search).get("year"));
-    const initYear = (urlYear >= minYear && urlYear <= maxYear) ? urlYear : 2040;
+    const initYear = (urlYear >= minYear && urlYear <= maxYear) ? urlYear : 2120;
 
     const state = {
       year: initYear,
@@ -854,12 +860,16 @@
     riverLayer.appendChild(yangtzePath);
 
     const hazardEls = hazardZones.map(hz => {
+      const fill = hz.level === 3 ? "url(#patHazardScar)" : hz.level === 2 ? "url(#patHazardCore)" : "url(#patHazardPlume)";
+      const stroke = hz.level === 3 ? "#f59e0b" : hz.level === 2 ? "#f0abfc" : "rgba(216,180,254,0.65)";
+      const sw = hz.level === 3 ? "1.25" : hz.level === 2 ? "1.1" : "0.7";
+      const dash = hz.level === 3 ? "4 2" : hz.level === 2 ? "none" : "3 2";
       const p = el("path", {
         d: hz.d,
-        fill: hz.level === 2 ? "url(#patHazardCore)" : "url(#patHazardPlume)",
-        stroke: hz.level === 2 ? "#f0abfc" : "rgba(216,180,254,0.65)",
-        "stroke-width": hz.level === 2 ? "1.1" : "0.7",
-        "stroke-dasharray": hz.level === 2 ? "none" : "3 2",
+        fill,
+        stroke,
+        "stroke-width": sw,
+        "stroke-dasharray": dash,
         "vector-effect": "non-scaling-stroke",
         display: "none"
       });
@@ -881,10 +891,10 @@
     const stripEl = document.getElementById("keyYearStrip");
     const pillEls = new Map();
     for (const ky of keyYears) {
-      if (ky.year === 1956 || ky.year === 2046) {
+      if (ky.year === 1956 || ky.year === 2046 || ky.year === 2125) {
         const sep = document.createElement("span");
         sep.className = "stage-sep";
-        sep.textContent = ky.year === 1956 ? "│ 階段2 →" : "│ 階段3 →";
+        sep.textContent = ky.year === 1956 ? "│ 階段2 →" : ky.year === 2046 ? "│ 階段3 →" : "│ 階段4 →";
         stripEl.appendChild(sep);
       }
       const btn = document.createElement("button");
@@ -1000,14 +1010,16 @@
     const PREFERRED_ANCHOR = {
       USSR: "RUS", RUS_FED: "RUS", USA: "USA", NA_FED: "USA", GBR: "GBR", FRA: "FRA", GER_AXIS: "DE-WEST", JPN_EMP: "JP-EAST",
       EURO_FED: "DE-WEST", DEU: "DE-WEST", AUT: "AT-WEST", GRC: "GR-SOUTH",
-      NORTH_CHINA: "CN-HE", ROC_JN: "CN-ZJ", LINGNAN: "CN-GD", SOUTHWEST: "CN-SC", SOUTH_CHINA: "CN-JX-N",
+      NORTH_CHINA: "CN-HE", ROC_JN: "CN-ZJ", HUANAN_PROV: "CN-GD", HUANAN_REP: "CN-GD", SHUDIAN_PROV: "CN-SC", SHUDIAN_REP: "CN-SC",
+      SOUTH_CHINA: "CN-JX-N", TWN_TRUST: "TWN", TWN_REP: "TWN",
       XINJIANG: "CN-XJ", TIBET: "CN-XZ", NW_WARLORD: "CN-GS", JPN_POST: "JP-EAST",
-      IND: "IND-MAIN", PAK: "PAK", BGD: "BGD", IRN: "IR-CENTRAL", IRAN_RED: "IR-NORTH", IRAN_WEST: "IR-SOUTH",
+      IND: "IND-MAIN", S_ASIA: "IND-MAIN", SE_ASIA: "IDN", SA_ATL: "BRA",
+      PAK: "PAK", BGD: "BGD", IRN: "IR-CENTRAL", IRAN_RED: "IR-NORTH", IRAN_WEST: "IR-SOUTH",
       ARAB_UNION: "SAU",
       DE_WEST: "DE-WEST", DE_EAST: "DE-EAST", POL: "PL-WEST", HUN: "HUN", ITA: "IT-NORTH",
       KOR_NORTH: "KR-N", KOR_SOUTH: "KR-BUSAN", VN_NORTH: "VN-NORTH", VN_SOUTH: "VN-SOUTH", VNM: "VN-NORTH",
       GR_NORTH: "GR-NORTH", GR_SOUTH: "GR-SOUTH", YUG: "SRB", BALKAN_W: "BIH", CSK: "CZE",
-      UKR: "UA-EAST", BLR: "BLR", BALTIC: "LVA", CAUCASUS: "GEO", KAZ: "KAZ", C_ASIA: "UZB",
+      UKR: "UA-EAST", UKR_WEST: "UA-WEST", BLR: "BLR", BLR_BUF: "BLR", BALTIC: "LVA", CAUCASUS: "GEO", KAZ: "KAZ", C_ASIA: "UZB",
       UAR: "EGY", DZA: "DZA", MAR: "MAR", SDN: "SDN", NGA: "NGA", GHA: "GHA",
       W_AFR: "MLI", C_AFR: "TCD", COD_N: "COD-N", KATANGA: "COD-S", E_AFR: "TZA",
       AGO: "AGO", MOZ: "MOZ", ZMB: "ZMB", MDG: "MDG", S_AFR_MIN: "ZMB", ANDEAN: "PER", CUB_RED: "CUB"
@@ -1058,15 +1070,17 @@
         if (m.toYear && state.year > m.toYear) continue;
         const [x, y] = m.pos;
         const g = el("g");
-        const color = m.type === "hazard" ? "#e879f9" : m.type === "future" ? "#34d399" : m.type === "mineral" ? "#fbbf24" : "#38bdf8";
+        const color = m.type === "hazard" ? "#e879f9" : m.type === "scar" ? "#f59e0b" : m.type === "future" ? "#34d399" : m.type === "mineral" ? "#fbbf24" : "#38bdf8";
         if (m.type === "hazard") {
           g.appendChild(el("circle", { cx: x, cy: y, r: rDot * 2.2, fill: "rgba(217,70,239,0.28)", stroke: "#f0abfc", "stroke-width": rDot * 0.35, class: "hazard-pulse" }));
+        } else if (m.type === "scar") {
+          g.appendChild(el("circle", { cx: x, cy: y, r: rDot * 2.4, fill: "rgba(245,158,11,0.28)", stroke: "#fbbf24", "stroke-width": rDot * 0.38, class: "hazard-pulse" }));
         } else if (m.type === "future") {
           const pulse = state.year >= 2040;
           g.appendChild(el("circle", { cx: x, cy: y, r: rDot * (pulse ? 2.6 : 1.9), fill: pulse ? "rgba(52,211,153,0.28)" : "none", stroke: "#34d399", "stroke-width": rDot * 0.38, "stroke-dasharray": pulse ? "none" : `${rDot*0.8} ${rDot*0.6}`, class: pulse ? "hazard-pulse" : "" }));
         }
         g.appendChild(el("circle", { cx: x, cy: y, r: rDot, fill: color, stroke: "#0f172a", "stroke-width": rDot * 0.35 }));
-        if (zoomScale >= 1.55 || m.type === "hazard" || m.type === "future") {
+        if (zoomScale >= 1.55 || m.type === "hazard" || m.type === "scar" || m.type === "future") {
           const t = el("text", { x: x + rDot * 1.5, y: y - rDot * 0.6, "font-size": fSize.toFixed(1), fill: color, class: "map-label" });
           t.textContent = m.short;
           g.appendChild(t);
@@ -1103,6 +1117,7 @@
       document.getElementById("btnJumpS1").classList.toggle("active", yobj.stage === 1);
       document.getElementById("btnJumpS2").classList.toggle("active", yobj.stage === 2);
       document.getElementById("btnJumpS3").classList.toggle("active", yobj.stage === 3);
+      document.getElementById("btnJumpS4").classList.toggle("active", yobj.stage === 4);
 
       let activeKey = minYear;
       for (const ky of keyYearNums) {
@@ -1233,7 +1248,7 @@
           </div>
           <div style="font-size:11.5px;color:var(--muted);">當年陣營：${curBloc.name}</div>
         </div>
-        <div style="font-weight:700;">1943–2120 完整易手紀錄（共 ${hist.length} 筆）</div>
+        <div style="font-weight:700;">1943–2260 完整易手紀錄（共 ${hist.length} 筆）</div>
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${hist.map(h => {
             const p = polities[h.owner];
@@ -1348,7 +1363,7 @@
     }
 
     function startPlay() {
-      if (state.year >= maxYear) state.year = 2040;
+      if (state.year >= maxYear) state.year = 2120;
       state.playing = true;
       document.getElementById("btnPlay").textContent = "⏸ 暫停";
       renderYear();
@@ -1378,6 +1393,7 @@
     document.getElementById("btnJumpS1").addEventListener("click", () => { stopPlay(); setYear(1943); });
     document.getElementById("btnJumpS2").addEventListener("click", () => { stopPlay(); setYear(1956); });
     document.getElementById("btnJumpS3").addEventListener("click", () => { stopPlay(); setYear(2040); });
+    document.getElementById("btnJumpS4").addEventListener("click", () => { stopPlay(); setYear(2120); });
     document.getElementById("yearSlider").addEventListener("input", (e) => { stopPlay(); setYear(Number(e.target.value)); });
     document.getElementById("playStepSel").addEventListener("change", (e) => { state.playStep = e.target.value; });
     document.getElementById("speedSel").addEventListener("change", (e) => { state.speed = Number(e.target.value); if (state.playing) startPlay(); });
