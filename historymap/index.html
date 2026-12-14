@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>光芽之夢｜前文明寫實分岔演變圖（1943–2040）</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #121824;
+      --card-2: #172030;
+      --border: #263246;
+      --fg: #eef2f7;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-fg: #08121f;
+      --secondary: #1e293b;
+      --secondary-fg: #e2e8f0;
+      --ocean: #0e1d30;
+      --radius: 12px;
+      --font: system-ui, -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, select, input {
+      font: inherit;
+      color: var(--fg);
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      border-radius: 8px;
+      padding: 5px 10px;
+      transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease;
+    }
+    button:hover { border-color: #475569; background: var(--secondary); }
+    button.primary {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: var(--primary);
+      font-weight: 700;
+    }
+    button.primary:hover { opacity: 0.9; background: var(--primary); }
+    select, input[type="text"] {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 8px;
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--primary); }
+    input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; margin: 2px 0; }
+    input[type="checkbox"] { accent-color: var(--primary); cursor: pointer; }
+
+    .wrap {
+      max-width: 1680px;
+      margin: 0 auto;
+      padding: 10px 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    /* Header */
+    .topbar {
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .title-row h1 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: 0.01em; }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.accent {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--primary);
+      border-color: rgba(56, 189, 248, 0.35);
+      font-weight: 700;
+    }
+    .subtitle { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+    .top-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .seg {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 7px;
+    }
+    .seg button:hover { color: var(--fg); background: transparent; }
+    .seg button.active { background: var(--primary); color: var(--primary-fg); }
+    .cam-bar { display: flex; flex-wrap: wrap; gap: 4px; }
+    .cam-bar button { padding: 4px 9px; font-size: 12px; background: var(--bg); }
+
+    /* Main Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 390px;
+      gap: 10px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+    .left-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+    /* Map Card */
+    .map-card { overflow: hidden; position: relative; }
+    .hud-tl {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: min(410px, 72%);
+    }
+    .hud-box {
+      background: rgba(18, 24, 36, 0.9);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+    .hud-head { display: flex; align-items: center; gap: 8px; }
+    .hud-year { font-size: 28px; font-weight: 800; font-family: var(--mono); line-height: 1; font-variant-numeric: tabular-nums; }
+    .hud-era { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hud-tech { margin-top: 4px; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hud-tech strong { color: #cbd5e1; font-weight: 600; }
+
+    .hud-tr {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .ctrl-pill {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      background: rgba(18, 24, 36, 0.9);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 4px 6px;
+      font-size: 12px;
+    }
+    .ctrl-pill button { border: none; background: transparent; padding: 3px 8px; }
+    .ctrl-pill button:hover { background: var(--secondary); }
+    .ctrl-pill label { display: inline-flex; align-items: center; gap: 4px; padding: 2px 5px; cursor: pointer; user-select: none; }
+
+    #mapWrap {
+      width: 100%;
+      aspect-ratio: 1400 / 720;
+      min-height: 320px;
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+    #mapWrap:active { cursor: grabbing; }
+    #mapSvg { width: 100%; height: 100%; display: block; }
+
+    .ocean-bg { fill: var(--ocean); }
+    .grid-line { stroke: #334155; stroke-opacity: 0.25; stroke-width: 0.6; vector-effect: non-scaling-stroke; }
+    .map-region {
+      transition: fill 220ms ease, stroke 220ms ease, opacity 160ms ease;
+      cursor: pointer;
+      vector-effect: non-scaling-stroke;
+      stroke-linejoin: round;
+    }
+    .map-region:hover { filter: brightness(1.14); }
+    .map-region.selected { stroke: #facc15 !important; stroke-width: 2.2px !important; filter: brightness(1.18); }
+    .map-region.flash { animation: regionFlash 0.9s ease-out 2; }
+    @keyframes regionFlash { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.65); } }
+    .dyn-border { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+    .coast-line { fill: none; stroke: rgba(15, 23, 42, 0.78); stroke-width: 0.75px; vector-effect: non-scaling-stroke; pointer-events: none; }
+    .hazard-pulse { animation: hazardPulse 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    @keyframes hazardPulse { 0%, 100% { opacity: 0.9; transform: scale(1); } 50% { opacity: 0.3; transform: scale(1.65); } }
+    .map-label {
+      pointer-events: none;
+      user-select: none;
+      paint-order: stroke;
+      stroke: rgba(8, 12, 20, 0.9);
+      stroke-width: 2.8px;
+      stroke-linejoin: round;
+      font-weight: 700;
+    }
+
+    .headline-strip {
+      padding: 9px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .headline-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+    .tag-focus {
+      background: var(--primary);
+      color: var(--primary-fg);
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      font-size: 11.5px;
+    }
+    #headlineText { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ops-hint { color: var(--muted); flex-shrink: 0; font-size: 11.5px; }
+
+    /* Timeline Panel */
+    .timeline-card { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .tl-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .tl-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .tl-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      gap: 4px;
+    }
+    @media (max-width: 760px) { .tl-ticks span:nth-child(even) { display: none; } }
+    #keyYearStrip {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .key-pill {
+      flex-shrink: 0;
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--muted);
+    }
+    .key-pill.near { border-color: var(--primary); color: var(--fg); font-weight: 700; }
+    .key-pill.exact { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); font-weight: 800; }
+    .stage-sep { flex-shrink: 0; font-size: 11px; color: var(--primary); font-weight: 700; padding: 0 4px; }
+
+    /* Sidebar */
+    .sidebar { overflow: hidden; display: flex; flex-direction: column; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--border); }
+    .tab-btn {
+      border: none;
+      border-radius: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 6px;
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+    .tab-btn:hover { background: rgba(255, 255, 255, 0.03); color: var(--fg); }
+    .tab-btn.active { border-bottom-color: var(--primary); color: var(--fg); }
+    .tab-pane {
+      padding: 12px 14px;
+      max-height: 690px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tab-pane.hidden { display: none; }
+
+    .ledger-box {
+      border: 1px solid var(--border);
+      background: rgba(11, 15, 23, 0.6);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ledger-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .ledger-tech-pill {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--secondary);
+      color: var(--secondary-fg);
+      max-width: 210px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ledger-item { font-size: 12px; color: #dbe3ee; }
+    .ledger-item span.k { color: var(--muted); font-weight: 700; }
+
+    .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
+    .mono-muted { font-family: var(--mono); color: var(--muted); font-size: 11.5px; font-weight: 500; }
+
+    .ev-card {
+      border: 1px solid var(--border);
+      background: rgba(11, 15, 23, 0.5);
+      border-radius: 10px;
+      padding: 9px 11px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: border-color 140ms ease;
+    }
+    .ev-card:hover { border-color: var(--primary); }
+    .ev-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+    .ev-title { font-weight: 700; color: var(--fg); }
+    .ev-theater {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--secondary);
+      color: var(--secondary-fg);
+      flex-shrink: 0;
+    }
+    .ev-desc { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 2px; }
+    .chip {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: #cbd5e1;
+    }
+
+    .dashed-box {
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      color: var(--muted);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .search-list {
+      max-height: 150px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      margin-top: 4px;
+    }
+    .search-list.hidden { display: none; }
+    .search-list button {
+      width: 100%;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      border-radius: 0;
+      background: transparent;
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+    .search-list button:last-child { border-bottom: none; }
+
+    .hist-btn {
+      width: 100%;
+      text-align: left;
+      border-radius: 9px;
+      background: rgba(11, 15, 23, 0.45);
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .hist-btn.cur { border-color: var(--primary); background: rgba(56, 189, 248, 0.1); }
+    .hist-top { display: flex; justify-content: space-between; align-items: center; }
+
+    .stat-btn {
+      width: 100%;
+      text-align: left;
+      border-radius: 9px;
+      background: rgba(11, 15, 23, 0.45);
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .stat-btn.active { border-color: var(--primary); background: rgba(56, 189, 248, 0.12); }
+    .stat-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .stat-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; }
+    .stat-name span.t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
+    .bar-bg { height: 5px; background: var(--secondary); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+
+    .foot-note {
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .link-btn {
+      border: none;
+      background: transparent;
+      color: var(--primary);
+      padding: 0;
+      font-size: 12px;
+    }
+    .link-btn:hover { text-decoration: underline; background: transparent; }
+    .hidden { display: none !important; }
+
+    #hoverTip {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      background: rgba(18, 24, 36, 0.96);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      max-width: 290px;
+    }
+    ::-webkit-scrollbar { height: 6px; width: 6px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Top Header -->
+    <header class="panel topbar">
+      <div>
+        <div class="title-row">
+          <h1>光芽之夢｜前文明寫實分岔演變圖</h1>
+          <span class="badge accent">階段 1＋2：1943–2040</span>
+          <span class="badge">126 國獨立建檔・442 動態國界・C 級推演</span>
+        </div>
+        <p class="subtitle">
+          同國省界自動融合隱藏、國境線隨吞併與反攻即時移動；支援國家／陣營視圖切換與逐年／關鍵年播放。
+        </p>
+      </div>
+      <div class="top-controls">
+        <div class="seg">
+          <button id="btnModeCountry" class="active">國家視圖</button>
+          <button id="btnModeBloc">陣營視圖</button>
+        </div>
+        <div class="cam-bar" id="cameraBar"></div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left: Map + Timeline -->
+      <div class="left-col">
+        <div class="panel map-card">
+          <!-- Top-Left HUD -->
+          <div class="hud-tl">
+            <div class="hud-box">
+              <div class="hud-head">
+                <span id="hudYear" class="hud-year">1956</span>
+                <span id="hudStageBadge" class="badge accent">階段 2</span>
+                <span id="hudEra" class="hud-era">載入地圖資料中...</span>
+              </div>
+              <div class="hud-tech">
+                <strong>科技節點：</strong><span id="hudTech">讀取 data.json...</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top-Right Controls -->
+          <div class="hud-tr">
+            <div class="ctrl-pill">
+              <button id="btnZoomIn" title="放大">＋</button>
+              <button id="btnZoomOut" title="縮小">－</button>
+              <button id="btnZoomReset" title="重置視野">重置</button>
+            </div>
+            <div class="ctrl-pill">
+              <label><input id="chkLabels" type="checkbox" checked /><span>國名</span></label>
+              <label><input id="chkMarkers" type="checkbox" checked /><span>地標</span></label>
+              <label><input id="chkHazard" type="checkbox" checked /><span>暗魔素災區</span></label>
+              <label title="預設關閉以保持真正國界乾淨，核對省分時可開啟"><input id="chkSubBorders" type="checkbox" /><span>內部省界</span></label>
+            </div>
+          </div>
+
+          <div id="hoverTip" class="hidden"></div>
+
+          <!-- Interactive SVG Map -->
+          <div id="mapWrap">
+            <svg id="mapSvg" viewBox="0 0 1400 720">
+              <defs>
+                <pattern id="patContested" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,255,255,0.46)" stroke-width="1.8" />
+                </pattern>
+                <pattern id="patHazardCore" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+                  <rect width="4" height="4" fill="rgba(126,34,206,0.72)" />
+                  <line x1="0" y1="0" x2="0" y2="4" stroke="#f5d0fe" stroke-width="1.3" />
+                </pattern>
+                <pattern id="patHazardPlume" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+                  <rect width="6" height="6" fill="rgba(168,85,247,0.22)" />
+                  <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(232,121,249,0.58)" stroke-width="1.2" />
+                </pattern>
+              </defs>
+              <rect x="0" y="0" width="1400" height="720" class="ocean-bg" />
+              <g id="viewport">
+                <g id="gridLayer"></g>
+                <g id="regionsLayer"></g>
+                <g id="contestedLayer"></g>
+                <g id="subBordersLayer"></g>
+                <g id="bordersLayer"></g>
+                <g id="coastLayer"></g>
+                <g id="riverLayer"></g>
+                <g id="hazardLayer"></g>
+                <g id="labelsLayer"></g>
+                <g id="markersLayer"></g>
+              </g>
+            </svg>
+          </div>
+
+          <div class="headline-strip">
+            <div class="headline-left">
+              <span class="tag-focus">當年焦點</span>
+              <span id="headlineText">資料載入中...</span>
+            </div>
+            <span class="ops-hint">操作：滾輪縮放・拖曳・點省分核對・空白鍵播放・←/→跳年</span>
+          </div>
+        </div>
+
+        <!-- Timeline Panel -->
+        <div class="panel timeline-card">
+          <div class="tl-row">
+            <div class="tl-group">
+              <button id="btnPlay" class="primary">▶ 播放</button>
+              <button id="btnPrevKey" title="跳到上一個關鍵變動年">⏮ 上個關鍵年</button>
+              <button id="btnPrev" title="退一年">←</button>
+              <button id="btnNext" title="進一年">→</button>
+              <button id="btnNextKey" title="跳到下一個關鍵變動年">下個關鍵年 ⏭</button>
+            </div>
+            <div class="tl-group">
+              <div class="seg">
+                <button id="btnJumpS1">階段 1（43–55）</button>
+                <button id="btnJumpS2" class="active">階段 2（56–40）</button>
+              </div>
+              <select id="playStepSel" title="播放模式">
+                <option value="key" selected>播關鍵變動年</option>
+                <option value="every">逐年 1943–2040</option>
+              </select>
+              <select id="speedSel" title="播放速度">
+                <option value="2000">慢（2.0 秒）</option>
+                <option value="1200" selected>中（1.2 秒）</option>
+                <option value="550">快（0.55 秒）</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <input id="yearSlider" type="range" min="1943" max="2040" step="1" value="1956" />
+            <div class="tl-ticks">
+              <span>1943</span>
+              <span>1955（階段1末）</span>
+              <span>1962（三線紅潮）</span>
+              <span>1978（沙漠氣墊）</span>
+              <span>1989（反攻巴伐利亞）</span>
+              <span>2004（蘇聯解體）</span>
+              <span>2025（泛歐聯邦）</span>
+              <span>2040</span>
+            </div>
+          </div>
+          <div id="keyYearStrip"></div>
+        </div>
+      </div>
+
+      <!-- Right Sidebar -->
+      <aside class="panel sidebar">
+        <div class="tabs">
+          <button data-tab="brief" class="tab-btn active">當年戰報</button>
+          <button data-tab="inspect" class="tab-btn">省分核對</button>
+          <button data-tab="legend" class="tab-btn">國家與面積</button>
+        </div>
+
+        <!-- Tab 1: Briefing -->
+        <div id="tab-brief" class="tab-pane">
+          <div class="ledger-box">
+            <div class="ledger-head">
+              <strong>物理與戰略帳本</strong>
+              <span id="ledgerTech" class="ledger-tech-pill"></span>
+            </div>
+            <div class="ledger-item"><span class="k">能源：</span><span id="ledgerEnergy"></span></div>
+            <div class="ledger-item"><span class="k">原礦／物理：</span><span id="ledgerMinerals"></span></div>
+            <div class="ledger-item"><span class="k">軍事態勢：</span><span id="ledgerMilitary"></span></div>
+          </div>
+          <div class="sec-head">
+            <span>當年關鍵事件與國界推拉</span>
+            <span id="changedCountBadge" class="mono-muted"></span>
+          </div>
+          <div id="eventsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+
+        <!-- Tab 2: Inspector -->
+        <div id="tab-inspect" class="tab-pane hidden">
+          <div>
+            <label style="color:var(--muted);display:block;margin-bottom:4px;">搜尋任一地區／國家（或直接點地圖）</label>
+            <input id="regionSearch" type="text" style="width:100%;" placeholder="例：巴伐利亞、湖南、加丹加、伊朗、匈牙利、沖繩..." />
+            <div id="searchResults" class="search-list hidden"></div>
+          </div>
+          <div id="inspectorBody" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="dashed-box">請點擊地圖上任一地區，檢視該區 1943–2040 完整易手歷史與因果。</div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Legend & Stats -->
+        <div id="tab-legend" class="tab-pane hidden">
+          <div class="sec-head">
+            <span id="legendTitle">當年活躍主權國（點擊可高亮領土）</span>
+            <button id="btnClearFilter" class="link-btn hidden">清除高亮</button>
+          </div>
+          <div id="factionStats" style="display:flex;flex-direction:column;gap:6px;"></div>
+          <div class="foot-note">
+            <div>・黑實線＝當年實際移動的國境線（同國省界自動融合隱藏）。</div>
+            <div>・紫紅密集紋＝2 級暗魔素死城核心；淡紫羽流＝1 級黑雨隔離帶（不綁縣界）。</div>
+            <div>・切換「陣營視圖」可看見 1948 南斯拉夫脫蘇、1982 北華脫蘇、2004 華沙瓦解與 2025 泛歐誕生。</div>
+            <div>・底圖來源：Natural Earth 10m（Public Domain，無版權限制）。</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+  "use strict";
+
+  async function boot() {
+    let MAP_DATA;
+    try {
+      const res = await fetch("./data.json?v=stage2_20261214");
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      MAP_DATA = await res.json();
+    } catch (err) {
+      document.getElementById("headlineText").textContent = "載入 data.json 失敗：" + err.message;
+      document.getElementById("hudEra").textContent = "載入失敗";
+      return;
+    }
+
+    const { regions, polities, blocs, base1943, keyYears, minYear, maxYear, borders, coastPath, hazardZones, markers, yangtzeLine } = MAP_DATA;
+    const regionMap = new Map(regions.map(r => [r.id, r]));
+    const keyYearMap = new Map(keyYears.map(y => [y.year, y]));
+    const keyYearNums = keyYears.map(y => y.year);
+
+    const yearMap = new Map();
+    const yearlyStates = {};
+    const yearlyBlocs = {};
+    const regionHistory = {};
+    regions.forEach(r => {
+      regionHistory[r.id] = [{ year: minYear, owner: base1943[r.id], reason: "1943 二戰分岔基準盤面" }];
+    });
+
+    const cur = { ...base1943 };
+    const curBlocs = {};
+    for (const [pkey, pval] of Object.entries(polities)) curBlocs[pkey] = pval.bloc;
+
+    let lastMeta = null;
+    for (let yr = minYear; yr <= maxYear; yr++) {
+      const kobj = keyYearMap.get(yr);
+      if (kobj) {
+        for (const ev of kobj.events) {
+          for (const [rid, pol] of Object.entries(ev.changes || {})) {
+            const prev = cur[rid];
+            if (prev !== pol) {
+              cur[rid] = pol;
+              regionHistory[rid].push({ year: yr, from: prev, owner: pol, eventId: ev.id, reason: ev.title });
+            }
+          }
+          for (const [pkey, bval] of Object.entries(ev.blocOverrides || {})) {
+            curBlocs[pkey] = bval;
+          }
+        }
+        yearMap.set(yr, kobj);
+        lastMeta = kobj;
+      } else {
+        yearMap.set(yr, {
+          year: yr,
+          stage: yr <= 1955 ? 1 : 2,
+          isKey: false,
+          era: lastMeta.era,
+          tech: lastMeta.tech,
+          headline: `${yr} 年：延續「${lastMeta.era}」態勢，各戰區按既定疆界消耗與重工建設`,
+          ledger: lastMeta.ledger,
+          events: [],
+          statuses: lastMeta.statuses || {}
+        });
+      }
+      yearlyStates[yr] = { ...cur };
+      yearlyBlocs[yr] = { ...curBlocs };
+    }
+
+    const CAMERAS = [
+      { id: "world", label: "全球", vb: [0, 0, 1400, 720] },
+      { id: "eastasia", label: "東亞", vb: [950, 145, 360, 260] },
+      { id: "europe", label: "歐洲", vb: [650, 75, 290, 210] },
+      { id: "mideast", label: "中東", vb: [800, 200, 210, 165] },
+      { id: "africa", label: "非洲", vb: [615, 295, 330, 315] },
+      { id: "americas", label: "美洲", vb: [140, 115, 460, 560] },
+      { id: "japan", label: "日韓", vb: [1135, 165, 165, 130] },
+    ];
+
+    // Allow ?year=1962 deep link
+    const urlYear = Number(new URLSearchParams(window.location.search).get("year"));
+    const initYear = (urlYear >= minYear && urlYear <= maxYear) ? urlYear : 1956;
+
+    const state = {
+      year: initYear,
+      mode: "country",
+      playStep: "key",
+      playing: false,
+      timer: null,
+      speed: 1200,
+      selectedRegion: null,
+      highlightKey: null,
+      showLabels: true,
+      showMarkers: true,
+      showHazard: true,
+      showSubBorders: false,
+      vb: [0, 0, 1400, 720],
+      animFrame: null,
+    };
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    const mapSvg = document.getElementById("mapSvg");
+    const gridLayer = document.getElementById("gridLayer");
+    const regionsLayer = document.getElementById("regionsLayer");
+    const contestedLayer = document.getElementById("contestedLayer");
+    const subBordersLayer = document.getElementById("subBordersLayer");
+    const bordersLayer = document.getElementById("bordersLayer");
+    const coastLayer = document.getElementById("coastLayer");
+    const riverLayer = document.getElementById("riverLayer");
+    const hazardLayer = document.getElementById("hazardLayer");
+    const labelsLayer = document.getElementById("labelsLayer");
+    const markersLayer = document.getElementById("markersLayer");
+    const hoverTip = document.getElementById("hoverTip");
+
+    function el(tag, attrs = {}) {
+      const n = document.createElementNS(svgNS, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      return n;
+    }
+
+    for (let x = 140; x < 1400; x += 140) gridLayer.appendChild(el("line", { x1: x, y1: 0, x2: x, y2: 720, class: "grid-line" }));
+    for (let y = 90; y < 720; y += 90) gridLayer.appendChild(el("line", { x1: 0, y1: y, x2: 1400, y2: y, class: "grid-line" }));
+
+    const pathEls = new Map();
+    const contEls = new Map();
+    for (const r of regions) {
+      const p = el("path", {
+        d: r.d,
+        "data-id": r.id,
+        class: "map-region",
+        "stroke-width": "0.85",
+        fill: "#64748b",
+        stroke: "#64748b"
+      });
+      p.addEventListener("mouseenter", (e) => showTooltip(r.id, e));
+      p.addEventListener("mousemove", moveTooltip);
+      p.addEventListener("mouseleave", hideTooltip);
+      p.addEventListener("click", (e) => { e.stopPropagation(); selectRegion(r.id); });
+      regionsLayer.appendChild(p);
+      pathEls.set(r.id, p);
+
+      const cv = el("path", { d: r.d, fill: "url(#patContested)", "pointer-events": "none", display: "none" });
+      contestedLayer.appendChild(cv);
+      contEls.set(r.id, cv);
+    }
+
+    const borderEls = [];
+    const subBorderEls = [];
+    for (const b of borders) {
+      const sub = el("path", {
+        d: b.d,
+        class: "dyn-border",
+        stroke: "rgba(255,255,255,0.28)",
+        "stroke-width": "0.55",
+        "stroke-dasharray": "2.5 2.5",
+        display: "none"
+      });
+      subBordersLayer.appendChild(sub);
+      subBorderEls.push({ a: b.a, b: b.b, el: sub });
+
+      const nat = el("path", {
+        d: b.d,
+        class: "dyn-border",
+        stroke: "rgba(10, 15, 28, 0.92)",
+        "stroke-width": "1.25",
+        display: "none"
+      });
+      bordersLayer.appendChild(nat);
+      borderEls.push({ a: b.a, b: b.b, el: nat });
+    }
+
+    if (coastPath) coastLayer.appendChild(el("path", { d: coastPath, class: "coast-line" }));
+
+    const yangtzePath = el("polyline", {
+      points: yangtzeLine.map(pt => pt.join(",")).join(" "),
+      fill: "none",
+      stroke: "#38bdf8",
+      "stroke-width": "2.0",
+      "stroke-dasharray": "4 2.5",
+      "vector-effect": "non-scaling-stroke",
+      "pointer-events": "none",
+      opacity: "0"
+    });
+    riverLayer.appendChild(yangtzePath);
+
+    const hazardEls = hazardZones.map(hz => {
+      const p = el("path", {
+        d: hz.d,
+        fill: hz.level === 2 ? "url(#patHazardCore)" : "url(#patHazardPlume)",
+        stroke: hz.level === 2 ? "#f0abfc" : "rgba(216,180,254,0.65)",
+        "stroke-width": hz.level === 2 ? "1.1" : "0.7",
+        "stroke-dasharray": hz.level === 2 ? "none" : "3 2",
+        "vector-effect": "non-scaling-stroke",
+        display: "none"
+      });
+      const title = el("title");
+      title.textContent = hz.name;
+      p.appendChild(title);
+      hazardLayer.appendChild(p);
+      return { hz, el: p };
+    });
+
+    const camBar = document.getElementById("cameraBar");
+    CAMERAS.forEach(c => {
+      const btn = document.createElement("button");
+      btn.textContent = c.label;
+      btn.addEventListener("click", () => animateViewBox(c.vb));
+      camBar.appendChild(btn);
+    });
+
+    const stripEl = document.getElementById("keyYearStrip");
+    const pillEls = new Map();
+    for (const ky of keyYears) {
+      if (ky.year === 1956) {
+        const sep = document.createElement("span");
+        sep.className = "stage-sep";
+        sep.textContent = "│ 階段2 →";
+        stripEl.appendChild(sep);
+      }
+      const btn = document.createElement("button");
+      btn.className = "key-pill";
+      btn.dataset.year = ky.year;
+      btn.title = `${ky.year}：${ky.era}`;
+      btn.textContent = ky.year;
+      btn.addEventListener("click", () => { stopPlay(); setYear(ky.year); });
+      stripEl.appendChild(btn);
+      pillEls.set(ky.year, btn);
+    }
+
+    function getBlocId(polId, yr) {
+      return yearlyBlocs[yr]?.[polId] || polities[polId].bloc;
+    }
+
+    function getColorAndKey(polId, yr) {
+      const pol = polities[polId];
+      if (state.mode === "bloc") {
+        const bid = getBlocId(polId, yr);
+        const b = blocs[bid];
+        return { key: bid, color: b.color, label: b.name };
+      }
+      return { key: polId, color: pol.color, label: pol.name };
+    }
+
+    function applyViewBox() {
+      mapSvg.setAttribute("viewBox", state.vb.map(v => v.toFixed(1)).join(" "));
+      renderLabels();
+      renderMarkers();
+    }
+
+    function animateViewBox(target) {
+      if (state.animFrame) cancelAnimationFrame(state.animFrame);
+      const start = [...state.vb];
+      const t0 = performance.now();
+      const dur = 340;
+      function step(now) {
+        const p = Math.min(1, (now - t0) / dur);
+        const e = 1 - Math.pow(1 - p, 3);
+        state.vb = start.map((s, i) => s + (target[i] - s) * e);
+        applyViewBox();
+        if (p < 1) state.animFrame = requestAnimationFrame(step);
+      }
+      state.animFrame = requestAnimationFrame(step);
+    }
+
+    // Pointer pan + pinch/wheel zoom (works on desktop & mobile touch!)
+    const mapWrap = document.getElementById("mapWrap");
+    let dragging = false, dragStart = null, vbStart = null;
+    mapWrap.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      dragging = true;
+      dragStart = [e.clientX, e.clientY];
+      vbStart = [...state.vb];
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const rect = mapSvg.getBoundingClientRect();
+      const dx = (e.clientX - dragStart[0]) / rect.width * vbStart[2];
+      const dy = (e.clientY - dragStart[1]) / rect.height * vbStart[3];
+      state.vb[0] = Math.max(-150, Math.min(1400 - state.vb[2] + 150, vbStart[0] - dx));
+      state.vb[1] = Math.max(-80, Math.min(720 - state.vb[3] + 80, vbStart[1] - dy));
+      applyViewBox();
+    });
+    window.addEventListener("pointerup", () => { dragging = false; });
+    window.addEventListener("pointercancel", () => { dragging = false; });
+
+    function zoomAt(factor, clientX, clientY) {
+      const rect = mapSvg.getBoundingClientRect();
+      const rx = clientX !== undefined ? (clientX - rect.left) / rect.width : 0.5;
+      const ry = clientY !== undefined ? (clientY - rect.top) / rect.height : 0.5;
+      const newW = Math.max(85, Math.min(1400, state.vb[2] * factor));
+      const newH = newW * (720 / 1400);
+      const mx = state.vb[0] + rx * state.vb[2];
+      const my = state.vb[1] + ry * state.vb[3];
+      state.vb = [
+        Math.max(-100, Math.min(1400 - newW + 100, mx - rx * newW)),
+        Math.max(-60, Math.min(720 - newH + 60, my - ry * newH)),
+        newW, newH
+      ];
+      applyViewBox();
+    }
+    mapWrap.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.18 : 0.84, e.clientX, e.clientY); }, { passive: false });
+    document.getElementById("btnZoomIn").addEventListener("click", () => zoomAt(0.75));
+    document.getElementById("btnZoomOut").addEventListener("click", () => zoomAt(1.33));
+    document.getElementById("btnZoomReset").addEventListener("click", () => animateViewBox([0, 0, 1400, 720]));
+
+    function showTooltip(rid, e) {
+      const r = regionMap.get(rid);
+      const polId = yearlyStates[state.year][rid];
+      const pol = polities[polId];
+      const bl = blocs[getBlocId(polId, state.year)];
+      const st = yearMap.get(state.year).statuses?.[rid];
+      const stBadge = st === "contested" ? " ・⚔ 交戰拉鋸" : "";
+      hoverTip.innerHTML = `
+        <div style="font-weight:700;">${r.name}</div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:3px;">
+          <span class="swatch" style="background:${pol.color}"></span>
+          <span>${pol.name}${stBadge}</span>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;">陣營：${bl.name}</div>
+      `;
+      hoverTip.classList.remove("hidden");
+      moveTooltip(e);
+    }
+    function moveTooltip(e) {
+      hoverTip.style.left = Math.min(window.innerWidth - 300, e.clientX + 14) + "px";
+      hoverTip.style.top = Math.max(10, e.clientY - 56) + "px";
+    }
+    function hideTooltip() { hoverTip.classList.add("hidden"); }
+
+    const PREFERRED_ANCHOR = {
+      USSR: "RUS", RUS_FED: "RUS", USA: "USA", GBR: "GBR", FRA: "FRA", GER_AXIS: "DE-WEST", JPN_EMP: "JP-EAST",
+      EURO_FED: "DE-WEST", DEU: "DE-WEST", AUT: "AT-WEST", GRC: "GR-SOUTH",
+      NORTH_CHINA: "CN-HE", ROC_JN: "CN-ZJ", LINGNAN: "CN-GD", SOUTHWEST: "CN-SC",
+      XINJIANG: "CN-XJ", TIBET: "CN-XZ", NW_WARLORD: "CN-GS", JPN_POST: "JP-EAST",
+      IND: "IND-MAIN", PAK: "PAK", BGD: "BGD", IRN: "IR-CENTRAL", IRAN_RED: "IR-NORTH", IRAN_WEST: "IR-SOUTH",
+      DE_WEST: "DE-WEST", DE_EAST: "DE-EAST", POL: "PL-WEST", HUN: "HUN", ITA: "IT-NORTH",
+      KOR_NORTH: "KR-N", KOR_SOUTH: "KR-BUSAN", VN_NORTH: "VN-NORTH", VN_SOUTH: "VN-SOUTH", VNM: "VN-NORTH",
+      GR_NORTH: "GR-NORTH", GR_SOUTH: "GR-SOUTH", YUG: "SRB", BALKAN_W: "BIH", CSK: "CZE",
+      UKR: "UA-EAST", BLR: "BLR", BALTIC: "LVA", CAUCASUS: "GEO", KAZ: "KAZ", C_ASIA: "UZB",
+      UAR: "EGY", DZA: "DZA", MAR: "MAR", SDN: "SDN", NGA: "NGA", GHA: "GHA",
+      W_AFR: "MLI", C_AFR: "TCD", COD_N: "COD-N", KATANGA: "COD-S", E_AFR: "TZA",
+      AGO: "AGO", MOZ: "MOZ", ZMB: "ZMB", MDG: "MDG", S_AFR_MIN: "ZMB", ANDEAN: "PER", CUB_RED: "CUB"
+    };
+
+    function renderLabels() {
+      labelsLayer.innerHTML = "";
+      if (!state.showLabels) return;
+      const owners = yearlyStates[state.year];
+      const zoomScale = 1400 / state.vb[2];
+      const polArea = {};
+      const polBest = {};
+      for (const r of regions) {
+        const p = owners[r.id];
+        polArea[p] = (polArea[p] || 0) + r.area;
+        if (!polBest[p] || r.area > polBest[p].area) polBest[p] = r;
+      }
+      const minAreaToShow = zoomScale < 1.3 ? 180 : zoomScale < 2.2 ? 45 : zoomScale < 3.5 ? 12 : 2;
+      for (const [polId, totalA] of Object.entries(polArea)) {
+        if (totalA < minAreaToShow) continue;
+        const prefId = PREFERRED_ANCHOR[polId];
+        let anchor = (prefId && owners[prefId] === polId) ? regionMap.get(prefId) : polBest[polId];
+        if (!anchor) continue;
+        const baseFont = totalA > 2000 ? 12.5 : totalA > 400 ? 10.5 : totalA > 80 ? 8.8 : 7.5;
+        const fSize = Math.max(3.6, baseFont / Math.pow(zoomScale, 0.76));
+        const txt = el("text", {
+          x: anchor.cx,
+          y: anchor.cy,
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+          "font-size": fSize.toFixed(1),
+          fill: "#f8fafc",
+          class: "map-label"
+        });
+        txt.textContent = polities[polId].short;
+        labelsLayer.appendChild(txt);
+      }
+    }
+
+    function renderMarkers() {
+      markersLayer.innerHTML = "";
+      if (!state.showMarkers) return;
+      const zoomScale = 1400 / state.vb[2];
+      const rDot = Math.max(1.6, 4.4 / Math.pow(zoomScale, 0.72));
+      const fSize = Math.max(4.0, 9.6 / Math.pow(zoomScale, 0.75));
+      for (const m of markers) {
+        if (state.year < m.fromYear) continue;
+        if (m.toYear && state.year > m.toYear) continue;
+        const [x, y] = m.pos;
+        const g = el("g");
+        const color = m.type === "hazard" ? "#e879f9" : m.type === "future" ? "#34d399" : m.type === "mineral" ? "#fbbf24" : "#38bdf8";
+        if (m.type === "hazard") {
+          g.appendChild(el("circle", { cx: x, cy: y, r: rDot * 2.2, fill: "rgba(217,70,239,0.28)", stroke: "#f0abfc", "stroke-width": rDot * 0.35, class: "hazard-pulse" }));
+        } else if (m.type === "future") {
+          const pulse = state.year >= 2040;
+          g.appendChild(el("circle", { cx: x, cy: y, r: rDot * (pulse ? 2.6 : 1.9), fill: pulse ? "rgba(52,211,153,0.28)" : "none", stroke: "#34d399", "stroke-width": rDot * 0.38, "stroke-dasharray": pulse ? "none" : `${rDot*0.8} ${rDot*0.6}`, class: pulse ? "hazard-pulse" : "" }));
+        }
+        g.appendChild(el("circle", { cx: x, cy: y, r: rDot, fill: color, stroke: "#0f172a", "stroke-width": rDot * 0.35 }));
+        if (zoomScale >= 1.55 || m.type === "hazard" || m.type === "future") {
+          const t = el("text", { x: x + rDot * 1.5, y: y - rDot * 0.6, "font-size": fSize.toFixed(1), fill: color, class: "map-label" });
+          t.textContent = m.short;
+          g.appendChild(t);
+        }
+        const title = el("title");
+        title.textContent = m.name;
+        g.appendChild(title);
+        markersLayer.appendChild(g);
+      }
+    }
+
+    function flashRegions(rids) {
+      for (const rid of rids) {
+        const p = pathEls.get(rid);
+        if (!p) continue;
+        p.classList.remove("flash");
+        void p.offsetWidth;
+        p.classList.add("flash");
+      }
+    }
+
+    function renderYear() {
+      const yobj = yearMap.get(state.year);
+      const owners = yearlyStates[state.year];
+      const statuses = yobj.statuses || {};
+
+      document.getElementById("hudYear").textContent = state.year;
+      document.getElementById("hudStageBadge").textContent = `階段 ${yobj.stage}`;
+      document.getElementById("hudEra").textContent = yobj.era;
+      document.getElementById("hudTech").textContent = yobj.tech;
+      document.getElementById("headlineText").textContent = yobj.headline;
+      document.getElementById("yearSlider").value = state.year;
+
+      document.getElementById("btnJumpS1").classList.toggle("active", yobj.stage === 1);
+      document.getElementById("btnJumpS2").classList.toggle("active", yobj.stage === 2);
+
+      let activeKey = minYear;
+      for (const ky of keyYearNums) {
+        if (ky <= state.year) activeKey = ky;
+      }
+      pillEls.forEach((btn, ky) => {
+        btn.classList.toggle("exact", ky === state.year);
+        btn.classList.toggle("near", ky !== state.year && ky === activeKey);
+      });
+      const activePill = pillEls.get(activeKey);
+      if (activePill) activePill.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+
+      for (const r of regions) {
+        const polId = owners[r.id];
+        const { key, color } = getColorAndKey(polId, state.year);
+        const p = pathEls.get(r.id);
+        p.setAttribute("fill", color);
+        p.setAttribute("stroke", color);
+        const dim = state.highlightKey && state.highlightKey !== key;
+        p.setAttribute("opacity", dim ? "0.2" : "1");
+        p.classList.toggle("selected", state.selectedRegion === r.id);
+
+        const cv = contEls.get(r.id);
+        cv.setAttribute("display", statuses[r.id] === "contested" ? "inline" : "none");
+      }
+
+      for (let i = 0; i < borderEls.length; i++) {
+        const b = borderEls[i];
+        const ka = getColorAndKey(owners[b.a], state.year).key;
+        const kb = getColorAndKey(owners[b.b], state.year).key;
+        const isNationalBorder = ka !== kb;
+        b.el.setAttribute("display", isNationalBorder ? "inline" : "none");
+        subBorderEls[i].el.setAttribute("display", (!isNationalBorder && state.showSubBorders) ? "inline" : "none");
+      }
+
+      yangtzePath.setAttribute("opacity", state.year >= 1949 ? "0.82" : "0");
+
+      for (const item of hazardEls) {
+        const vis = state.showHazard && state.year >= item.hz.fromYear;
+        item.el.setAttribute("display", vis ? "inline" : "none");
+      }
+
+      renderLabels();
+      renderMarkers();
+      renderBriefing(yobj);
+      renderLegend(owners);
+      if (state.selectedRegion) renderInspector(state.selectedRegion);
+    }
+
+    function panToTheater(t) {
+      if (t.includes("日本")) animateViewBox(CAMERAS[6].vb);
+      else if (t.includes("非洲")) animateViewBox(CAMERAS[4].vb);
+      else if (t.includes("美洲")) animateViewBox(CAMERAS[5].vb);
+      else if (t.includes("中東")) animateViewBox(CAMERAS[3].vb);
+      else if (t.includes("歐洲")) animateViewBox(CAMERAS[2].vb);
+      else if (t.includes("東亞") || t.includes("東南亞") || t.includes("南亞") || t.includes("中亞")) animateViewBox(CAMERAS[1].vb);
+    }
+
+    function renderBriefing(yobj) {
+      document.getElementById("ledgerTech").textContent = yobj.tech;
+      document.getElementById("ledgerEnergy").textContent = yobj.ledger.energy;
+      document.getElementById("ledgerMinerals").textContent = yobj.ledger.minerals;
+      document.getElementById("ledgerMilitary").textContent = yobj.ledger.military;
+
+      const totalChanges = yobj.events.reduce((s, e) => s + Object.keys(e.changes || {}).length, 0);
+      document.getElementById("changedCountBadge").textContent = totalChanges > 0 ? `本年易手 ${totalChanges} 區` : "本年疆界持平";
+
+      const list = document.getElementById("eventsList");
+      list.innerHTML = "";
+      if (!yobj.events.length) {
+        const nextKy = keyYearNums.find(y => y > state.year);
+        const box = document.createElement("div");
+        box.className = "dashed-box";
+        box.innerHTML = `
+          <div>本年為消耗與重工建設期，無新增疆界易手。</div>
+          ${nextKy ? `<button id="btnInlineNextKy">跳至下個關鍵變動年（${nextKy}）→</button>` : ""}
+        `;
+        list.appendChild(box);
+        const btn = document.getElementById("btnInlineNextKy");
+        if (btn) btn.addEventListener("click", () => { stopPlay(); setYear(nextKy); });
+        return;
+      }
+
+      for (const ev of yobj.events) {
+        const changedIds = Object.keys(ev.changes || {});
+        const card = document.createElement("div");
+        card.className = "ev-card";
+        card.innerHTML = `
+          <div class="ev-head">
+            <span class="ev-title">${ev.title}</span>
+            <span class="ev-theater">${ev.theater}</span>
+          </div>
+          <p class="ev-desc">${ev.desc}</p>
+          ${changedIds.length ? `<div class="chip-row">${changedIds.slice(0, 7).map(id => `<span class="chip">${regionMap.get(id)?.name || id}</span>`).join("")}${changedIds.length > 7 ? `<span class="mono-muted">+${changedIds.length - 7} 區</span>` : ""}</div>` : ""}
+        `;
+        card.addEventListener("click", () => {
+          panToTheater(ev.theater);
+          if (changedIds.length) flashRegions(changedIds);
+        });
+        list.appendChild(card);
+      }
+    }
+
+    function selectRegion(rid) {
+      state.selectedRegion = rid;
+      switchTab("inspect");
+      renderYear();
+    }
+
+    function renderInspector(rid) {
+      const r = regionMap.get(rid);
+      const owners = yearlyStates[state.year];
+      const curPolId = owners[rid];
+      const curPol = polities[curPolId];
+      const curBloc = blocs[getBlocId(curPolId, state.year)];
+      const hist = regionHistory[rid] || [];
+      const body = document.getElementById("inspectorBody");
+      body.innerHTML = `
+        <div class="ledger-box">
+          <div class="ledger-head">
+            <strong style="font-size:14px;">${r.name}</strong>
+            <span class="mono-muted">${r.id}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="color:var(--muted);">${state.year} 年歸屬：</span>
+            <span class="swatch" style="background:${curPol.color}"></span>
+            <strong>${curPol.name}</strong>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);">當年陣營：${curBloc.name}</div>
+        </div>
+        <div style="font-weight:700;">1943–2040 完整易手紀錄（共 ${hist.length} 筆）</div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          ${hist.map(h => {
+            const p = polities[h.owner];
+            const isCur = h.year === state.year;
+            return `
+              <button data-yr="${h.year}" class="hist-btn ${isCur ? 'cur' : ''}">
+                <div class="hist-top">
+                  <span style="font-family:var(--mono);font-weight:700;">${h.year} 年</span>
+                  <span style="display:flex;align-items:center;gap:5px;font-weight:700;"><span class="swatch" style="width:9px;height:9px;background:${p.color}"></span>${p.short}</span>
+                </div>
+                <div style="color:var(--muted);font-size:12px;">${h.reason}</div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `;
+      body.querySelectorAll(".hist-btn").forEach(btn => {
+        btn.addEventListener("click", () => { stopPlay(); setYear(Number(btn.dataset.yr)); });
+      });
+    }
+
+    function renderLegend(owners) {
+      const areaByKey = {};
+      const countByKey = {};
+      for (const r of regions) {
+        const { key } = getColorAndKey(owners[r.id], state.year);
+        areaByKey[key] = (areaByKey[key] || 0) + r.area;
+        countByKey[key] = (countByKey[key] || 0) + 1;
+      }
+      const sorted = Object.entries(areaByKey).sort((a, b) => b[1] - a[1]);
+      const maxA = sorted[0]?.[1] || 1;
+      document.getElementById("legendTitle").textContent = state.mode === "bloc"
+        ? `當年活躍陣營（共 ${sorted.length} 組）`
+        : `當年活躍主權國（共 ${sorted.length} 國）`;
+      document.getElementById("btnClearFilter").classList.toggle("hidden", !state.highlightKey);
+
+      const box = document.getElementById("factionStats");
+      box.innerHTML = "";
+      for (const [key, area] of sorted) {
+        const meta = state.mode === "bloc" ? blocs[key] : polities[key];
+        const pct = Math.max(2, Math.round((area / maxA) * 100));
+        const active = state.highlightKey === key;
+        const row = document.createElement("button");
+        row.className = `stat-btn ${active ? 'active' : ''}`;
+        row.innerHTML = `
+          <div class="stat-row">
+            <span class="stat-name">
+              <span class="swatch" style="background:${meta.color}"></span>
+              <span class="t">${meta.name}</span>
+            </span>
+            <span class="mono-muted">${countByKey[key]} 區</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${meta.color}"></div></div>
+        `;
+        row.addEventListener("click", () => {
+          state.highlightKey = state.highlightKey === key ? null : key;
+          renderYear();
+        });
+        box.appendChild(row);
+      }
+    }
+
+    function setMode(m) {
+      state.mode = m;
+      state.highlightKey = null;
+      document.getElementById("btnModeCountry").classList.toggle("active", m === "country");
+      document.getElementById("btnModeBloc").classList.toggle("active", m === "bloc");
+      renderYear();
+    }
+    document.getElementById("btnModeCountry").addEventListener("click", () => setMode("country"));
+    document.getElementById("btnModeBloc").addEventListener("click", () => setMode("bloc"));
+
+    const searchInput = document.getElementById("regionSearch");
+    const searchResults = document.getElementById("searchResults");
+    searchInput.addEventListener("input", () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) { searchResults.classList.add("hidden"); return; }
+      const matches = regions.filter(r => r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)).slice(0, 14);
+      searchResults.innerHTML = matches.length
+        ? matches.map(r => `<button data-rid="${r.id}"><span>${r.name}</span><span class="mono-muted">${r.id}</span></button>`).join("")
+        : `<div style="padding:8px 10px;color:var(--muted);">找不到符合區塊</div>`;
+      searchResults.classList.remove("hidden");
+      searchResults.querySelectorAll("button[data-rid]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const rid = btn.dataset.rid;
+          const r = regionMap.get(rid);
+          searchResults.classList.add("hidden");
+          searchInput.value = r.name;
+          selectRegion(rid);
+          animateViewBox([Math.max(0, r.cx - 140), Math.max(0, r.cy - 90), 280, 180]);
+          flashRegions([rid]);
+        });
+      });
+    });
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === name));
+      ["brief", "inspect", "legend"].forEach(t => document.getElementById("tab-" + t).classList.toggle("hidden", t !== name));
+    }
+    document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+
+    function setYear(yr) {
+      state.year = Math.max(minYear, Math.min(maxYear, yr));
+      renderYear();
+    }
+    function nextKeyYear(fromYr) { return keyYearNums.find(y => y > fromYr) ?? null; }
+    function prevKeyYear(fromYr) {
+      for (let i = keyYearNums.length - 1; i >= 0; i--) {
+        if (keyYearNums[i] < fromYr) return keyYearNums[i];
+      }
+      return null;
+    }
+
+    function startPlay() {
+      if (state.year >= maxYear) state.year = 1956;
+      state.playing = true;
+      document.getElementById("btnPlay").textContent = "⏸ 暫停";
+      renderYear();
+      clearInterval(state.timer);
+      state.timer = setInterval(() => {
+        if (state.playStep === "key") {
+          const nxt = nextKeyYear(state.year);
+          if (nxt === null) { stopPlay(); return; }
+          setYear(nxt);
+        } else {
+          if (state.year >= maxYear) { stopPlay(); return; }
+          setYear(state.year + 1);
+        }
+      }, state.speed);
+    }
+    function stopPlay() {
+      state.playing = false;
+      clearInterval(state.timer);
+      document.getElementById("btnPlay").textContent = "▶ 播放";
+    }
+
+    document.getElementById("btnPlay").addEventListener("click", () => state.playing ? stopPlay() : startPlay());
+    document.getElementById("btnPrev").addEventListener("click", () => { stopPlay(); setYear(state.year - 1); });
+    document.getElementById("btnNext").addEventListener("click", () => { stopPlay(); setYear(state.year + 1); });
+    document.getElementById("btnPrevKey").addEventListener("click", () => { stopPlay(); const p = prevKeyYear(state.year); if (p !== null) setYear(p); });
+    document.getElementById("btnNextKey").addEventListener("click", () => { stopPlay(); const n = nextKeyYear(state.year); if (n !== null) setYear(n); });
+    document.getElementById("btnJumpS1").addEventListener("click", () => { stopPlay(); setYear(1943); });
+    document.getElementById("btnJumpS2").addEventListener("click", () => { stopPlay(); setYear(1956); });
+    document.getElementById("yearSlider").addEventListener("input", (e) => { stopPlay(); setYear(Number(e.target.value)); });
+    document.getElementById("playStepSel").addEventListener("change", (e) => { state.playStep = e.target.value; });
+    document.getElementById("speedSel").addEventListener("change", (e) => { state.speed = Number(e.target.value); if (state.playing) startPlay(); });
+    document.getElementById("btnClearFilter").addEventListener("click", () => { state.highlightKey = null; renderYear(); });
+
+    document.getElementById("chkLabels").addEventListener("change", (e) => { state.showLabels = e.target.checked; renderLabels(); });
+    document.getElementById("chkMarkers").addEventListener("change", (e) => { state.showMarkers = e.target.checked; renderMarkers(); });
+    document.getElementById("chkHazard").addEventListener("change", (e) => { state.showHazard = e.target.checked; renderYear(); });
+    document.getElementById("chkSubBorders").addEventListener("change", (e) => { state.showSubBorders = e.target.checked; renderYear(); });
+
+    window.addEventListener("keydown", (e) => {
+      if (document.activeElement.tagName === "INPUT") return;
+      if (e.code === "Space") { e.preventDefault(); state.playing ? stopPlay() : startPlay(); }
+      else if (e.code === "ArrowRight") { stopPlay(); const n = state.playStep === "key" ? nextKeyYear(state.year) : state.year + 1; if (n !== null) setYear(n); }
+      else if (e.code === "ArrowLeft") { stopPlay(); const p = state.playStep === "key" ? prevKeyYear(state.year) : state.year - 1; if (p !== null) setYear(p); }
+    });
+
+    renderYear();
+  }
+
+  boot();
+  </script>
+</body>
+</html>
