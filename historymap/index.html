@@ -214,16 +214,19 @@
     .hz-leg-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
     .hz-swatch { width: 12px; height: 10px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
     .hz-swatch.nuke {
-      background: repeating-linear-gradient(-45deg, rgba(147,51,234,0.78), rgba(147,51,234,0.78) 2px, #f5d0fe 2px, #f5d0fe 3.5px);
+      background: repeating-linear-gradient(-45deg, rgba(88,28,135,0.9), rgba(88,28,135,0.9) 2px, #f5d0fe 2px, #f5d0fe 3.5px);
       border: 1px solid #f0abfc;
     }
     .hz-swatch.scar {
-      background: repeating-linear-gradient(-35deg, rgba(245,158,11,0.32), rgba(245,158,11,0.32) 2.5px, rgba(251,191,36,0.92) 2.5px, rgba(251,191,36,0.92) 4px);
-      border: 1px dashed #f59e0b;
+      background: repeating-linear-gradient(-35deg, rgba(147,51,234,0.36), rgba(147,51,234,0.36) 2.5px, rgba(232,121,249,0.92) 2.5px, rgba(232,121,249,0.92) 4px);
+      border: 1px solid #e879f9;
     }
     .hz-swatch.battle {
-      background: repeating-linear-gradient(45deg, rgba(239,68,68,0.52), rgba(239,68,68,0.52) 2px, rgba(251,146,60,0.95) 2px, rgba(251,146,60,0.95) 3.5px);
-      border: 1px solid #fb923c;
+      background: radial-gradient(circle, #0b0f17 28%, #ff2a85 32%, #ff2a85 65%, rgba(255,42,133,0.3) 68%);
+      border: 1px solid #f472b6;
+      border-radius: 999px;
+      width: 11px;
+      height: 11px;
     }
 
     #mapWrap {
@@ -574,11 +577,11 @@
             </div>
           </div>
 
-          <!-- Bottom-Left 3-Type Hazard Legend -->
+          <!-- Bottom-Left Unified Dark-Mana Legend -->
           <div id="hazardLegend" class="hud-bl">
-            <span class="hz-leg-item"><span class="hz-swatch nuke"></span>紫紅：初代核爆暗魔素區（可百年淨化）</span>
-            <span class="hz-leg-item"><span class="hz-swatch scar"></span>琥珀斜紋：跨界空間傷痕帶（順風／河谷外擴）</span>
-            <span class="hz-leg-item"><span class="hz-swatch battle"></span>橘紅焦塊：失相兵器實戰焦化點（2401+）</span>
+            <span class="hz-leg-item"><span class="hz-swatch nuke"></span>深紫死核：高濃度暗魔素核心（核爆死城／次級點裂口）</span>
+            <span class="hz-leg-item"><span class="hz-swatch scar"></span>紫紅斜紋：順風／河谷失相擴散帶（日本黑雨＆空間傷痕）</span>
+            <span class="hz-leg-item"><span class="hz-swatch battle"></span>亮洋紅炸點：失相兵器試爆／實戰失相點（2274→2410）</span>
           </div>
 
           <div id="hoverTip" class="hidden"></div>
@@ -591,21 +594,21 @@
                   <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,255,255,0.46)" stroke-width="1.8" />
                 </pattern>
                 <pattern id="patHazardCore" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
-                  <rect width="4" height="4" fill="rgba(126,34,206,0.72)" />
-                  <line x1="0" y1="0" x2="0" y2="4" stroke="#f5d0fe" stroke-width="1.3" />
+                  <rect width="4" height="4" fill="rgba(88,28,135,0.86)" />
+                  <line x1="0" y1="0" x2="0" y2="4" stroke="#f5d0fe" stroke-width="1.2" />
                 </pattern>
                 <pattern id="patHazardPlume" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
-                  <rect width="6" height="6" fill="rgba(168,85,247,0.22)" />
-                  <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(232,121,249,0.58)" stroke-width="1.2" />
+                  <rect width="6" height="6" fill="rgba(168,85,247,0.28)" />
+                  <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(232,121,249,0.68)" stroke-width="1.25" />
                 </pattern>
-                <pattern id="patHazardScar" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
-                  <rect width="6" height="6" fill="rgba(245,158,11,0.24)" />
-                  <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(251,191,36,0.78)" stroke-width="1.35" />
+                <pattern id="patHazardScar" width="5.5" height="5.5" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
+                  <rect width="5.5" height="5.5" fill="rgba(126,34,206,0.34)" />
+                  <line x1="0" y1="0" x2="0" y2="5.5" stroke="rgba(232,121,249,0.88)" stroke-width="1.4" />
                 </pattern>
-                <pattern id="patHazardBattle" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                  <rect width="5" height="5" fill="rgba(239,68,68,0.44)" />
-                  <line x1="0" y1="0" x2="0" y2="5" stroke="rgba(251,146,60,0.92)" stroke-width="1.5" />
-                  <line x1="0" y1="0" x2="5" y2="0" stroke="rgba(254,215,170,0.55)" stroke-width="0.9" />
+                <pattern id="patHazardBattle" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <rect width="4.5" height="4.5" fill="rgba(190,24,93,0.52)" />
+                  <line x1="0" y1="0" x2="0" y2="4.5" stroke="#ff3b9a" stroke-width="1.45" />
+                  <line x1="0" y1="0" x2="4.5" y2="0" stroke="rgba(253,164,175,0.65)" stroke-width="0.9" />
                 </pattern>
               </defs>
               <rect x="0" y="0" width="1400" height="720" class="ocean-bg" />
@@ -619,6 +622,7 @@
                 <g id="riverLayer"></g>
                 <g id="hazardLayer"></g>
                 <g id="labelsLayer"></g>
+                <g id="hazardPinsLayer"></g>
                 <g id="markersLayer"></g>
               </g>
             </svg>
@@ -745,7 +749,7 @@
   async function boot() {
     let MAP_DATA;
     try {
-      const res = await fetch("./data.json?v=v14_overhaul_scars_borders_20261215", { cache: "no-store" });
+      const res = await fetch("./data.json?v=v15_unified_darkmana_scars_20261215", { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       MAP_DATA = await res.json();
     } catch (err) {
@@ -907,6 +911,7 @@
     const riverLayer = document.getElementById("riverLayer");
     const hazardLayer = document.getElementById("hazardLayer");
     const labelsLayer = document.getElementById("labelsLayer");
+    const hazardPinsLayer = document.getElementById("hazardPinsLayer");
     const markersLayer = document.getElementById("markersLayer");
     const hoverTip = document.getElementById("hoverTip");
 
@@ -984,9 +989,9 @@
     const hazardLegendEl = document.getElementById("hazardLegend");
     const hazardEls = hazardZones.map(hz => {
       const fill = hz.level === 4 ? "url(#patHazardBattle)" : hz.level === 3 ? "url(#patHazardScar)" : hz.level === 2 ? "url(#patHazardCore)" : "url(#patHazardPlume)";
-      const stroke = hz.level === 4 ? "#fb923c" : hz.level === 3 ? "#f59e0b" : hz.level === 2 ? "#f0abfc" : "rgba(216,180,254,0.65)";
-      const sw = hz.level === 4 ? "1.35" : hz.level === 3 ? "1.25" : hz.level === 2 ? "1.1" : "0.7";
-      const dash = hz.level === 4 ? "none" : hz.level === 3 ? "4 2" : hz.level === 2 ? "none" : "3 2";
+      const stroke = hz.level === 4 ? "#ff2a85" : hz.level === 3 ? "#e879f9" : hz.level === 2 ? "#f5d0fe" : "rgba(216,180,254,0.75)";
+      const sw = hz.level === 4 ? "1.5" : hz.level === 3 ? "1.35" : hz.level === 2 ? "1.2" : "0.75";
+      const dash = hz.level === 4 ? "none" : hz.level === 3 ? "none" : hz.level === 2 ? "none" : "3 2";
       const p = el("path", {
         d: hz.d,
         fill,
@@ -1000,7 +1005,32 @@
       title.textContent = hz.name;
       p.appendChild(title);
       hazardLayer.appendChild(p);
-      return { hz, el: p };
+
+      let pinEl = null;
+      if (hz.level === 4 && Array.isArray(hz.pos)) {
+        const [px, py] = hz.pos;
+        const g = el("g", { display: "none", style: "cursor:help" });
+        g.appendChild(el("circle", {
+          cx: px, cy: py, r: "5.2",
+          fill: "rgba(255,42,133,0.22)",
+          stroke: "#ff2a85",
+          "stroke-width": "0.9",
+          "vector-effect": "non-scaling-stroke"
+        }));
+        g.appendChild(el("circle", {
+          cx: px, cy: py, r: "2.3",
+          fill: "#0b0f17",
+          stroke: "#f472b6",
+          "stroke-width": "1.35",
+          "vector-effect": "non-scaling-stroke"
+        }));
+        const pt = el("title");
+        pt.textContent = hz.name;
+        g.appendChild(pt);
+        hazardPinsLayer.appendChild(g);
+        pinEl = g;
+      }
+      return { hz, el: p, pinEl };
     });
 
     const camBar = document.getElementById("cameraBar");
@@ -1423,6 +1453,7 @@
         const vis = state.showHazard && state.year >= item.hz.fromYear && (!item.hz.toYear || state.year <= item.hz.toYear);
         if (vis) anyHazardVis = true;
         item.el.setAttribute("display", vis ? "inline" : "none");
+        if (item.pinEl) item.pinEl.setAttribute("display", vis ? "inline" : "none");
       }
       if (hazardLegendEl) hazardLegendEl.classList.toggle("hidden", !(state.showHazard && anyHazardVis));
 
