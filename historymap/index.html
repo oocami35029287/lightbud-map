@@ -697,7 +697,7 @@
   async function boot() {
     let MAP_DATA;
     try {
-      const res = await fetch("./data.json?v=plan1_v11_stage5a_20261215", { cache: "no-store" });
+      const res = await fetch("./data.json?v=plan1_v12_canon_tec_fix_20261215", { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       MAP_DATA = await res.json();
     } catch (err) {
