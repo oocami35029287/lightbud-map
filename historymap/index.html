@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex" />
-  <title>光芽之夢｜前文明寫實分岔演變圖（1943–2280）</title>
+  <title>光芽之夢｜前文明寫實分岔演變圖（1943–2312）</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -488,8 +488,8 @@
       <div>
         <div class="title-row">
           <h1>光芽之夢｜前文明寫實分岔演變圖</h1>
-          <span class="badge accent">階段 1–4：1943–2280</span>
-          <span class="badge">202 國獨立建檔・442 動態國界・C 級推演</span>
+          <span class="badge accent">階段 1–5A：1943–2312</span>
+          <span class="badge">211 政體建檔・442 動態國界・雙專家盲審</span>
         </div>
         <p class="subtitle">
           同國省界自動融合隱藏、國境線隨吞併與反攻即時移動；滑鼠移過自動整國高亮，支援國家／陣營視圖切換。
@@ -513,8 +513,8 @@
           <div class="hud-tl">
             <div class="hud-box">
               <div class="hud-head">
-                <span id="hudYear" class="hud-year">2165</span>
-                <span id="hudStageBadge" class="badge accent">階段 4</span>
+                <span id="hudYear" class="hud-year">2284</span>
+                <span id="hudStageBadge" class="badge accent">階段 5A</span>
                 <span id="hudEra" class="hud-era">載入地圖資料中...</span>
               </div>
               <div class="hud-tech">
@@ -600,11 +600,12 @@
                 <button id="btnJumpS1">階段 1（43–55）</button>
                 <button id="btnJumpS2">階段 2（56–39）</button>
                 <button id="btnJumpS3">階段 3（40–2165）</button>
-                <button id="btnJumpS4" class="active">階段 4（2165–2280）</button>
+                <button id="btnJumpS4">階段 4（2165–2280）</button>
+                <button id="btnJumpS5" class="active">階段 5A（2281–2312）</button>
               </div>
               <select id="playStepSel" title="播放模式">
                 <option value="key" selected>播關鍵變動年</option>
-                <option value="every">逐年 1943–2280</option>
+                <option value="every">逐年 1943–2312</option>
               </select>
               <select id="speedSel" title="播放速度">
                 <option value="2000">慢（2.0 秒）</option>
@@ -615,17 +616,18 @@
           </div>
 
           <div>
-            <input id="yearSlider" type="range" min="1943" max="2280" step="1" value="2165" />
+            <input id="yearSlider" type="range" min="1943" max="2312" step="1" value="2284" />
             <div class="tl-ticks">
               <span>1943</span>
               <span>1962</span>
               <span>2004</span>
               <span>2040</span>
               <span>2090 母點</span>
-              <span>2118 緩衝停火</span>
+              <span>2118 停火</span>
               <span>2165 黃金期</span>
               <span>2242 次級點</span>
               <span>2280</span>
+              <span>2312 5A</span>
             </div>
           </div>
           <div id="keyYearStrip"></div>
@@ -662,11 +664,11 @@
         <div id="tab-inspect" class="tab-pane hidden">
           <div>
             <label style="color:var(--muted);display:block;margin-bottom:4px;">搜尋任一地區／國家（或直接點地圖）</label>
-            <input id="regionSearch" type="text" style="width:100%;" placeholder="例：台灣、烏克蘭、白俄、哈薩克、匈牙利、奈及利亞、西伯利亞..." />
+            <input id="regionSearch" type="text" style="width:100%;" placeholder="例：台灣、烏克蘭、白俄、哈薩克、匈牙利、加丹加、尼日、敘利亞..." />
             <div id="searchResults" class="search-list hidden"></div>
           </div>
           <div id="inspectorBody" style="display:flex;flex-direction:column;gap:10px;">
-            <div class="dashed-box">請點擊地圖上任一地區，檢視該區 1943–2280 完整易手歷史與因果。</div>
+            <div class="dashed-box">請點擊地圖上任一地區，檢視該區 1943–2312 完整易手歷史與因果。</div>
           </div>
         </div>
 
@@ -681,7 +683,7 @@
             <div>・黑實線＝當年實際移動的國境線（同國省界自動融合隱藏）。</div>
             <div>・白色斜線＝熱戰交戰拉鋸區（無熱戰時不顯示）。</div>
             <div>・紫紅／淡紫不規則帶＝廣島長崎暗魔素災區（隨日本澄脈除汙林於 1976→2078 縮減，2130 徹底淨化）；琥珀斜紋帶＝次級點與母點外緣空間傷痕帶（隨擴容沿地形外擴）。</div>
-            <div>・切換「陣營視圖」可看見 2025 歐盟 → 2095 多瑙聯邦→2112 泛歐聯邦、2120 以巴約埃接泛歐電網 vs. 伊朗伊敘倒向北華、2128–2214 六大區域聯邦、2252 哈薩克倒戈俄國與 2266 鎵鍺卡特爾。</div>
+            <div>・切換「陣營視圖」可看見 2025 歐盟 → 2095 多瑙聯邦→2112 泛歐聯邦、2128–2214 六大區域聯邦、2266 鎵鍺卡特爾、2288–97 非洲薩赫爾／加丹加礦戰重組與 2310 敘伊脫北華轉中立。</div>
             <div>・底圖來源：Natural Earth 10m（Public Domain，無版權限制）。</div>
           </div>
         </div>
@@ -695,7 +697,7 @@
   async function boot() {
     let MAP_DATA;
     try {
-      const res = await fetch("./data.json?v=plan1_v10_twn_clean_20261215", { cache: "no-store" });
+      const res = await fetch("./data.json?v=plan1_v11_stage5a_20261215", { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       MAP_DATA = await res.json();
     } catch (err) {
@@ -801,7 +803,7 @@
         }
         yearMap.set(yr, {
           year: yr,
-          stage: yr <= 1955 ? 1 : (yr <= 2039 ? 2 : (yr <= 2165 ? 3 : 4)),
+          stage: yr <= 1955 ? 1 : (yr <= 2039 ? 2 : (yr <= 2165 ? 3 : (yr <= 2280 ? 4 : 5))),
           isKey: false,
           era: lastMeta.era,
           tech: lastMeta.tech,
@@ -825,9 +827,9 @@
       { id: "japan", label: "日韓", vb: [1135, 165, 165, 130] },
     ];
 
-    // Allow ?year=2090 deep link; default to 2165 (Plan 1 Stage 4 entry)
+    // Allow ?year=2284 deep link; default to 2284 (Stage 5A entry)
     const urlYear = Number(new URLSearchParams(window.location.search).get("year"));
-    const initYear = (urlYear >= minYear && urlYear <= maxYear) ? urlYear : 2165;
+    const initYear = (urlYear >= minYear && urlYear <= maxYear) ? urlYear : 2284;
 
     const state = {
       year: initYear,
@@ -963,10 +965,10 @@
     const stripEl = document.getElementById("keyYearStrip");
     const pillEls = new Map();
     for (const ky of keyYears) {
-      if (ky.year === 1956 || ky.year === 2040 || ky.year === 2170) {
+      if (ky.year === 1956 || ky.year === 2040 || ky.year === 2170 || ky.year === 2284) {
         const sep = document.createElement("span");
         sep.className = "stage-sep";
-        sep.textContent = ky.year === 1956 ? "│ 階段2 →" : ky.year === 2040 ? "│ 階段3 →" : "│ 階段4 →";
+        sep.textContent = ky.year === 1956 ? "│ 階段2 →" : ky.year === 2040 ? "│ 階段3 →" : ky.year === 2170 ? "│ 階段4 →" : "│ 階段5A →";
         stripEl.appendChild(sep);
       }
       const btn = document.createElement("button");
@@ -1316,7 +1318,7 @@
       const statuses = yobj.statuses || {};
 
       document.getElementById("hudYear").textContent = state.year;
-      document.getElementById("hudStageBadge").textContent = `階段 ${yobj.stage}`;
+      document.getElementById("hudStageBadge").textContent = yobj.stage === 5 ? "階段 5A" : `階段 ${yobj.stage}`;
       document.getElementById("hudEra").textContent = yobj.era;
       document.getElementById("hudTech").textContent = yobj.tech;
       document.getElementById("headlineText").textContent = yobj.headline;
@@ -1326,6 +1328,7 @@
       document.getElementById("btnJumpS2").classList.toggle("active", yobj.stage === 2);
       document.getElementById("btnJumpS3").classList.toggle("active", yobj.stage === 3);
       document.getElementById("btnJumpS4").classList.toggle("active", yobj.stage === 4);
+      document.getElementById("btnJumpS5").classList.toggle("active", yobj.stage === 5);
 
       let activeKey = minYear;
       for (const ky of keyYearNums) {
@@ -1457,7 +1460,7 @@
           </div>
           <div style="font-size:11.5px;color:var(--muted);">當年陣營：${curBloc.name}${isContestedNow ? ' · <strong style="color:#fbbf24;">⚔️ 當年交戰拉鋸中</strong>' : ''}</div>
         </div>
-        <div style="font-weight:700;">1943–2280 完整履歷：易手・陣營・衝突（共 ${hist.length} 筆）</div>
+        <div style="font-weight:700;">${minYear}–${maxYear} 完整履歷：易手・陣營・衝突（共 ${hist.length} 筆）</div>
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${hist.map(h => {
             const p = polities[h.owner];
@@ -1583,7 +1586,7 @@
     }
 
     function startPlay() {
-      if (state.year >= maxYear) state.year = 2165;
+      if (state.year >= maxYear) state.year = 2284;
       state.playing = true;
       document.getElementById("btnPlay").textContent = "⏸ 暫停";
       renderYear();
@@ -1614,6 +1617,7 @@
     document.getElementById("btnJumpS2").addEventListener("click", () => { stopPlay(); setYear(1956); });
     document.getElementById("btnJumpS3").addEventListener("click", () => { stopPlay(); setYear(2040); });
     document.getElementById("btnJumpS4").addEventListener("click", () => { stopPlay(); setYear(2165); });
+    document.getElementById("btnJumpS5").addEventListener("click", () => { stopPlay(); setYear(2284); });
     document.getElementById("yearSlider").addEventListener("input", (e) => { stopPlay(); setYear(Number(e.target.value)); });
     document.getElementById("playStepSel").addEventListener("change", (e) => { state.playStep = e.target.value; });
     document.getElementById("speedSel").addEventListener("change", (e) => { state.speed = Number(e.target.value); if (state.playing) startPlay(); });
