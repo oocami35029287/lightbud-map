@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex" />
-  <title>光芽之夢｜前文明寫實分岔演變圖（1943–2312）</title>
+  <title>光芽之夢｜前文明寫實分岔演變圖（1943–2410）</title>
   <style>
     :root {
       --bg: #0b0f17;
@@ -488,7 +488,7 @@
       <div>
         <div class="title-row">
           <h1>光芽之夢｜前文明寫實分岔演變圖</h1>
-          <span class="badge accent">階段 1–5A：1943–2312</span>
+          <span class="badge accent">階段 1–5：1943–2410</span>
           <span class="badge">211 政體建檔・442 動態國界・雙專家盲審</span>
         </div>
         <p class="subtitle">
@@ -601,11 +601,11 @@
                 <button id="btnJumpS2">階段 2（56–39）</button>
                 <button id="btnJumpS3">階段 3（40–2165）</button>
                 <button id="btnJumpS4">階段 4（2165–2280）</button>
-                <button id="btnJumpS5" class="active">階段 5A（2281–2312）</button>
+                <button id="btnJumpS5" class="active">階段 5（2281–2410）</button>
               </div>
               <select id="playStepSel" title="播放模式">
                 <option value="key" selected>播關鍵變動年</option>
-                <option value="every">逐年 1943–2312</option>
+                <option value="every">逐年 1943–2410</option>
               </select>
               <select id="speedSel" title="播放速度">
                 <option value="2000">慢（2.0 秒）</option>
@@ -616,18 +616,18 @@
           </div>
 
           <div>
-            <input id="yearSlider" type="range" min="1943" max="2312" step="1" value="2284" />
+            <input id="yearSlider" type="range" min="1943" max="2410" step="1" value="2284" />
             <div class="tl-ticks">
               <span>1943</span>
               <span>1962</span>
               <span>2004</span>
               <span>2040</span>
               <span>2090 母點</span>
-              <span>2118 停火</span>
               <span>2165 黃金期</span>
               <span>2242 次級點</span>
               <span>2280</span>
-              <span>2312 5A</span>
+              <span>2330 傷痕潮</span>
+              <span>2410 總體戰</span>
             </div>
           </div>
           <div id="keyYearStrip"></div>
@@ -668,7 +668,7 @@
             <div id="searchResults" class="search-list hidden"></div>
           </div>
           <div id="inspectorBody" style="display:flex;flex-direction:column;gap:10px;">
-            <div class="dashed-box">請點擊地圖上任一地區，檢視該區 1943–2312 完整易手歷史與因果。</div>
+            <div class="dashed-box">請點擊地圖上任一地區，檢視該區 1943–2410 完整易手歷史與因果。</div>
           </div>
         </div>
 
@@ -682,8 +682,8 @@
           <div class="foot-note">
             <div>・黑實線＝當年實際移動的國境線（同國省界自動融合隱藏）。</div>
             <div>・白色斜線＝熱戰交戰拉鋸區（無熱戰時不顯示）。</div>
-            <div>・紫紅／淡紫不規則帶＝廣島長崎暗魔素災區（隨日本澄脈除汙林於 1976→2078 縮減，2130 徹底淨化）；琥珀斜紋帶＝次級點與母點外緣空間傷痕帶（隨擴容沿地形外擴）。</div>
-            <div>・切換「陣營視圖」可看見 2025 歐盟 → 2095 多瑙聯邦→2112 泛歐聯邦、2128–2214 六大區域聯邦、2266 鎵鍺卡特爾、2288–97 非洲薩赫爾／加丹加礦戰重組與 2310 敘伊脫北華轉中立。</div>
+            <div>・紫紅／淡紫不規則帶＝廣島長崎暗魔素災區（1976→2078 縮減，2130 徹底淨化）；琥珀斜紋帶＝落磯／阿爾泰／葉尼塞與潘諾尼亞外緣空間傷痕帶（2242→2266→2312→2330→2376→2395 六波動態外擴）。</div>
+            <div>・切換「陣營視圖」可看見 2095 多瑙→2112 泛歐、2128–2214 六大聯邦、2266 鎵鍺卡特爾、2288–97 非洲礦戰、2310–56 敘伊土伊脫北華、2398 烏茲別克倒俄與 2410 終局失相總體戰。</div>
             <div>・底圖來源：Natural Earth 10m（Public Domain，無版權限制）。</div>
           </div>
         </div>
@@ -697,7 +697,7 @@
   async function boot() {
     let MAP_DATA;
     try {
-      const res = await fetch("./data.json?v=plan1_v12_canon_tec_fix_20261215", { cache: "no-store" });
+      const res = await fetch("./data.json?v=plan1_v13_stage5_full_20261215", { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       MAP_DATA = await res.json();
     } catch (err) {
@@ -965,10 +965,11 @@
     const stripEl = document.getElementById("keyYearStrip");
     const pillEls = new Map();
     for (const ky of keyYears) {
-      if (ky.year === 1956 || ky.year === 2040 || ky.year === 2170 || ky.year === 2284) {
+      const SEP_LABELS = { 1956: "│ 階段2 →", 2040: "│ 階段3 →", 2170: "│ 階段4 →", 2284: "│ 5A →", 2315: "│ 5B →", 2348: "│ 5C →", 2384: "│ 5D →" };
+      if (SEP_LABELS[ky.year]) {
         const sep = document.createElement("span");
         sep.className = "stage-sep";
-        sep.textContent = ky.year === 1956 ? "│ 階段2 →" : ky.year === 2040 ? "│ 階段3 →" : ky.year === 2170 ? "│ 階段4 →" : "│ 階段5A →";
+        sep.textContent = SEP_LABELS[ky.year];
         stripEl.appendChild(sep);
       }
       const btn = document.createElement("button");
@@ -1318,7 +1319,9 @@
       const statuses = yobj.statuses || {};
 
       document.getElementById("hudYear").textContent = state.year;
-      document.getElementById("hudStageBadge").textContent = yobj.stage === 5 ? "階段 5A" : `階段 ${yobj.stage}`;
+      document.getElementById("hudStageBadge").textContent = yobj.stage === 5
+        ? (state.year <= 2312 ? "階段 5A" : state.year <= 2345 ? "階段 5B" : state.year <= 2380 ? "階段 5C" : "階段 5D")
+        : `階段 ${yobj.stage}`;
       document.getElementById("hudEra").textContent = yobj.era;
       document.getElementById("hudTech").textContent = yobj.tech;
       document.getElementById("headlineText").textContent = yobj.headline;
