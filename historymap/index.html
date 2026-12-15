@@ -720,26 +720,85 @@
     const cur = { ...base1943 };
     const curBlocs = {};
     for (const [pkey, pval] of Object.entries(polities)) curBlocs[pkey] = pval.bloc;
+    const activeConflict = {}; // rid -> entry object in regionHistory[rid]
+
+    function pickBestConflictReason(kobj, rid, polId) {
+      const rName = (regionMap.get(rid)?.name || "").split("（")[0];
+      const pShort = (polities[polId]?.short || "").split("（")[0];
+      const needles = [rName, pShort].filter(s => s && s.length >= 2);
+      for (const ev of kobj.events || []) {
+        const blob = `${ev.title || ""} ${ev.desc || ""}`;
+        if (needles.some(n => blob.includes(n))) return ev.title;
+      }
+      if (kobj.events && kobj.events.length === 1) return kobj.events[0].title;
+      return kobj.headline || kobj.era;
+    }
 
     let lastMeta = null;
     for (let yr = minYear; yr <= maxYear; yr++) {
       const kobj = keyYearMap.get(yr);
       if (kobj) {
+        const changedRids = new Set();
+        const blocRids = new Set();
         for (const ev of kobj.events) {
           for (const [rid, pol] of Object.entries(ev.changes || {})) {
             const prev = cur[rid];
             if (prev !== pol) {
               cur[rid] = pol;
-              regionHistory[rid].push({ year: yr, from: prev, owner: pol, eventId: ev.id, reason: ev.title });
+              changedRids.add(rid);
+              regionHistory[rid].push({ year: yr, kind: "owner", from: prev, owner: pol, eventId: ev.id, reason: ev.title });
             }
           }
           for (const [pkey, bval] of Object.entries(ev.blocOverrides || {})) {
+            const prevB = curBlocs[pkey];
             curBlocs[pkey] = bval;
+            if (prevB !== bval) {
+              for (const r of regions) {
+                if (cur[r.id] === pkey && !changedRids.has(r.id) && !blocRids.has(r.id)) {
+                  blocRids.add(r.id);
+                  regionHistory[r.id].push({ year: yr, kind: "bloc", owner: pkey, bloc: bval, fromBloc: prevB, eventId: ev.id, reason: ev.title });
+                }
+              }
+            }
+          }
+        }
+        const st = kobj.statuses || {};
+        for (const r of regions) {
+          const isCont = st[r.id] === "contested";
+          if (isCont && !activeConflict[r.id]) {
+            const entry = {
+              year: yr,
+              endYear: yr,
+              kind: "conflict",
+              owner: cur[r.id],
+              reason: pickBestConflictReason(kobj, r.id, cur[r.id])
+            };
+            activeConflict[r.id] = entry;
+            // Avoid duplicate card if same year already logged a sovereignty/bloc event for this region; tag it instead
+            const existing = regionHistory[r.id].find(h => h.year === yr);
+            if (existing) {
+              existing.alsoConflict = true;
+              existing.endYear = yr;
+              activeConflict[r.id] = existing;
+            } else {
+              regionHistory[r.id].push(entry);
+            }
+          } else if (isCont && activeConflict[r.id]) {
+            activeConflict[r.id].endYear = yr;
+          } else if (!isCont && activeConflict[r.id]) {
+            activeConflict[r.id].endYear = yr - 1;
+            delete activeConflict[r.id];
           }
         }
         yearMap.set(yr, kobj);
         lastMeta = kobj;
       } else {
+        const st = lastMeta.statuses || {};
+        for (const r of regions) {
+          if (st[r.id] === "contested" && activeConflict[r.id]) {
+            activeConflict[r.id].endYear = yr;
+          }
+        }
         yearMap.set(yr, {
           year: yr,
           stage: yr <= 1955 ? 1 : (yr <= 2039 ? 2 : (yr <= 2165 ? 3 : 4)),
@@ -749,7 +808,7 @@
           headline: `${yr} 年：延續「${lastMeta.era}」態勢，各戰區按既定疆界發展`,
           ledger: lastMeta.ledger,
           events: [],
-          statuses: lastMeta.statuses || {}
+          statuses: st
         });
       }
       yearlyStates[yr] = { ...cur };
@@ -1382,6 +1441,7 @@
       const curPolId = owners[rid];
       const curPol = polities[curPolId];
       const curBloc = blocs[getBlocId(curPolId, state.year)];
+      const isContestedNow = (yearMap.get(state.year)?.statuses || {})[rid] === "contested";
       const hist = regionHistory[rid] || [];
       const body = document.getElementById("inspectorBody");
       body.innerHTML = `
@@ -1395,18 +1455,29 @@
             <span class="swatch" style="background:${curPol.color}"></span>
             <strong>${curPol.name}</strong>
           </div>
-          <div style="font-size:11.5px;color:var(--muted);">當年陣營：${curBloc.name}</div>
+          <div style="font-size:11.5px;color:var(--muted);">當年陣營：${curBloc.name}${isContestedNow ? ' · <strong style="color:#fbbf24;">⚔️ 當年交戰拉鋸中</strong>' : ''}</div>
         </div>
-        <div style="font-weight:700;">1943–2280 完整易手紀錄（共 ${hist.length} 筆）</div>
+        <div style="font-weight:700;">1943–2280 完整履歷：易手・陣營・衝突（共 ${hist.length} 筆）</div>
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${hist.map(h => {
             const p = polities[h.owner];
-            const isCur = h.year === state.year;
+            const isCur = state.year >= h.year && state.year <= (h.endYear || h.year);
+            const yrLabel = (h.endYear && h.endYear > h.year) ? `${h.year}–${h.endYear} 年` : `${h.year} 年`;
+            let rightBadge = `<span style="display:flex;align-items:center;gap:5px;font-weight:700;"><span class="swatch" style="width:9px;height:9px;background:${p.color}"></span>${p.short}</span>`;
+            if (h.kind === "conflict") {
+              rightBadge = `<span style="color:#fbbf24;font-weight:700;font-size:11.5px;">⚔️ 邊境／交戰衝突</span>`;
+            } else if (h.kind === "bloc") {
+              const nb = blocs[h.bloc];
+              const bShort = (nb?.name || h.bloc).split("（")[0];
+              rightBadge = `<span style="display:flex;align-items:center;gap:4px;font-size:11.5px;color:#38bdf8;font-weight:700;"><span class="swatch" style="width:8px;height:8px;background:${nb?.color || '#94a3b8'}"></span>${h.alsoConflict ? '⚔️ 衝突＋' : ''}陣營→${bShort}</span>`;
+            } else if (h.alsoConflict) {
+              rightBadge = `<span style="display:flex;align-items:center;gap:5px;font-weight:700;"><span style="color:#fbbf24;font-size:11px;">⚔️</span><span class="swatch" style="width:9px;height:9px;background:${p.color}"></span>${p.short}</span>`;
+            }
             return `
               <button data-yr="${h.year}" class="hist-btn ${isCur ? 'cur' : ''}">
                 <div class="hist-top">
-                  <span style="font-family:var(--mono);font-weight:700;">${h.year} 年</span>
-                  <span style="display:flex;align-items:center;gap:5px;font-weight:700;"><span class="swatch" style="width:9px;height:9px;background:${p.color}"></span>${p.short}</span>
+                  <span style="font-family:var(--mono);font-weight:700;">${yrLabel}</span>
+                  ${rightBadge}
                 </div>
                 <div style="color:var(--muted);font-size:12px;">${h.reason}</div>
               </button>
