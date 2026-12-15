@@ -695,7 +695,7 @@
   async function boot() {
     let MAP_DATA;
     try {
-      const res = await fetch("./data.json?v=plan1_v6_full_20261215", { cache: "no-store" });
+      const res = await fetch("./data.json?v=plan1_v7_audited_20261215", { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       MAP_DATA = await res.json();
     } catch (err) {
@@ -1159,9 +1159,9 @@
       ARAB_UNION: "SAU", PSE: "PSX",
       DE_WEST: "DE-WEST", DE_EAST: "DE-EAST", POL: "PL-WEST", HUN: "HUN", ITA: "IT-NORTH",
       KOR_NORTH: "KR-N", KOR_SOUTH: "KR-BUSAN", VN_NORTH: "VN-NORTH", VN_SOUTH: "VN-SOUTH", VNM: "VN-NORTH",
-      GR_NORTH: "GR-NORTH", GR_SOUTH: "GR-SOUTH", YUG: "SRB", SRB: "SRB", GRL: "GRL", NCL: "NCL", CSK: "CZE",
+      GR_NORTH: "GR-NORTH", GR_SOUTH: "GR-SOUTH", CYP: "CYP", YUG: "SRB", SRB: "SRB", GRL: "GRL", NCL: "NCL", CSK: "CZE",
       UKR: "UA-EAST", UKR_WEST: "UA-WEST", BLR: "BLR", BLR_BUF: "BLR", KAZ: "KAZ",
-      UAR: "EGY", DZA: "DZA", MAR: "MAR", SDN: "SDN", NGA: "NGA", GHA: "GHA", SOM: "SOM", GUINEA_FED: "CIV",
+      UAR: "EGY", DZA: "DZA", MAR: "MAR", SDN: "SDN", NGA: "NGA", GHA: "GHA", SOM: "SOM", SOL: "SOL", GUINEA_FED: "CIV",
       COD_N: "COD-N", KATANGA: "COD-S", S_AFR_FED: "BWA", EAF: "TZA",
       AGO: "AGO", MOZ: "MOZ", ZMB: "ZMB", MDG: "MDG", CUB_RED: "CUB"
     };
