@@ -667,7 +667,8 @@
           <div id="factionStats" style="display:flex;flex-direction:column;gap:6px;"></div>
           <div class="foot-note">
             <div>・黑實線＝當年實際移動的國境線（同國省界自動融合隱藏）。</div>
-            <div>・紫紅密集紋＝2 級暗魔素死城核心；淡紫羽流＝1 級黑雨隔離帶；琥珀斜紋圈＝2212 後人工二級次級點空間傷痕警戒圈。</div>
+            <div>・白色斜線＝熱戰交戰拉鋸區（無熱戰時不顯示）。</div>
+            <div>・紫紅／淡紫不規則帶＝廣島長崎暗魔素災區（隨日本澄脈除汙林於 1976→2080 縮減，2125 徹底淨化）；琥珀斜紋帶＝次級點與母點外緣空間傷痕帶（隨擴容沿地形外擴）。</div>
             <div>・切換「陣營視圖」可看見 1982 北華脫蘇、2004 蘇聯瓦解、2135 俄國稀礦翻身、2205 北非電網依附與 2245 鎵鍺卡特爾。</div>
             <div>・底圖來源：Natural Earth 10m（Public Domain，無版權限制）。</div>
           </div>
@@ -682,7 +683,7 @@
   async function boot() {
     let MAP_DATA;
     try {
-      const res = await fetch("./data.json?v=clean201_m2_20261214");
+      const res = await fetch("./data.json?v=clean201_m4_20261214");
       if (!res.ok) throw new Error("HTTP " + res.status);
       MAP_DATA = await res.json();
     } catch (err) {
@@ -1192,7 +1193,7 @@
       yangtzePath.setAttribute("opacity", state.year >= 1949 ? "0.82" : "0");
 
       for (const item of hazardEls) {
-        const vis = state.showHazard && state.year >= item.hz.fromYear;
+        const vis = state.showHazard && state.year >= item.hz.fromYear && (!item.hz.toYear || state.year <= item.hz.toYear);
         item.el.setAttribute("display", vis ? "inline" : "none");
       }
 
