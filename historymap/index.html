@@ -191,6 +191,41 @@
     .ctrl-pill button:hover { background: var(--secondary); }
     .ctrl-pill label { display: inline-flex; align-items: center; gap: 4px; padding: 2px 5px; cursor: pointer; user-select: none; }
 
+    .hud-bl {
+      position: absolute;
+      bottom: 46px;
+      left: 10px;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: rgba(18, 24, 36, 0.88);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 5px 9px;
+      font-size: 11px;
+      color: #cbd5e1;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    .hz-leg-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .hz-swatch { width: 12px; height: 10px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
+    .hz-swatch.nuke {
+      background: repeating-linear-gradient(-45deg, rgba(147,51,234,0.78), rgba(147,51,234,0.78) 2px, #f5d0fe 2px, #f5d0fe 3.5px);
+      border: 1px solid #f0abfc;
+    }
+    .hz-swatch.scar {
+      background: repeating-linear-gradient(-35deg, rgba(245,158,11,0.32), rgba(245,158,11,0.32) 2.5px, rgba(251,191,36,0.92) 2.5px, rgba(251,191,36,0.92) 4px);
+      border: 1px dashed #f59e0b;
+    }
+    .hz-swatch.battle {
+      background: repeating-linear-gradient(45deg, rgba(239,68,68,0.52), rgba(239,68,68,0.52) 2px, rgba(251,146,60,0.95) 2px, rgba(251,146,60,0.95) 3.5px);
+      border: 1px solid #fb923c;
+    }
+
     #mapWrap {
       width: 100%;
       aspect-ratio: 1400 / 720;
@@ -212,6 +247,7 @@
       .hud-tr { top: 8px; right: 8px; gap: 4px; }
       .hud-tr .ctrl-pill:first-child button { min-width: 32px; min-height: 30px; font-size: 14px; font-weight: 700; padding: 3px 6px; }
       .hud-tr .ctrl-pill:nth-child(2) { max-width: 195px; justify-content: flex-end; font-size: 11px; padding: 3px 5px; }
+      .hud-bl { bottom: 42px; left: 6px; right: 6px; gap: 5px; padding: 4px 7px; font-size: 10px; }
       .ops-hint { display: none; }
     }
 
@@ -533,9 +569,16 @@
             <div class="ctrl-pill">
               <label><input id="chkLabels" type="checkbox" checked /><span>國名</span></label>
               <label><input id="chkMarkers" type="checkbox" checked /><span>地標</span></label>
-              <label><input id="chkHazard" type="checkbox" checked /><span>災區／傷痕圈</span></label>
+              <label><input id="chkHazard" type="checkbox" checked /><span>災區／傷痕帶</span></label>
               <label title="預設關閉以保持真正國界乾淨，核對省分時可開啟"><input id="chkSubBorders" type="checkbox" /><span>內部省界</span></label>
             </div>
+          </div>
+
+          <!-- Bottom-Left 3-Type Hazard Legend -->
+          <div id="hazardLegend" class="hud-bl">
+            <span class="hz-leg-item"><span class="hz-swatch nuke"></span>紫紅：初代核爆暗魔素區（可百年淨化）</span>
+            <span class="hz-leg-item"><span class="hz-swatch scar"></span>琥珀斜紋：跨界空間傷痕帶（順風／河谷外擴）</span>
+            <span class="hz-leg-item"><span class="hz-swatch battle"></span>橘紅焦塊：失相兵器實戰焦化點（2401+）</span>
           </div>
 
           <div id="hoverTip" class="hidden"></div>
@@ -558,6 +601,11 @@
                 <pattern id="patHazardScar" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
                   <rect width="6" height="6" fill="rgba(245,158,11,0.24)" />
                   <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(251,191,36,0.78)" stroke-width="1.35" />
+                </pattern>
+                <pattern id="patHazardBattle" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <rect width="5" height="5" fill="rgba(239,68,68,0.44)" />
+                  <line x1="0" y1="0" x2="0" y2="5" stroke="rgba(251,146,60,0.92)" stroke-width="1.5" />
+                  <line x1="0" y1="0" x2="5" y2="0" stroke="rgba(254,215,170,0.55)" stroke-width="0.9" />
                 </pattern>
               </defs>
               <rect x="0" y="0" width="1400" height="720" class="ocean-bg" />
@@ -697,7 +745,7 @@
   async function boot() {
     let MAP_DATA;
     try {
-      const res = await fetch("./data.json?v=plan1_v13_stage5_full_20261215", { cache: "no-store" });
+      const res = await fetch("./data.json?v=v14_overhaul_scars_borders_20261215", { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       MAP_DATA = await res.json();
     } catch (err) {
@@ -933,11 +981,12 @@
     });
     riverLayer.appendChild(yangtzePath);
 
+    const hazardLegendEl = document.getElementById("hazardLegend");
     const hazardEls = hazardZones.map(hz => {
-      const fill = hz.level === 3 ? "url(#patHazardScar)" : hz.level === 2 ? "url(#patHazardCore)" : "url(#patHazardPlume)";
-      const stroke = hz.level === 3 ? "#f59e0b" : hz.level === 2 ? "#f0abfc" : "rgba(216,180,254,0.65)";
-      const sw = hz.level === 3 ? "1.25" : hz.level === 2 ? "1.1" : "0.7";
-      const dash = hz.level === 3 ? "4 2" : hz.level === 2 ? "none" : "3 2";
+      const fill = hz.level === 4 ? "url(#patHazardBattle)" : hz.level === 3 ? "url(#patHazardScar)" : hz.level === 2 ? "url(#patHazardCore)" : "url(#patHazardPlume)";
+      const stroke = hz.level === 4 ? "#fb923c" : hz.level === 3 ? "#f59e0b" : hz.level === 2 ? "#f0abfc" : "rgba(216,180,254,0.65)";
+      const sw = hz.level === 4 ? "1.35" : hz.level === 3 ? "1.25" : hz.level === 2 ? "1.1" : "0.7";
+      const dash = hz.level === 4 ? "none" : hz.level === 3 ? "4 2" : hz.level === 2 ? "none" : "3 2";
       const p = el("path", {
         d: hz.d,
         fill,
@@ -1369,10 +1418,13 @@
 
       yangtzePath.setAttribute("opacity", state.year >= 1949 ? "0.82" : "0");
 
+      let anyHazardVis = false;
       for (const item of hazardEls) {
         const vis = state.showHazard && state.year >= item.hz.fromYear && (!item.hz.toYear || state.year <= item.hz.toYear);
+        if (vis) anyHazardVis = true;
         item.el.setAttribute("display", vis ? "inline" : "none");
       }
+      if (hazardLegendEl) hazardLegendEl.classList.toggle("hidden", !(state.showHazard && anyHazardVis));
 
       renderLabels();
       renderMarkers();
