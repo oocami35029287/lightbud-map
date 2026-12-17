@@ -296,6 +296,17 @@
       .hist-top { flex-wrap:wrap; }
       .hist-btn { overflow-wrap:anywhere; }
     }
+    .tl-ticks { position:relative;display:block;height:1.5em;margin-top:3px; }
+    .tl-ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+    .tl-ticks span:first-child{transform:none}
+    .tl-ticks span:last-child{transform:translateX(-100%)}
+    .tl-ticks span:nth-child(3){font-weight:800;color:#f3d69f}
+    #mapSvg .c-local-boundary{stroke:#beb0d2;stroke-dasharray:2.4 2.2;stroke-opacity:.85}
+    .c-event-label{color:#efc990}
+    .c-source-links {display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+    .c-source-links button {font-size:11px;white-space:normal;text-align:left}
+    .c-current-list{display:grid;gap:5px;margin:7px 0 4px}
+    @media(max-width:560px){.tl-ticks span:nth-child(2),.tl-ticks span:nth-child(4),.tl-ticks span:nth-child(5){display:none}}
     @media(prefers-reduced-motion:reduce) {
       *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
     }
@@ -502,10 +513,10 @@
     ::-webkit-scrollbar { height: 6px; width: 6px; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
   </style>
-  <link rel="stylesheet" href="./postrift.css?v=3" />
+  <link rel="stylesheet" href="./basin.css?v=1" />
 </head>
 <body>
-  <div class="wrap" id="historyPre">
+  <div class="wrap">
     <!-- Top Header -->
     <header class="panel topbar">
       <div>
@@ -515,24 +526,15 @@
           <span class="badge">架空歷史推演</span>
         </div>
         <p class="subtitle">
-          沿同一條時間軸看大裂潮前後。舊圖色塊代表實控推演；災後以地區紀事呈現，不沿用舊國界。
+          沿原地圖讀 1943–3240。2440 後大塊底色留原末報；局部色暈、斜紋和具名紀事顯示後世變動，非新國界。
         </p>
       </div>
       <div class="top-controls">
-        <div class="seg" id="preModes">
+        <div class="seg">
           <button id="btnModeCountry" class="active">實控區</button>
           <button id="btnModeBloc">陣營</button>
         </div>
-        <div class="seg" id="lateModes" hidden aria-label="2440 年末報參照">
-          <button id="btnArchiveBound" type="button" aria-pressed="true">2440 界線參照</button>
-          <button id="btnArchiveHaz" type="button" aria-pressed="true">2440 失相紀錄</button>
-        </div>
-        <div class="cam-bar" id="cameraBar">
-          <span id="postViews" aria-label="盆地細圖">
-            <button id="postWorld" type="button" hidden>返回世界圖</button>
-            <button id="postBasin" type="button" disabled title="約 2440 年起可看盆地細圖">艾菲拉盆地</button>
-          </span>
-        </div>
+        <div class="cam-bar" id="cameraBar"><button id="basinDetail" type="button" title="約2440年起可開盆地細圖" disabled>盆地細圖</button></div>
       </div>
     </header>
 
@@ -550,7 +552,7 @@
                 <span id="hudEra" class="hud-era">載入地圖資料中...</span>
               </div>
               <div class="hud-tech">
-                <strong id="hudTechLabel">科技節點：</strong><span id="hudTech">讀取 data.json...</span>
+                <strong>科技節點：</strong><span id="hudTech">讀取 data.json...</span>
               </div>
             </div>
           </div>
@@ -563,10 +565,10 @@
               <button id="btnZoomReset" title="重置視野">重置</button>
             </div>
             <div class="ctrl-pill">
-              <label><input id="chkLabels" type="checkbox" checked /><span id="mapLabelCaption">國名</span></label>
-              <label><input id="chkMarkers" type="checkbox" checked /><span id="mapMarkerCaption">地標</span></label>
-              <label id="hazardControl"><input id="chkHazard" type="checkbox" checked /><span>失相區</span></label>
-              <label id="subBorderControl" title="顯示同一實控方內的分區"><input id="chkSubBorders" type="checkbox" /><span>分區界</span></label>
+              <label><input id="chkLabels" type="checkbox" checked /><span>國名</span></label>
+              <label><input id="chkMarkers" type="checkbox" checked /><span>地標</span></label>
+              <label><input id="chkHazard" type="checkbox" checked /><span>失相區</span></label>
+              <label title="顯示同一實控方內的分區"><input id="chkSubBorders" type="checkbox" /><span>分區界</span></label>
             </div>
           </div>
 
@@ -576,14 +578,11 @@
           <div id="mapWrap">
             <svg id="mapSvg" viewBox="0 0 1400 720">
               <defs>
-                <pattern id="postFieldGrid" width="35" height="35" patternUnits="userSpaceOnUse">
-                  <path d="M 35 0 H 0 V 35" fill="none" stroke="#6486a5" stroke-opacity=".19" stroke-width="1"/>
-                </pattern>
-                <pattern id="patRiftArchive" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">
-                  <path d="M2,0V8" stroke="#e7a4c7" stroke-width="1.45" />
-                </pattern>
                 <pattern id="patContested" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                   <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,255,255,0.46)" stroke-width="1.8" />
+                </pattern>
+                <pattern id="patExposureArchive" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">
+                  <path d="M2,0V9" stroke="#f4c7e2" stroke-width="1.35" />
                 </pattern>
                 <pattern id="patExposure" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">
                   <rect width="7" height="7" fill="#501944" />
@@ -593,46 +592,35 @@
               <rect x="0" y="0" width="1400" height="720" class="ocean-bg" />
               <g id="viewport">
                 <g id="gridLayer"></g>
-                <g id="postWorldMap" display="none"></g>
-                <g id="preMapLayers">
-                  <g id="regionsLayer"></g>
-                  <g id="contestedLayer"></g>
-                  <g id="subBordersLayer"></g>
-                  <g id="bordersLayer"></g>
-                  <g id="coastLayer"></g>
-                  <g id="riverLayer"></g>
-                  <!-- One composited exposure surface. Strokes sit beneath the union of fills. -->
-                  <g id="hazardLayer" opacity=".79" pointer-events="none" fill-rule="evenodd">
-                    <g id="hazardEdges" stroke="#fec8ec" fill="none" stroke-linejoin="round"></g>
-                    <g id="hazardAreas" fill="url(#patExposure)"></g>
-                  </g>
-                  <g id="labelsLayer"></g>
-                  <g id="markersLayer"></g>
+                <g id="regionsLayer"></g>
+                <g id="contestedLayer"></g>
+                <g id="subBordersLayer"></g>
+                <g id="bordersLayer"></g>
+                <g id="coastLayer"></g>
+                <g id="riverLayer"></g>
+                <!-- One composited exposure surface. Strokes sit beneath the union of fills. -->
+                <g id="hazardLayer" opacity=".79" pointer-events="none" fill-rule="evenodd">
+                  <g id="hazardEdges" stroke="#fec8ec" fill="none" stroke-linejoin="round"></g>
+                  <g id="hazardAreas" fill="url(#patExposure)"></g>
                 </g>
-                <g id="postLocalMap" display="none"></g>
-                <g id="postMarkers" display="none"></g>
-                <g id="evolvingHazards" display="none"></g>
-                <g id="seamSites" display="none"></g>
+                <g id="labelsLayer"></g>
+                <g id="markersLayer"></g>
               </g>
             </svg>
           </div>
 
           <div id="hazardLegend" class="hazard-bar hidden">
-            <span class="hz-leg-item"><i class="hz-swatch"></i><span id="hazardLabel">失相區</span></span>
+            <span class="hz-leg-item"><i class="hz-swatch"></i>失相區</span>
             <select id="zonePicker" aria-label="定位當年失相區"></select>
-            <span class="zone-note">斜紋是暴露範圍，不代表政權移轉。</span>
-          </div>
-          <div id="postMapLegend" class="post-map-legend" hidden>
-            <span id="postMapNote"></span>
-            <label id="postEnvironmentControl" hidden><input id="postEnvironmentToggle" type="checkbox" checked />C 失相／交戰</label>
-            <label id="postRouteControl" hidden><input id="postRouteToggle" type="checkbox" checked />盆內商道</label>
+            <label id="oldHazardsControl" hidden><input id="chkOldHazards" type="checkbox" checked>2440 末報參照</label>
+            <span id="zoneNote" class="zone-note">斜紋是暴露範圍，不代表政權移轉。</span>
           </div>
           <div class="headline-strip">
             <div class="headline-left">
               <span class="tag-focus">當年焦點</span>
               <span id="headlineText">資料載入中...</span>
             </div>
-            <span class="ops-hint" id="mapOps">點地區看沿革 · 拖曳移圖</span>
+            <span class="ops-hint">點地區看沿革 · 拖曳移圖</span>
           </div>
         </div>
 
@@ -641,7 +629,7 @@
           <div>
             <input id="yearSlider" type="range" aria-label="地圖年份" min="1943" max="3240" step="1" value="2410" />
             <div class="tl-ticks">
-              <span style="left:0%">1943</span><span style="left:17.5%">2170</span><span style="left:38.32%" class="rift-tick">2440 大裂潮</span><span style="left:54.51%">2650</span><span style="left:73.79%">2900</span><span style="left:100%">3240</span>
+              <span style="left:0%">1943</span><span style="left:17.5%">2170</span><span style="left:38.32%">2440 大裂潮</span><span style="left:54.5%">2650</span><span style="left:73.8%">2900</span><span style="left:100%">3240</span>
             </div>
           </div>
           <div class="tl-row">
@@ -660,8 +648,8 @@
                 <button id="btnJumpS4">2170 巨城</button>
                 <button id="btnJumpS5" title="2281 年起，跳至本階段第一筆紀事">2284 封鎖</button>
                 <button id="btnJumpS6" class="active">2410 總體戰</button>
-                <button id="btnJumpRift">2440 大裂潮</button>
-                <button id="btnJumpPresent">3240 當代</button>
+                <button id="btnJumpRift" type="button">2440 大裂潮</button>
+                <button id="btnJumpPresent" type="button">3240 當代</button>
               </div>
               <select id="playStepSel" title="播放模式">
                 <option value="key" selected>播關鍵變動年</option>
@@ -676,18 +664,7 @@
           </div>
 
           <div id="keyYearStrip"></div>
-          <p class="post-caveat" id="yearPrecision" hidden>災後年份供定位；除錨點外為時期推演。淡色實控、虛線與斜紋只作 2440 年比較，可關閉。</p>
         </div>
-          <section id="seamRibbon" class="seam-ribbon" aria-labelledby="seamTitle" hidden>
-            <div class="seam-heading"><strong id="seamTitle"></strong><span id="seamNote"></span></div>
-            <div id="seamExamples" class="seam-examples"></div>
-            <div id="seamDetail" class="seam-detail" hidden></div>
-            <details id="accessConstraints" class="access-constraints" hidden>
-              <summary>外面有人，為何沒有已核實的路進入艾菲拉？</summary>
-              <div id="accessBody"></div>
-              <button type="button" id="accessFocus" class="post-source-link">在原圖定位隔絕帶</button>
-            </details>
-          </section>
       </div>
 
       <!-- Right Sidebar -->
@@ -700,7 +677,6 @@
 
         <!-- Tab 1: Briefing -->
         <div id="tab-brief" class="tab-pane">
-          <div id="preBrief" class="era-tab-content">
           <div class="ledger-box">
             <div class="ledger-head">
               <strong>當年概況</strong>
@@ -708,79 +684,53 @@
             </div>
             <div class="ledger-item"><span class="k">能源：</span><span id="ledgerEnergy"></span></div>
             <div class="ledger-item"><span class="k">原礦／物理：</span><span id="ledgerMinerals"></span></div>
-            <div class="ledger-item"><span class="k">軍事態勢：</span><span id="ledgerMilitary"></span></div>
+            <div class="ledger-item"><span class="k" id="militaryLabel">軍事態勢：</span><span id="ledgerMilitary"></span></div>
           </div>
           <div class="sec-head">
             <span>重要轉折</span>
             <span id="changedCountBadge" class="mono-muted"></span>
           </div>
-          <div id="seamBrief" class="post-cards" hidden></div>
           <div id="eventsList" style="display:flex;flex-direction:column;gap:8px;"></div>
-          </div>
-          <div id="postBrief" class="post-cards" hidden></div>
         </div>
 
         <!-- Tab 2: Inspector -->
         <div id="tab-inspect" class="tab-pane hidden">
           <div>
-            <label class="atlas-search-label" id="regionSearchCaption" for="regionSearch">搜尋地區、政體或代碼（或直接點地圖）</label>
-            <div class="atlas-search-row">
-              <input id="regionSearch" type="search" autocomplete="off" placeholder="例：台灣、烏克蘭、哈薩克、匈牙利…" aria-controls="searchResults" aria-expanded="false" />
-              <button id="postSearchToggle" type="button" aria-controls="searchResults" aria-expanded="false" hidden>地區清單</button>
-            </div>
+            <label style="color:var(--muted);display:block;margin-bottom:4px;">搜尋地區、政體或代碼（或直接點地圖）</label>
+            <input id="regionSearch" type="text" style="width:100%;" placeholder="例：台灣、烏克蘭、白俄、哈薩克、匈牙利、加丹加、尼日、敘利亞..." />
             <div id="searchResults" class="search-list hidden"></div>
           </div>
           <div id="inspectorBody" style="display:flex;flex-direction:column;gap:10px;">
-            <div class="dashed-box">請點擊地圖上任一地區，檢視 1943–2440 年的沿革與變動原因。</div>
-          </div>
-          <div id="postInspect" class="era-tab-content" hidden>
-            <div class="post-detail-top">
-              <div><p id="postDetailKicker" class="post-kicker"></p><h2 id="postDetailTitle" tabindex="-1"></h2></div>
-              <button type="button" id="postClear" hidden>區域總覽</button>
-            </div>
-            <div id="postCards" class="post-cards"></div>
-            <button id="postFocus" type="button" hidden>在原世界圖上定位</button>
-            <div id="postRoutes" class="post-routes" hidden></div>
+            <div class="dashed-box">請點擊地圖上任一地區，檢視該區 1943–3240 完整沿革與變動原因。</div>
           </div>
         </div>
 
         <!-- Tab 3: Legend & Stats -->
         <div id="tab-legend" class="tab-pane hidden">
-          <div id="preLegend" class="era-tab-content">
           <div class="sec-head">
             <span id="legendTitle">治理與實控單位</span>
             <button id="btnClearFilter" class="link-btn hidden">清除高亮</button>
           </div>
           <div class="foot-note">
-            <p><strong>實控與陣營</strong>　黑線分隔實際治理單位。切換陣營只改顏色，盟友保留分界。面積條以投影圖幅占比相互比較。</p>
-            <p><strong>交戰與失聯</strong>　白斜紋標示交戰拉鋸。失聯區沿用最後回報；約 2440 年後的政權存續未定。</p>
-            <p><strong>失相區</strong>　紫紅斜紋標示當時的暴露範圍。開門傷痕位置固定；風塵、底泥與漂木可搬運暗魔素。深層無場區內部的情況不能由顏色推算。</p>
+            <p><strong>實控與陣營</strong>　2440 前黑線分隔實際治理，投影圖幅供相互比較。後世底色保原末報，短虛線和小色暈是局部 C 對照，不是已核主權；可回原 2440 核對。</p>
+            <p><strong>交戰與失聯</strong>　白斜紋仍在原圖標示當地交戰；未知區沿用末報，非當年確認的國界。標 C 的局部色暈只定位可推的聚落機能；遠處保原末報色，色暈不是已測領土界線。</p>
+            <p><strong>失相區</strong>　紫紅斜紋仍在原圖標示約年暴露與通行限制。2440 末報保留原輪廓；後年改讀具名情景（C）或定案的盆地隔絕，不由無圖推已清。固定傷痕不隨塵泥移動。</p>
             <p>地圖為架空分岔推演。區塊、人口與細年皆為示意；同一圖塊可能包含多個實控區，詳細限制見地區沿革。底圖：Natural Earth 10m（公有領域）。</p>
           </div>
           <div id="factionStats" style="display:flex;flex-direction:column;gap:6px;"></div>
-          </div>
-          <div id="postLegend" class="era-tab-content foot-note" hidden>
-            <p><strong>設定錨點／脈絡：</strong>約 2440 年的大裂潮、盆地回水與隔絕，及已定的地方發展階段。</p>
-            <p><strong>末次地圖：</strong>2440 年的舊實控、爭議與失聯各按最後資料列示，不延畫為後世國界或失相輪廓。未單標失聯不是政權存續的證明。</p>
-            <p><strong>作者視角 C：</strong>外界生存點、運輸和制度是待確認的推演，不是艾菲拉居民已掌握的史料。</p>
-            <p>標點與盆地細圖均為示意。對照《HIS》災後四期與四地發展、《GEO》區域與商道、《RIFT》災變界線；全球部分為審查稿摘要。底圖：Natural Earth 10m（公有領域）。</p>
-            <button type="button" id="review2440">看 2440 前文明末圖</button>
-          </div>
         </div>
       </aside>
     </div>
   </div>
 
-
-  <script src="./annual-history.js?v=1"></script>
-  <script src="./postrift.js?v=3"></script>
+  <script src="./basin.js?v=1" defer></script>
   <script>
   "use strict";
 
   async function boot() {
     let MAP_DATA;
     try {
-      const res = await fetch("./data.json?v=v17_exposure_2440", { cache: "no-store" });
+      const res = await fetch("./data.json?v=v18_native_3240", { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       MAP_DATA = await res.json();
     } catch (err) {
@@ -790,15 +740,19 @@
     }
 
     const { regions, polities, blocs, base1943, keyYears, minYear, maxYear, borders, coastPath, hazardZones, markers, yangtzeLine } = MAP_DATA;
+    const RIFT_YEAR=2440;
     const regionMap = new Map(regions.map(r => [r.id, r]));
     const keyYearMap = new Map(keyYears.map(y => [y.year, y]));
-    const LAST_YEAR=3240;
-    const postYears=[2441,2540,2640,2700,2740,2840,3000,3040,3240];
-    const keyYearNums=[...keyYears.map(y=>y.year),...postYears];
-    const starts = [1943,1956,2040,2170,2281,2410];
+    const keyYearNums = keyYears.map(y => y.year);
+    const starts = [1943,1956,2040,2170,2281,2410,2441,2640,2840,3040];
     const stageAt = yr => starts.filter(y => yr >= y).length;
-    const stageNames = ["分岔與戰後", "重工發展", "跨界研究", "巨城建設", "資源封鎖", "終局失相總體戰"];
+    const stageNames = ["分岔與戰後", "重工發展", "跨界研究", "巨城建設", "資源封鎖", "終局失相總體戰","初期縮網","地方重組","復路與再撤","地方秩序與四地"];
     const activeAt = (v,y) => v.fromYear <= y && (v.toYear == null || y <= v.toYear);
+    const historicZoneAt=(z,y)=>activeAt(z,y) && (y<=RIFT_YEAR || z.fromYear>RIFT_YEAR);
+    const eventLookup=new Map(keyYears.flatMap(k=>k.events.map(e=>[e.id,{e,year:k.year}])));
+    function provenance(e) {
+      return e.window ? "C · 約年 "+e.window[0]+"–"+e.window[1] : e.scope==="setting"?"設定定位":e.scope==="c"?"作者視角 C":"";
+    }
 
     const yearMap = new Map();
     const yearlyStates = {};
@@ -815,7 +769,7 @@
 
     function pickBestConflictReason(kobj, rid) {
       const name = regionMap.get(rid).name.split("（")[0];
-      const direct = kobj.events.find(e => e.changes?.[rid] || name.length >= 2 && e.title.includes(name));
+      const direct = kobj.events.find(e => e.changes?.[rid] || e.scope==="c" && e.focus?.includes(rid) && e.kind==="交戰" || name.length >= 2 && e.title.includes(name));
       return direct?.title || `${name}列入交戰區，未記載進一步的控制權交接。`;
     }
 
@@ -829,8 +783,13 @@
             const prev = cur[rid];
             if (prev !== pol) {
               cur[rid] = pol;
-              regionHistory[rid].push({ year: yr, kind: "owner", from: prev, owner: pol, eventId: ev.id, reason: ev.title, detail: ev.desc, change: ev.kind });
+              regionHistory[rid].push({ year: yr, kind: "owner", from: prev, owner: pol, eventId: ev.id, reason: ev.title, detail: ev.desc, change: ev.kind, scope:ev.scope, window:ev.window });
             }
+          }
+          if (yr>RIFT_YEAR) for (const rid of ev.focus||[]) {
+            if (!regionMap.has(rid) || ev.changes?.[rid]) continue;
+            regionHistory[rid].push({year:yr,kind:"continuation",owner:cur[rid],eventId:ev.id,reason:ev.title,
+              detail:ev.desc,scope:ev.scope,window:ev.window,change:ev.kind});
           }
           for (const [pkey, bval] of Object.entries(ev.blocOverrides || {})) {
             const prevB = curBlocs[pkey];
@@ -844,7 +803,7 @@
                     Object.assign(transfer, { bloc: bval, fromBloc: prevB });
                     continue;
                   }
-                  regionHistory[r.id].push({ year: yr, kind: "bloc", owner: pkey, bloc: bval, fromBloc: prevB, eventId: ev.id, reason: ev.title, detail: ev.desc, change: ev.kind });
+                  regionHistory[r.id].push({ year: yr, kind: "bloc", owner: pkey, bloc: bval, fromBloc: prevB, eventId: ev.id, reason: ev.title, detail: ev.desc, change: ev.kind, scope:ev.scope, window:ev.window });
                 }
               }
             }
@@ -863,7 +822,7 @@
             };
             activeConflict[r.id] = entry;
             // Avoid duplicate card if same year already logged a sovereignty/bloc event for this region; tag it instead
-            const existing = regionHistory[r.id].find(h => h.year === yr);
+            const existing = regionHistory[r.id].find(h => h.year === yr && (yr<=RIFT_YEAR || h.change==="交戰"));
             if (existing) {
               existing.alsoConflict = true;
               existing.endYear = yr;
@@ -893,10 +852,13 @@
           isKey: false,
           era: stageNames[stageAt(yr)-1],
           tech: lastMeta.tech,
-          headline: `${yr} 年沒有新紀事，沿用 ${lastMeta.year} 年最後可核對的區域與供應紀錄。`,
+          headline: yr>RIFT_YEAR ?
+            `${yr} 年未另列轉折；沿用約 ${lastMeta.year} 年的末報或先前推演。點原區塊查地方沿革。` :
+            `${yr} 年沒有新紀事，沿用 ${lastMeta.year} 年最後可核對的區域與供應紀錄。`,
           ledger: lastMeta.ledger,
           events: [],
-          statuses: st
+          statuses: st,
+          contestedAreas:lastMeta.contestedAreas
         });
       }
       yearlyStates[yr] = { ...cur };
@@ -921,27 +883,30 @@
     ];
 
     const params = new URLSearchParams(window.location.search);
-    const rawYear=params.get("year") || "";
-    const urlEra=params.get("era");
-    const urlYear=/^[0-9]{4}$/.test(rawYear)?Number(rawYear):NaN;
-    const initYear=urlEra==="post"?(Number.isFinite(urlYear)?Math.min(LAST_YEAR,Math.max(maxYear,urlYear)):LAST_YEAR):
-      urlYear>=minYear && urlYear<=(urlEra==="pre"?maxYear:LAST_YEAR)?urlYear:2410;
-    const initPost=initYear>maxYear || initYear===maxYear && urlEra==="post";
-    const initView=CAMERAS.find(c=>c.id===params.get("view") && !(initPost&&c.id==="basin")) || CAMERAS[0];
+    const rawYear = params.get("year") || "";
+    const urlYear = /^\d{4}$/.test(rawYear) ? Number(rawYear) : NaN;
+    const initYear = Number.isFinite(urlYear) && urlYear>=minYear && urlYear<=maxYear ? urlYear :
+      params.get("era")==="post" ? maxYear : 2410;
+    const queryRegion=params.get("region")||"";
+    const basinAlias=/^(mushamble|deepfen|aetherborne|ruins|蘑丘|深境沼原|艾瑟波恩|棧風埠)$/i.test(queryRegion);
+    const openBasinOnLoad=initYear>=RIFT_YEAR && (basinAlias||params.get("view")==="basin"&&(params.get("era")==="post"||initYear>RIFT_YEAR));
+    const originalAliases={"台灣":"TWN","臺灣":"TWN","湖北":"CN-HB-N","汀枝村":"HUN"};
+    const refRegion=regionMap.has(queryRegion.toUpperCase())?queryRegion.toUpperCase():originalAliases[queryRegion]||MAP_DATA.regionReferences?.[queryRegion];
+    const initView = CAMERAS.find(c => c.id === params.get("view") && !openBasinOnLoad) || CAMERAS[0];
 
     const state = {
       year: initYear,
-      local:false, fromWorldView:null, cameraId:initView.id,
       mode: "country",
       playStep: "key",
       playing: false,
       timer: null,
       speed: 1200,
-      selectedRegion: initYear<=maxYear && regionMap.has(params.get("region")) ? params.get("region") : null,
+      selectedRegion: regionMap.has(refRegion) && !openBasinOnLoad ? refRegion : null,
       highlightKey: null,
       showLabels: true,
       showMarkers: true,
       showHazard: true,
+      showOldHazards:true,
       showSubBorders: false,
       vb: [...initView.vb],
       animFrame: null,
@@ -949,33 +914,6 @@
 
     const svgNS = "http://www.w3.org/2000/svg";
     const mapSvg = document.getElementById("mapSvg");
-    const shell=document.getElementById("historyPre");
-    let atlas=null, atlasBroken=false, paintedEra, pendingLegacy=null, urlTimer;
-    function showingPost(){return state.year>maxYear || state.year===maxYear && state.local;}
-    function writeLink() {
-      clearTimeout(urlTimer);
-      const url=new URL(location.href);
-      url.searchParams.set("year",state.year);
-      if(state.year===maxYear && showingPost())url.searchParams.set("era","post");else url.searchParams.delete("era");
-      if(state.local)url.searchParams.set("view","basin");
-      else if(state.cameraId==="world" || showingPost() && state.cameraId==="basin")url.searchParams.delete("view");
-      else url.searchParams.set("view",state.cameraId);
-      const rid=showingPost()?atlas?.selection():state.selectedRegion;
-      if(rid)url.searchParams.set("region",rid);else url.searchParams.delete("region");
-      if(url.href!==location.href)history.replaceState(null,"",url);
-    }
-    function queueLink(){clearTimeout(urlTimer);urlTimer=setTimeout(writeLink,190);}
-    function setLocal(local,sync=true) {
-      if(local===state.local||local&&(state.year<maxYear||!atlas))return;
-      if(state.animFrame){cancelAnimationFrame(state.animFrame);state.animFrame=null;}
-      if(local){state.fromWorldView=[...state.vb];state.vb=[...atlas.basinView()];}
-      else {state.vb=state.fromWorldView||[...CAMERAS[0].vb];state.fromWorldView=null;}
-      state.local=local;
-      applyViewBox();renderYear();if(sync)writeLink();
-    }
-    function resetFrame(){return state.local?atlas.basinView():CAMERAS[0].vb;}
-    function maxMapWidth(){return state.local?900:1400;}
-    function maxMapHeight(){return state.local?580:720;}
     const gridLayer = document.getElementById("gridLayer");
     const regionsLayer = document.getElementById("regionsLayer");
     const contestedLayer = document.getElementById("contestedLayer");
@@ -1079,50 +1017,53 @@
     }
     let zoneState = "";
     function renderZones() {
-      const signature = state.showHazard + ":" + state.year;
-      if (zoneState === signature) return;
-      zoneState = signature;
-      const active = hazardZones.filter(z => activeAt(z,state.year));
-      const show = state.showHazard && active.length > 0;
-      hazardLegendEl.classList.toggle("hidden", !show);
-      hazardLayer.setAttribute("display", show ? "inline" : "none");
-      for (const z of hazardZones) {
-        const visible = show && activeAt(z,state.year);
-        const { area, edge } = zoneShapes.get(z.id);
-        area.setAttribute("display", visible ? "inline" : "none");
-        edge.setAttribute("display", visible ? "inline" : "none");
+      const signature=state.showHazard+":"+state.showOldHazards+":"+state.year;
+      if(zoneState===signature)return;
+      zoneState=signature;
+      const after=state.year>RIFT_YEAR;
+      const active=hazardZones.filter(z=>historicZoneAt(z,state.year));
+      const archive=after&&state.showOldHazards?hazardZones.filter(z=>activeAt(z,RIFT_YEAR)):[];
+      const activeSet=new Set(active.map(z=>z.id)), archiveSet=new Set(archive.map(z=>z.id));
+      const show=state.showHazard&&(active.length>0||archive.length>0);
+      document.getElementById("oldHazardsControl").hidden=!after;
+      hazardLegendEl.classList.toggle("hidden",!state.showHazard||(!after&&!show));
+      hazardLayer.setAttribute("display",show?"inline":"none");
+      for(const z of hazardZones){
+        const current=activeSet.has(z.id), review=archiveSet.has(z.id), visible=show&&(current||review);
+        const {area,edge}=zoneShapes.get(z.id);
+        area.setAttribute("display",visible?"inline":"none");
+        edge.setAttribute("display",visible?"inline":"none");
+        if(review){
+          area.dataset.evidence="archive";
+          area.setAttribute("fill","url(#patExposureArchive)");area.setAttribute("opacity",".47");edge.setAttribute("opacity",".32");
+        }else{
+          delete area.dataset.evidence;area.removeAttribute("fill");area.removeAttribute("opacity");edge.removeAttribute("opacity");
+          if(current&&after)area.dataset.evidence=z.scope||"case";
+        }
       }
-      zonePicker.replaceChildren(new Option("定位當年失相區（"+active.length+"）",""));
-      for (const hz of active) zonePicker.add(new Option(hz.name,hz.id));
+      zonePicker.replaceChildren(new Option(after?"定位所選年示意（"+active.length+"）":"定位當年失相區（"+active.length+"）",""));
+      for(const hz of active)zonePicker.add(new Option((hz.scope==="c"?"C 示意 · ":hz.scope==="setting"?"設定 · ":"")+hz.name,hz.id));
+      if(archive.length){
+        const old=document.createElement("optgroup");old.label="2440 原末報（並非當年覆核）";
+        for(const hz of archive)old.append(new Option("2440 末報 · "+hz.name,hz.id));zonePicker.append(old);
+      }
     }
-    function focusHistoricZone(id) {
-      const shape=zoneShapes.get(id);
-      if(!shape)return;
-      const {x,y,width,height}=shape.area.getBBox();
-      const w=Math.max(width*1.5,height*1.7,7),h=Math.max(height*1.5,w*.65);
-      animateViewBox([x+(width-w)/2,y+(height-h)/2,w,h]);
-    }
-    zonePicker.addEventListener("change",()=>{stopPlay();focusHistoricZone(zonePicker.value);});
-    function openZoneRecord(id) {
+    zonePicker.addEventListener("change", () => {
+      const shape = zoneShapes.get(zonePicker.value);
+      if (!shape) return;
       stopPlay();
-      if(state.local)setLocal(false,false);
-      state.showHazard=true;document.getElementById("chkHazard").checked=true;
-      setYear(maxYear);
-      zonePicker.value=id;
-      focusHistoricZone(id);
-    }
+      const { x,y,width,height } = shape.area.getBBox();
+      const w = Math.max(width*1.5, height*1.7, 7);
+      const h = Math.max(height*1.5, w*.65);
+      animateViewBox([x+(width-w)/2,y+(height-h)/2,w,h]);
+    });
 
     const camBar = document.getElementById("cameraBar");
     [0,7,6,1,2,4,5,3,8,9,10,11,12,13].map(i => CAMERAS[i]).forEach(c => {
       const btn = document.createElement("button");
       btn.dataset.view = c.id;
       btn.textContent = c.label;
-      btn.addEventListener("click",()=>{
-        if(state.local)setLocal(false,false);
-        state.cameraId=c.id;
-        animateViewBox(c.vb);
-        writeLink();
-      });
+      btn.addEventListener("click", () => animateViewBox(c.vb));
       camBar.appendChild(btn);
     });
 
@@ -1146,30 +1087,6 @@
       pillEls.set(ky.year, btn);
     }
 
-    for(const year of postYears){
-      if(year===2441){
-        const sep=document.createElement("span");sep.className="stage-sep";sep.textContent="│ 裂潮之後 →";stripEl.append(sep);
-      }
-      const b=document.createElement("button");b.className="key-pill post-key";b.dataset.year=year;b.textContent=year;
-      b.title=year+"：災後閱讀節點";b.addEventListener("click",()=>{stopPlay();setYear(year);});
-      stripEl.append(b);pillEls.set(year,b);
-    }
-
-
-    function addDerivedKeys(derived) {
-      const years=Array.from(new Set([...keyYearNums,...derived])).sort((a,b)=>a-b);
-      for(const year of derived) {
-        if(pillEls.has(year))continue;
-        const b=document.createElement("button");b.className="key-pill post-key";b.dataset.year=year;
-        b.title=year+"：地區推演索引（約年）";b.textContent=year;
-        b.addEventListener("click",()=>{stopPlay();setYear(year);});
-        const next=years.find(y=>y>year&&pillEls.has(y));
-        stripEl.insertBefore(b,next?pillEls.get(next):null);
-        pillEls.set(year,b);
-      }
-      keyYearNums.splice(0,keyYearNums.length,...years);
-    }
-
     function getBlocId(polId, yr) {
       return yearlyBlocs[yr]?.[polId] || polities[polId].bloc;
     }
@@ -1189,14 +1106,13 @@
     }
     function applyViewBox() {
       mapSvg.setAttribute("viewBox", state.vb.map(v => v.toFixed(3)).join(" "));
-      if(showingPost()){atlas?.paintCamera();return;}
       // Keep hatch spacing constant on screen; only geography scales when zooming.
       const px = worldPerPixel();
       exposurePattern.setAttribute("patternTransform", `scale(${px}) rotate(-38)`);
+      document.getElementById("patExposureArchive").setAttribute("patternTransform",`scale(${px}) rotate(-38)`);
       contestedPattern.setAttribute("patternTransform", `scale(${px}) rotate(45)`);
       renderLabels();
       renderMarkers();
-      atlas?.paintSites();
     }
 
     function animateViewBox(target) {
@@ -1277,7 +1193,7 @@
       if (activePointers.size >= 2 && pinchStartVb) {
         const st = getPinchStats();
         const scale = pinchStartDist / st.dist;
-        const newW = Math.max(state.local?105:5,Math.min(resetFrame()[2],pinchStartVb[2]*scale));
+        const newW = Math.max(5, Math.min(1400, pinchStartVb[2] * scale));
         const newH = newW * state.vb[3] / state.vb[2];
         const rx0 = .5 + (pinchStartMid[0] - rect.left - rect.width/2) * worldPerPixel(pinchStartVb)/pinchStartVb[2];
         const ry0 = .5 + (pinchStartMid[1] - rect.top - rect.height/2) * worldPerPixel(pinchStartVb)/pinchStartVb[3];
@@ -1286,8 +1202,8 @@
         const rx1 = .5 + (st.mid[0] - rect.left - rect.width/2) * worldPerPixel(pinchStartVb)/pinchStartVb[2];
         const ry1 = .5 + (st.mid[1] - rect.top - rect.height/2) * worldPerPixel(pinchStartVb)/pinchStartVb[3];
         state.vb = [
-          Math.max(-150, Math.min(maxMapWidth() - newW + 150, mapX - rx1 * newW)),
-          Math.max(-80, Math.min(maxMapHeight() - newH + 80, mapY - ry1 * newH)),
+          Math.max(-150, Math.min(1400 - newW + 150, mapX - rx1 * newW)),
+          Math.max(-80, Math.min(720 - newH + 80, mapY - ry1 * newH)),
           newW, newH
         ];
         applyViewBox();
@@ -1297,11 +1213,10 @@
           didMoveOrPinch = true;
           suppressClick = true;
         }
-        if(!didMoveOrPinch)return;
         const dx = (e.clientX - dragStart[0]) * worldPerPixel(vbStart);
         const dy = (e.clientY - dragStart[1]) * worldPerPixel(vbStart);
-        state.vb[0] = Math.max(-150, Math.min(maxMapWidth() - state.vb[2] + 150, vbStart[0] - dx));
-        state.vb[1] = Math.max(-80, Math.min(maxMapHeight() - state.vb[3] + 80, vbStart[1] - dy));
+        state.vb[0] = Math.max(-150, Math.min(1400 - state.vb[2] + 150, vbStart[0] - dx));
+        state.vb[1] = Math.max(-80, Math.min(720 - state.vb[3] + 80, vbStart[1] - dy));
         applyViewBox();
       }
     });
@@ -1344,14 +1259,14 @@
       if (state.animFrame) cancelAnimationFrame(state.animFrame);
       const rx = clientX !== undefined ? .5 + (clientX-rect.left-rect.width/2)*worldPerPixel()/state.vb[2] : .5;
       const ry = clientY !== undefined ? .5 + (clientY-rect.top-rect.height/2)*worldPerPixel()/state.vb[3] : .5;
-      if(state.vb[2]*factor>=resetFrame()[2]){state.vb=[...resetFrame()];applyViewBox();return;}
-      const newW = Math.max(state.local?105:5,Math.min(resetFrame()[2],state.vb[2]*factor));
+      if (state.vb[2] * factor >= 1400) { state.vb = [...CAMERAS[0].vb]; applyViewBox(); return; }
+      const newW = Math.max(5, Math.min(1400, state.vb[2] * factor));
       const newH = newW * state.vb[3] / state.vb[2];
       const mx = state.vb[0] + rx * state.vb[2];
       const my = state.vb[1] + ry * state.vb[3];
       state.vb = [
-        Math.max(-100, Math.min(maxMapWidth() - newW + 100, mx - rx * newW)),
-        Math.max(-60, Math.min(maxMapHeight() - newH + 60, my - ry * newH)),
+        Math.max(-100, Math.min(1400 - newW + 100, mx - rx * newW)),
+        Math.max(-60, Math.min(720 - newH + 60, my - ry * newH)),
         newW, newH
       ];
       applyViewBox();
@@ -1359,7 +1274,7 @@
     mapWrap.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.18 : 0.84, e.clientX, e.clientY); }, { passive: false });
     document.getElementById("btnZoomIn").addEventListener("click", () => zoomAt(0.75));
     document.getElementById("btnZoomOut").addEventListener("click", () => zoomAt(1.33));
-    document.getElementById("btnZoomReset").addEventListener("click", ()=>{if(!state.local){state.cameraId="world";writeLink();}animateViewBox(resetFrame());});
+    document.getElementById("btnZoomReset").addEventListener("click", () => animateViewBox([0, 0, 1400, 720]));
 
     let hoveredEls = [];
     function clearCountryHover() {
@@ -1389,7 +1304,10 @@
       const pol = polities[polId];
       const bl = blocs[getBlocId(polId, state.year)];
       const st = yearMap.get(state.year).statuses?.[rid];
-      const stBadge = st === "contested" ? " ・交戰拉鋸" : st === "unverified" || state.year === maxYear ? " ・最後回報" : "";
+      const isOldRecord=state.year>=RIFT_YEAR && pol.scope!=="c-local";
+      const stBadge=st==="contested" ? (state.year>RIFT_YEAR?(isOldRecord?" ・末報／C 局部爭端":" ・C 局部爭端"):" ・交戰拉鋸") :
+        st==="unverified"||isOldRecord ? " ・最後回報" : pol.scope==="c-local" ? " ・C 局部治理":"";
+      const blocCaption=isOldRecord?"末報陣營":pol.scope==="c-local"?"地方案例":"陣營";
       let regCount = 0;
       for (const p of Object.values(owners)) { if (p === polId) regCount++; }
       const showSubArea = regCount > 1 || r.name !== pol.short;
@@ -1399,7 +1317,7 @@
           <span>${pol.name}${stBadge}</span>
         </div>
         ${showSubArea ? `<div style="font-size:11.5px;color:#cbd5e1;margin-top:3px;">地理區：${r.name}</div>` : ""}
-        <div style="font-size:11px;color:var(--muted);margin-top:2px;">陣營：${bl.name}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;">${blocCaption}：${bl.name}</div>
       `;
       hoverTip.classList.remove("hidden");
       moveTooltip(e);
@@ -1432,10 +1350,11 @@
     };
 
     function visibleMarker(m, zoom) {
-      return activeAt(m,state.year) && (!m.zoomOnly || zoom >= 12);
+      return activeAt(m,state.year) && (state.year<=RIFT_YEAR || m.fromYear>RIFT_YEAR ||
+        ["M-PANNONIA","M-WHALE","M-ESSERBORN","M-BEYOND"].includes(m.id)) && (!m.zoomOnly || zoom >= 12);
     }
     function markerText(m, zoom, px) {
-      if (zoom < 2.6 && !(m.id === "M-PANNONIA" && mapSvg.clientWidth >= 650)) return null;
+      if (zoom < 2.6 && !(m.id === "M-PANNONIA" && mapSvg.clientWidth >= 650) && !(m.global && m.scope)) return null;
       const [x,y] = m.pos;
       const left = m.id === "M-PANNONIA" && zoom >= 12;
       const below = m.id === "M-SPORE" || m.id === "M-WHALE";
@@ -1508,11 +1427,20 @@
         if (!visibleMarker(m,zoomScale)) continue;
         const [x, y] = m.pos;
         const isActive = !m.activeYear || state.year >= m.activeYear;
-        const color = m.type === "future" ? "#7ff2d3" : m.type === "mineral" ? "#fcd34d" : "#a7daf6";
-        const g = el("g", {"data-id":m.id, "pointer-events":"none"});
+        const lateColors={reduced:"#f2c187",local:"#8ed9d3",seasonal:"#e8d58e",withdrawn:"#f2a1cd",network:"#b4e2a2",unknown:"#a3bac8"};
+        const color = m.state ? lateColors[m.state]||"#a7daf6" : m.type === "future" ? "#7ff2d3" : m.type === "mineral" ? "#fcd34d" : "#a7daf6";
+        const interactive=m.rid&&regionMap.has(m.rid);
+        const g = el("g", {"data-id":m.id, "pointer-events":interactive?"auto":"none"});
+        const opened=m.scope==="c"&&m.fromYear===state.year;
         g.appendChild(el("rect", {x:x-rDot,y:y-rDot,width:rDot*2,height:rDot*2,
-          transform:`rotate(45 ${x} ${y})`,fill:color,opacity:isActive ? 1 : .65,
-          stroke:"#0b1723","stroke-width":1.1,"vector-effect":"non-scaling-stroke"}));
+          transform:`rotate(45 ${x} ${y})`,fill:m.state==="withdrawn"||m.state==="unknown"?"#172c3d":color,opacity:isActive ? 1 : .65,
+          stroke:opened?"#fff4af":m.state==="withdrawn"||m.state==="unknown"?color:"#0b1723","stroke-width":opened?2.25:1.1,"vector-effect":"non-scaling-stroke"}));
+        if(interactive){
+          g.setAttribute("role","button");g.setAttribute("tabindex","0");g.setAttribute("aria-label",m.name);
+          const open=e=>{e.stopPropagation();if(!suppressClick)selectRegion(m.rid);};
+          g.addEventListener("click",open);
+          g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open(e);}});
+        }
         const caption = markerText(m,zoomScale,px);
         if (caption) {
           const t = el("text", { x:caption.x, y:caption.y, "text-anchor":caption.align,
@@ -1537,135 +1465,92 @@
       }
     }
 
-    const sourceEvents=new Map(keyYears.flatMap(y=>y.events.map(event=>[event.id,{year:y.year,event}])));
-    const finalReports=new Map(regions.map(region=>{
-      const id=region.id, transfer=regionHistory[id].filter(h=>h.kind==="owner").at(-1);
-      const unverified=keyYears.find(y=>y.statuses?.[id]==="unverified")?.year;
-      return [id,{region,transfer,unverified,owner:polities[yearlyStates[maxYear][id]].name}];
-    }));
-    const localSources={
-      "CN-HB-N":"E2421-2","CN-HB-S":"E2421-2","CN-JS-S":"E10-ASIA","TWN":"E86S4-1","JP-SETO":"E86S4-1",
-      EGY:"E2424-2","UA-EAST":"E2436-2","UA-WEST":"E2436-2",BLR:"E2436-2",ROU:"E2424-EU","PL-EAST":"E2424-EU",
-      EST:"E10S5-2",LVA:"E2427-EU",LTU:"E2427-EU",MDA:"E10-MDA",SRB:"E10-SRB",
-      GUY:"E2433-2",VEN:"E2433-2",ARG:"E2412-2",URY:"E2412-2",CAN:"E2427-2",
-      RUS:"E2421-1",HUN:"E2440-1",SVK:"E2440-LAB","COD-N":"E97S5-1-COD_N","COD-S":"E2430-2",
-      COG:"E97S5-1-COD_N",GIN:"E2430-2",MLI:"E2430-2",NER:"E2430-2",KEN:"E2415-2",
-      GRL:"E22P1-1-GRL",ATF:"E12P1-1-ATF",NCL:"E12P1-1-NCL",ARE:"E20P1-1",PSX:"E20P1-1-PSX",
-      PRI:"E42S4-1-PRI",MYS:"E94S4-1",IDN:"E33S5-1",KGZ:"E98S5-1",TJK:"E98S5-1",UZB:"E98S5-1-UZB"
-    };
-    const closingCapacity={
-      "CN-HB-N":"2421 仍見地方渡班運送醫糧；跨區貨運縮線，不能外推整個北岸的行政狀態。",
-      "CN-HB-S":"2421 仍見地方渡班與岸邊庫存；這是局部運能，不等於江南所有據點都有補給。",
-      "CN-JS-S":"2410 長江兩岸改用地方庫存，南京所在河段不能再靠整條跨區長運。",
-      TWN:"災前台灣曾接入精密分工，倚賴跨港供料與修造；末圖不證明原全鏈能持續。",
-      "JP-SETO":"災前與台灣及其他沿岸有精密分工；末圖不證明跨國料件與校驗仍齊。",
-      EGY:"2424 蘇伊士仍讓船通過，港區以本地電排裝卸；通航與遠距供電是兩件事。",
-      RUS:"2421 葉尼塞中段停運，北端只能短運入倉；過冰季與對外交貨是不同的能力。",
-      CAN:"2427 加南安置地接手發配給，跨省貨約當時尚在；沒證明聯邦後世仍能統一徵調。",
-      GUY:"2433 停更內陸統計，仍能見部分岸信；不能把岸邊聯絡當作原爭議實控仍完整。",
-      VEN:"2433 海岸仍有零星船信，內陸報表停更；碼頭短聯絡不代表全國輸運。",
-      ARG:"2412 工班和泊位先保南錐糧運；優先是能維護的貨段，不等所有出口都運作。",
-      "COD-N":"原向布拉薩借泊位和轉運；2430 內陸依靠地方糧與小電換修工，不等於控制河口。",
-      "COD-S":"2430 礦區靠地方配給換修班；整列重礦班不是有幾處小電就能維持。",
-      COG:"布拉薩的轉運泊位與剛果北部有貨約；港權、出海承運和領土是不同概念。",
-      EST:"2410 有實控易手紀錄；2427 船信中止，不能由最後實控色推定後世國籍。",
-      MDA:"2410 列爭議代管，2418 起未核；這是控制紀錄，不是國際承認或災後繼承。",
-      SRB:"2410 是末期爭議佔領與南北聯絡問題，2418 已失覆核，不是新的主權色。",
-      KEN:"2415 東非港能依原分潤接部分改道貨，不等於港與湖的運量、政權都不變。",
-      GRL:"災前有另設自治邦與高緯運輸紀錄；末頁無足以推定全部居民去向的報表。",
-      ATF:"凱爾蓋朗是南印度洋補給島，不是南極內陸站；舊版標記不是末年有人常住的憑據。"
-    };
-    function legacySource(rid){return sourceEvents.get(localSources[rid])||sourceEvents.get(finalReports.get(rid)?.transfer?.eventId)||null;}
-    function openRecord(year,rid,eventId){
-      stopPlay();
-      if(state.local)setLocal(false,false);
-      if(rid)state.selectedRegion=rid;
-      setYear(year);
-      switchTab(rid&&!eventId?"inspect":"brief");
-      if(eventId){
-        const card=document.getElementById("eventsList").querySelector('[data-event="'+eventId+'"]');
-        card?.focus({preventScroll:true});card?.scrollIntoView({block:"nearest",behavior:"instant"});
+    function nativeRegionFill(polId, color) {
+      const pol=polities[polId];
+      if(pol.scope!=="c-local")return [color,color];
+      const oldColor=getColorAndKey(pol.sourceOwner,RIFT_YEAR).color;
+      const id="native-local-"+polId+"-"+state.mode;
+      if(!document.getElementById(id)){
+        const [cx,cy]=pol.site;
+        const fill=el("radialGradient",{id,gradientUnits:"userSpaceOnUse",cx,cy,r:pol.displayRadius});
+        fill.append(el("stop",{offset:"0%","stop-color":pol.color}),el("stop",{offset:"52%","stop-color":pol.color}),
+          el("stop",{offset:"100%","stop-color":oldColor}));
+        mapSvg.querySelector("defs").append(fill);
       }
-      writeLink();
+      return ["url(#"+id+")",oldColor];
     }
-    function searchOld(q){
-      const clean=x=>String(x).normalize("NFKC").toLowerCase().replace(/臺/g,"台").trim(), term=clean(q);
-      const exact=r=>clean(r.id)===term||clean(r.name)===term;
-      return regions.filter(r=>clean(r.id).includes(term)||clean(r.name).includes(term)).sort((a,b)=>Number(exact(b))-Number(exact(a)));
-    }
-    function paintTimeline(){
-      const slider=document.getElementById("yearSlider");
-      slider.value=state.year;slider.setAttribute("aria-valuetext",state.year+" 年");
-      const stage=state.year<=maxYear?stageAt(state.year):0;
-      for(let i=1;i<=6;i++)document.getElementById("btnJumpS"+i).classList.toggle("active",state.year!==maxYear&&stage===i);
-      document.getElementById("btnJumpRift").classList.toggle("active",state.year===maxYear);
-      document.getElementById("btnJumpPresent").classList.toggle("active",state.year===LAST_YEAR);
-      let activeKey=minYear;for(const ky of keyYearNums)if(ky<=state.year)activeKey=ky;
-      pillEls.forEach((btn,ky)=>{btn.classList.toggle("exact",ky===state.year);btn.classList.toggle("near",ky!==state.year&&ky===activeKey);});
-      const pill=pillEls.get(activeKey);
-      if(pill)stripEl.scrollLeft=pill.offsetLeft-(stripEl.clientWidth-pill.offsetWidth)/2;
-    }
-    function paintEra(post){
-      const era=post?"post":state.year===maxYear?"hinge":"pre";
-      if(paintedEra===era)return;
-      if(post&&paintedEra!=="post"&&state.selectedRegion)pendingLegacy=state.selectedRegion;
-      paintedEra=era;
-      shell.dataset.period=era;
-      document.getElementById("preMapLayers").setAttribute("display",post?"none":"inline");
-      for(const id of ["preModes","hazardControl","subBorderControl","preBrief","inspectorBody","preLegend"])document.getElementById(id).hidden=post;
-      document.getElementById("lateModes").hidden=!post;
-      document.getElementById("hazardLabel").textContent=era==="hinge"?"2440 失相末報":"失相區";
-      for(const id of ["postMapLegend","postBrief","postInspect","postLegend","postSearchToggle","yearPrecision"])document.getElementById(id).hidden=!post;
-      document.getElementById("hudTechLabel").textContent=post?"閱讀時期：":"科技節點：";
-      document.getElementById("mapLabelCaption").textContent=post?"地名":"國名";
-      document.getElementById("mapMarkerCaption").textContent=post?"區域點":"地標";
-      document.getElementById("mapOps").textContent=post?"點區域查看紀事 · 拖曳移圖":"點地區看沿革 · 拖曳移圖";
-      document.getElementById("regionSearchCaption").textContent=post?"搜尋地區、別稱，或直接點地圖":"搜尋地區、政體或代碼（或直接點地圖）";
-      const search=document.getElementById("regionSearch");
-      search.placeholder=post?"例：台灣、北海、運河、蘑丘…":"例：台灣、烏克蘭、哈薩克、匈牙利…";
-      search.value="";search.setAttribute("aria-expanded","false");document.getElementById("searchResults").classList.add("hidden");
-      if(post){hideTooltip();hazardLegendEl.classList.add("hidden");}
-      else {zoneState="";pendingLegacy=null;atlas?.hide();}
-    }
-    function renderYear(){
-      clearCountryHover();paintTimeline();
-      const post=showingPost();
-      paintEra(post);
-      document.getElementById("postBasin").disabled=state.year<maxYear||!atlas;
-      if(!post){
-        document.getElementById("postWorld").hidden=true;
-        document.getElementById("postBasin").hidden=false;
+    function renderYear() {
+      clearCountryHover();
+      const yobj = yearMap.get(state.year);
+      const owners = yearlyStates[state.year];
+      const statuses = yobj.statuses || {};
+
+      document.getElementById("hudYear").textContent = state.year;
+      document.getElementById("hudStageBadge").textContent = state.year>RIFT_YEAR ? "推演 C" : yobj.stage === 5
+        ? (state.year <= 2312 ? "階段 5A" : state.year <= 2345 ? "階段 5B" : state.year <= 2380 ? "階段 5C" : "階段 5D")
+        : `階段 ${yobj.stage}`;
+      document.getElementById("hudEra").textContent = yobj.era;
+      document.getElementById("hudTech").textContent = yobj.tech;
+      const focusEvent=state.year>RIFT_YEAR&&state.selectedRegion?yobj.events.find(e=>e.focus?.includes(state.selectedRegion)):null;
+      document.getElementById("headlineText").textContent=focusEvent ?
+        "約 "+state.year+" 年｜"+regionMap.get(state.selectedRegion).name+"："+focusEvent.title :
+        (state.year>RIFT_YEAR&&state.selectedRegion&&yobj.events.length?"本區未列新轉折；全球："+yobj.headline:yobj.headline);
+      document.getElementById("yearSlider").value = state.year;
+
+      document.getElementById("btnJumpS1").classList.toggle("active", yobj.stage === 1);
+      document.getElementById("btnJumpS2").classList.toggle("active", yobj.stage === 2);
+      document.getElementById("btnJumpS3").classList.toggle("active", yobj.stage === 3);
+      document.getElementById("btnJumpS4").classList.toggle("active", yobj.stage === 4);
+      document.getElementById("btnJumpS5").classList.toggle("active", yobj.stage === 5);
+      document.getElementById("btnJumpS6").classList.toggle("active", yobj.stage === 6 && state.year!==RIFT_YEAR);
+      document.getElementById("btnJumpRift").classList.toggle("active",state.year===RIFT_YEAR);
+      document.getElementById("btnJumpPresent").classList.toggle("active",state.year===maxYear);
+      document.getElementById("basinDetail").disabled=state.year<RIFT_YEAR;
+      document.getElementById("btnModeBloc").textContent=state.year>RIFT_YEAR?"末報陣營":"陣營";
+      document.getElementById("btnModeCountry").textContent=state.year>RIFT_YEAR?"末報／地方":"實控區";
+      document.getElementById("zoneNote").textContent=state.year>RIFT_YEAR?
+        "淡斜線：2440 末報；亮斜紋：盆地設定／C 閱讀窗。窗外未重測，不等淨化。":
+        "斜紋為暴露範圍，不代表治理移轉。";
+
+      let activeKey = minYear;
+      for (const ky of keyYearNums) {
+        if (ky <= state.year) activeKey = ky;
       }
-      if(post){
-        if(atlas){atlas.show(state.year,state.local,pendingLegacy);if(!state.local)pendingLegacy=null;}
-        else {
-          document.getElementById("hudYear").textContent=state.year;
-          document.getElementById("hudStageBadge").textContent="裂潮之後";
-          document.getElementById("hudEra").textContent=atlasBroken?"災後資料未能載入":"讀取災後紀事…";
-          document.getElementById("hudTech").textContent="2440–3240";
-          document.getElementById("headlineText").textContent=atlasBroken?"裂潮前仍可查閱。重新整理可重試。":"災後地圖載入中…";
-        }
-        return;
-      }
-      const yobj=yearMap.get(state.year),owners=yearlyStates[state.year],statuses=yobj.statuses||{};
-      document.getElementById("hudYear").textContent=state.year;
-      document.getElementById("hudStageBadge").textContent=state.year===maxYear?"大裂潮・末報":yobj.stage===5
-        ? (state.year<=2312?"階段 5A":state.year<=2345?"階段 5B":state.year<=2380?"階段 5C":"階段 5D") : `階段 ${yobj.stage}`;
-      document.getElementById("hudEra").textContent=yobj.era;
-      document.getElementById("hudTech").textContent=yobj.tech;
-      document.getElementById("headlineText").textContent=yobj.headline;
+      pillEls.forEach((btn, ky) => {
+        btn.classList.toggle("exact", ky === state.year);
+        btn.classList.toggle("near", ky !== state.year && ky === activeKey);
+      });
+      const activePill = pillEls.get(activeKey);
+      if (activePill) stripEl.scrollLeft = activePill.offsetLeft - (stripEl.clientWidth - activePill.offsetWidth) / 2;
 
       for (const r of regions) {
         const polId = owners[r.id];
         const { key, color } = getColorAndKey(polId, state.year);
         const p = pathEls.get(r.id);
-        p.setAttribute("fill", color);
-        p.setAttribute("stroke", color);
+        const [fill,stroke]=nativeRegionFill(polId,color);
+        p.setAttribute("fill", fill);
+        p.setAttribute("stroke", stroke);
         const dim = state.highlightKey && state.highlightKey !== key;
         p.setAttribute("opacity", dim ? "0.2" : "1");
         p.classList.toggle("selected", state.selectedRegion === r.id);
+        if(state.year>=RIFT_YEAR) {
+          p.dataset.control=polId;p.dataset.certainty=statuses[r.id] || (polities[polId].scope==="c-local"?"c-local":"record");
+        } else {delete p.dataset.control;delete p.dataset.certainty;}
 
         const cv = contEls.get(r.id);
+        const footprint=yobj.contestedAreas?.[r.id];
+        if(footprint||cv.dataset.localClip){
+          cv.setAttribute("d",footprint||r.d);
+          if(footprint){
+            const clipId="historic-clip-"+r.id;
+            if(!document.getElementById(clipId)){
+              const clip=el("clipPath",{id:clipId});
+              clip.append(el("path",{d:r.d,"clip-rule":"evenodd"}));
+              mapSvg.querySelector("defs").append(clip);
+            }
+            cv.setAttribute("clip-path","url(#"+clipId+")");cv.dataset.localClip="true";
+          } else {cv.removeAttribute("clip-path");delete cv.dataset.localClip;}
+        }
         cv.setAttribute("display", statuses[r.id] === "contested" ? "inline" : "none");
       }
 
@@ -1674,6 +1559,7 @@
         // Alliance colours must never erase the boundary between independent administrations.
         const isNationalBorder = owners[b.a] !== owners[b.b];
         b.el.setAttribute("display", isNationalBorder ? "inline" : "none");
+        b.el.classList.toggle("c-local-boundary",state.year>RIFT_YEAR && (polities[owners[b.a]].scope==="c-local" || polities[owners[b.b]].scope==="c-local"));
         subBorderEls[i].el.setAttribute("display", (!isNationalBorder && state.showSubBorders) ? "inline" : "none");
       }
 
@@ -1685,7 +1571,6 @@
       renderBriefing(yobj);
       renderLegend(owners);
       if (state.selectedRegion) renderInspector(state.selectedRegion);
-      atlas?.before(state.year,state.selectedRegion);
     }
 
     function panToTheater(t, focusIds) {
@@ -1715,9 +1600,11 @@
       document.getElementById("ledgerEnergy").textContent = yobj.ledger.energy;
       document.getElementById("ledgerMinerals").textContent = yobj.ledger.minerals;
       document.getElementById("ledgerMilitary").textContent = yobj.ledger.military;
+      document.getElementById("militaryLabel").textContent=yobj.year>RIFT_YEAR?"治理與交戰：":"軍事態勢：";
 
       const totalChanges = yobj.events.reduce((s, e) => s + Object.keys(e.changes || {}).length, 0);
-      document.getElementById("changedCountBadge").textContent = yobj.year === maxYear ? "實控依最後回報" : totalChanges > 0 ? `治理變動 ${totalChanges} 區` : "無新增管區交接";
+      document.getElementById("changedCountBadge").textContent = yobj.year === RIFT_YEAR ? "實控依最後回報" : totalChanges > 0 ? `治理變動 ${totalChanges} 區` :
+        yobj.year>RIFT_YEAR ? (yobj.events.length ? `有 ${yobj.events.length} 項紀事` : "本年未另列轉折") : "無新增管區交接";
 
       const list = document.getElementById("eventsList");
       list.innerHTML = "";
@@ -1726,7 +1613,7 @@
         const box = document.createElement("div");
         box.className = "dashed-box";
         box.innerHTML = `
-          <div>本年無獨立紀事，沿用上個關鍵年的狀態。</div>
+          <div>${yobj.year>RIFT_YEAR?"本年未另列新變化；可點所選地區查看上一筆治理、運輸、環境或交戰。":"本年無獨立紀事，沿用上個關鍵年的狀態。"}</div>
           ${nextKy ? `<button id="btnInlineNextKy">跳至下個關鍵變動年（${nextKy}）→</button>` : ""}
         `;
         list.appendChild(box);
@@ -1737,6 +1624,7 @@
 
       for (const ev of yobj.events) {
         const changedIds = Object.keys(ev.changes || {});
+        const focusAreas=Array.from(new Set([...changedIds,...(ev.focus||[])]));
         const card = document.createElement("div");
         card.className = "ev-card";
         card.dataset.event = ev.id;
@@ -1748,26 +1636,65 @@
         card.innerHTML = `
           <div class="ev-head">
             <span class="ev-title">${ev.title}</span>
-            <span class="ev-theater">${ev.theater}</span>
+            <span class="ev-theater">${ev.theater}${provenance(ev)?" <span class='c-event-label'>"+provenance(ev)+"</span>":""}</span>
           </div>
           ${ev.kind || ev.blocOverrides ? `<span class="event-class">${ev.kind || "陣營變更"}${ev.kind && ev.blocOverrides ? " · 另有陣營變更" : ""}</span>` : ""}
           <p class="ev-desc">${ev.desc}</p>
-          ${changedIds.length ? `<div class="chip-row">${changedIds.slice(0, 7).map(id => `<span class="chip">${regionMap.get(id)?.name || id}</span>`).join("")}${changedIds.length > 7 ? `<span class="mono-muted">+${changedIds.length - 7} 區</span>` : ""}</div>` : ""}
+          ${focusAreas.length ? `<div class="chip-row">${focusAreas.slice(0, 7).map(id => `<span class="chip">${regionMap.get(id)?.name || id}</span>`).join("")}${focusAreas.length > 7 ? `<span class="mono-muted">+${focusAreas.length - 7} 區</span>` : ""}</div>` : ""}
         `;
         card.addEventListener("click", () => {
           stopPlay();
-          const focusIds = changedIds.length ? changedIds : regions
+          const focusIds = focusAreas.length ? focusAreas : regions
             .filter(r => ev.blocOverrides?.[yearlyStates[yobj.year][r.id]]).map(r => r.id);
-          panToTheater(ev.theater, focusIds);
-          if (focusIds.length) flashRegions(focusIds);
+          if (ev.mapPoint) {
+            const [x,y]=ev.mapPoint,w=102,h=72;
+            animateViewBox([x-w/2,y-h/2,w,h]);
+            const landmark=Array.from(markersLayer.children).find(n=>n.dataset.id?.startsWith("M-LATE-"+ev.site.toUpperCase()+"-"));
+            if(landmark){landmark.classList.remove("flash");void landmark.getBBox();landmark.classList.add("flash");}
+          } else {
+            panToTheater(ev.theater, focusIds);
+            if (focusIds.length) flashRegions(focusIds);
+          }
         });
+        if(ev.territory) {
+          const details=document.createElement("p");details.className="info-history";
+          const areas=Object.entries(ev.territory).map(([id,t])=>{
+            const a=polities[t.before],b=polities[t.after];
+            if(t.before!==t.after)return regionMap.get(id).name+"：末報／前制 "+a.short+" → "+b.short+"（C 局部；原區非全境交接）";
+            if(t.statusAfter==="contested")return regionMap.get(id).name+"：原圖僅標相關岸段交戰，未交割疆域";
+            if(t.statusBefore==="contested")return regionMap.get(id).name+"：本岸段停止標交戰，未確認其餘區域";
+            return regionMap.get(id).name+"：本事不變更實控；"+(b.scope==="c-local"?"僅已推演的局部機能":"其他實控沿末報、現況未核");
+          });
+          details.textContent="位置："+ev.place+"。 "+areas.join("；")+"。未列原區不因這一事件改治。";
+          card.append(details);
+        }
+        if(ev.following){const n=document.createElement("p");n.className="info-history";n.textContent=ev.following;card.append(n);}
+        if(ev.evidence?.length || ev.next) {
+          const links=document.createElement("div");links.className="c-source-links";
+          for (const id of ev.evidence||[]) {
+            const origin=eventLookup.get(id);if(!origin)continue;
+            const b=document.createElement("button");b.type="button";b.textContent=origin.year+(origin.e.scope==="c"?" 前項 C：":" 原紀事：")+origin.e.title;
+            b.addEventListener("click",e=>{e.stopPropagation();stopPlay();setYear(origin.year);
+              document.getElementById("eventsList").querySelector('[data-event="'+id+'"]')?.focus({preventScroll:true});});
+            links.append(b);
+          }
+          if(ev.next){
+            const b=document.createElement("button");b.type="button";b.textContent="後續約 "+ev.next.year+"："+ev.next.title;
+            b.addEventListener("click",e=>{e.stopPropagation();stopPlay();setYear(ev.next.year);
+              document.getElementById("eventsList").querySelector('[data-event="'+ev.next.id+'"]')?.focus({preventScroll:true});});
+            links.append(b);
+          }
+          card.append(links);
+        }
         list.appendChild(card);
       }
     }
 
     function selectRegion(rid) {
-      state.selectedRegion=rid;
-      switchTab("inspect");renderYear();writeLink();
+      state.selectedRegion = rid;
+      switchTab("inspect");
+      syncLink();
+      renderYear();
     }
 
     function renderInspector(rid) {
@@ -1779,8 +1706,12 @@
       const isContestedNow = (yearMap.get(state.year)?.statuses || {})[rid] === "contested";
       const hist = regionHistory[rid] || [];
       const latest = [...hist].reverse().find(h => h.year <= state.year && (h.kind === "owner" || h.year === minYear));
-      const uncertain = yearMap.get(state.year).statuses?.[rid] === "unverified" || state.year === maxYear;
-      const lostSince = uncertain ? keyYears.find(k => k.year <= state.year && k.statuses?.[rid] === "unverified")?.year ?? maxYear : null;
+      const localC=curPol.scope==="c-local", stagePost=state.year>RIFT_YEAR;
+      const uncertain = yearMap.get(state.year).statuses?.[rid] === "unverified" || state.year === RIFT_YEAR || stagePost&&!localC;
+      const lostSince = uncertain ? keyYears.find(k => k.year <= state.year && k.statuses?.[rid] === "unverified")?.year ?? RIFT_YEAR : null;
+      const pastCase=stagePost ? [...hist].reverse().find(h=>h.scope && h.year<=state.year) : null;
+      const nextCase=stagePost ? hist.find(h=>h.scope && h.year>state.year) : null;
+      const rise=stagePost&&latest?.year>RIFT_YEAR ? "C 局部治理：" : uncertain ? "最後回報：" : state.year + " 年治理方：";
       const body = document.getElementById("inspectorBody");
       body.innerHTML = `
         <div class="ledger-box">
@@ -1789,13 +1720,17 @@
             <span class="mono-muted">${r.id}</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
-            <span style="color:var(--muted);">${uncertain ? "最後回報：" : state.year + " 年治理方："}</span>
+            <span style="color:var(--muted);">${rise}</span>
             <span class="swatch" style="background:${curPol.color}"></span>
             <strong>${curPol.name}</strong>
           </div>
           ${latest?.change ? `<div class="info-history">${latest.year} · ${latest.change} · ${polities[latest.from].short} → ${curPol.short}</div>` : ""}
           ${uncertain ? `<div class="info-history">自 ${lostSince} 年起，後續實控未獲核實。底色沿用最後回報；斜紋中止不代表停戰。</div>` : ""}
-          <div style="font-size:11.5px;color:var(--muted);">${uncertain ? "最後陣營：" : "當年陣營："}${curBloc.name}${isContestedNow ? ' · <strong style="color:#fbbf24;">⚔️ 當年交戰拉鋸中</strong>' : ''}</div>
+          ${localC ? `<div class="info-history c-event-label">${curPol.localNote}</div>` : ""}
+          ${stagePost ? `<div class="c-current-list"><div><strong>${state.year} 年：</strong>${pastCase?.year===state.year?"本區有約年紀事":"本年未另列本區轉折"}</div>
+            ${pastCase ? `<div>上一節點：${provenance(pastCase)||"推演"} · 約 ${pastCase.year} 年，${pastCase.reason}</div>` : "<div>未有此地的後世實控或機能新紀事；不能用舊底色推論仍由同一政權管治。</div>"}
+            ${nextCase ? `<button type="button" class="hist-btn" data-yr="${nextCase.year}">下一節點：約 ${nextCase.year} 年 · ${nextCase.reason}</button>` : ""}</div>` : ""}
+          <div style="font-size:11.5px;color:var(--muted);">${localC?"地方案例：":uncertain ? "最後陣營：" : "當年陣營："}${curBloc.name}${isContestedNow ? (' · <strong style="color:#fbbf24;">⚔️ '+(stagePost?"C：圖示岸段的爭端（不代表逐年交戰）":"當年交戰拉鋸中")+'</strong>') : ''}</div>
         </div>
         <div style="font-weight:700;">${minYear}–${maxYear} 沿革：治理・陣營・衝突（共 ${hist.length} 筆）</div>
         <div style="display:flex;flex-direction:column;gap:6px;">
@@ -1819,6 +1754,7 @@
                   <span style="font-family:var(--mono);font-weight:700;">${yrLabel}</span>
                   ${rightBadge}
                 </div>
+                ${provenance(h) ? `<div class="c-event-label">${provenance(h)}</div>` : ""}
                 ${h.kind === "owner" ? `<div class="delta">${h.change} · ${polities[h.from].short} → ${p.short}</div>` : ""}
                 ${h.bloc ? `<div class="delta">陣營：${blocs[h.fromBloc].name.split("（")[0]} → ${blocs[h.bloc].name.split("（")[0]}</div>` : ""}
                 <div style="font-weight:650;">${h.reason}</div>
@@ -1844,9 +1780,10 @@
       }
       const sorted = Object.entries(areaByKey).sort((a, b) => b[1] - a[1]);
       const maxA = sorted[0]?.[1] || 1;
-      document.getElementById("legendTitle").textContent = state.mode === "bloc"
-        ? `當年活躍陣營（共 ${sorted.length} 組）`
-        : `治理與實控單位（${sorted.length} 組）`;
+      const post = state.year>RIFT_YEAR;
+      document.getElementById("legendTitle").textContent = post ?
+        (state.mode==="bloc"?"舊陣營參照與地方案例（非當代疆域）":"舊實控參照與 C 局部治理") :
+        state.mode === "bloc" ? `當年活躍陣營（共 ${sorted.length} 組）` : `治理與實控單位（${sorted.length} 組）`;
       document.getElementById("btnClearFilter").classList.toggle("hidden", !state.highlightKey);
 
       const box = document.getElementById("factionStats");
@@ -1863,9 +1800,9 @@
               <span class="swatch" style="background:${meta.color}"></span>
               <span class="t">${meta.name}</span>
             </span>
-            <span class="mono-muted">${countByKey[key]} 區</span>
+            <span class="mono-muted">${countByKey[key]} ${post?"筆原地理對照":"區"}</span>
           </div>
-          <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${meta.color}"></div></div>
+          ${post?"":`<div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${meta.color}"></div></div>`}
         `;
         row.addEventListener("click", () => {
           state.highlightKey = state.highlightKey === key ? null : key;
@@ -1888,7 +1825,6 @@
     const searchInput = document.getElementById("regionSearch");
     const searchResults = document.getElementById("searchResults");
     searchInput.addEventListener("input", () => {
-      if(showingPost()){atlas?.search(searchInput.value);return;}
       const q = searchInput.value.trim().toLowerCase();
       if (!q) { searchResults.classList.add("hidden"); return; }
       const matches = regions.filter(r => r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
@@ -1918,12 +1854,21 @@
     }
     document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
 
-    function setYear(yr){
-      state.year=Math.max(minYear,Math.min(LAST_YEAR,Math.round(yr)));
-      if(state.local && state.year<maxYear)setLocal(false,false);
-      const owners=yearlyStates[state.year];
-      if(owners&&state.highlightKey&&!Object.values(owners).some(p=>getColorAndKey(p,state.year).key===state.highlightKey))state.highlightKey=null;
-      renderYear();queueLink();
+    let replaceTimer;
+    function syncLink() {
+      clearTimeout(replaceTimer);
+      replaceTimer=setTimeout(()=>{
+        const url=new URL(location.href);url.searchParams.set("year",state.year);url.searchParams.delete("era");
+        if(state.selectedRegion)url.searchParams.set("region",state.selectedRegion);else url.searchParams.delete("region");
+        if(url.href!==location.href)history.replaceState(null,"",url);
+      },180);
+    }
+    function setYear(yr) {
+      state.year = Math.max(minYear, Math.min(maxYear, Math.round(yr)));
+      syncLink();
+      const owners = yearlyStates[state.year];
+      if (state.highlightKey && !Object.values(owners).some(p => getColorAndKey(p,state.year).key === state.highlightKey)) state.highlightKey = null;
+      renderYear();
     }
     function nextKeyYear(fromYr) { return keyYearNums.find(y => y > fromYr) ?? null; }
     function prevKeyYear(fromYr) {
@@ -1934,7 +1879,7 @@
     }
 
     function startPlay() {
-      if(state.year>=LAST_YEAR)setYear(minYear);
+      if (state.year >= maxYear) state.year = minYear;
       state.playing = true;
       document.getElementById("btnPlay").textContent = "⏸ 暫停";
       renderYear();
@@ -1945,7 +1890,7 @@
           if (nxt === null) { stopPlay(); return; }
           setYear(nxt);
         } else {
-          if(state.year>=LAST_YEAR){stopPlay();return;}
+          if (state.year >= maxYear) { stopPlay(); return; }
           setYear(state.year + 1);
         }
       }, state.speed);
@@ -1967,20 +1912,22 @@
     document.getElementById("btnJumpS4").addEventListener("click", () => { stopPlay(); setYear(2170); });
     document.getElementById("btnJumpS5").addEventListener("click", () => { stopPlay(); setYear(2284); });
     document.getElementById("btnJumpS6").addEventListener("click", () => { stopPlay(); setYear(2410); });
-    document.getElementById("btnJumpRift").addEventListener("click",()=>{stopPlay();setLocal(false,false);setYear(maxYear);});
-    document.getElementById("btnJumpPresent").addEventListener("click",()=>{stopPlay();setYear(LAST_YEAR);});
-    document.getElementById("review2440").addEventListener("click",()=>{stopPlay();setLocal(false,false);setYear(maxYear);switchTab("brief");});
-    document.getElementById("postWorld").addEventListener("click",()=>setLocal(false));
-    document.getElementById("postBasin").addEventListener("click",()=>setLocal(true));
-    document.getElementById("yearSlider").addEventListener("change",writeLink);
+    document.getElementById("btnJumpRift").addEventListener("click",()=>{stopPlay();setYear(RIFT_YEAR);});
+    document.getElementById("btnJumpPresent").addEventListener("click",()=>{stopPlay();setYear(maxYear);});
+    const openLocal=async region=>{
+      stopPlay();if(state.year<RIFT_YEAR)return;
+      try{await window.openEphyraBasin(state.year,region||"");}catch(e){console.error(e);}
+    };
+    document.getElementById("basinDetail").addEventListener("click",()=>openLocal(""));
     document.getElementById("yearSlider").addEventListener("input", (e) => { stopPlay(); setYear(Number(e.target.value)); });
     document.getElementById("playStepSel").addEventListener("change", (e) => { state.playStep = e.target.value; });
     document.getElementById("speedSel").addEventListener("change", (e) => { state.speed = Number(e.target.value); if (state.playing) startPlay(); });
     document.getElementById("btnClearFilter").addEventListener("click", () => { state.highlightKey = null; renderYear(); });
 
-    document.getElementById("chkLabels").addEventListener("change", (e) => { state.showLabels=e.target.checked;if(showingPost())atlas?.paintCamera();else {renderLabels();atlas?.paintSites();} });
-    document.getElementById("chkMarkers").addEventListener("change", (e) => { state.showMarkers=e.target.checked;if(showingPost())atlas?.paintCamera();else {renderLabels();renderMarkers();atlas?.paintSites();} });
+    document.getElementById("chkLabels").addEventListener("change", (e) => { state.showLabels = e.target.checked; renderLabels(); });
+    document.getElementById("chkMarkers").addEventListener("change", (e) => { state.showMarkers = e.target.checked; renderLabels(); renderMarkers(); });
     document.getElementById("chkHazard").addEventListener("change", (e) => { state.showHazard = e.target.checked; renderYear(); });
+    document.getElementById("chkOldHazards").addEventListener("change",e=>{state.showOldHazards=e.target.checked;renderZones();});
     document.getElementById("chkSubBorders").addEventListener("change", (e) => { state.showSubBorders = e.target.checked; renderYear(); });
 
     window.addEventListener("keydown", (e) => {
@@ -1991,44 +1938,13 @@
     });
 
     window.addEventListener("resize", applyViewBox);
-    applyViewBox();renderYear();
+    applyViewBox();
+    renderYear();
     if(state.selectedRegion)switchTab("inspect");
-    try{
-      atlas=await window.createPostRiftAtlas({
-        camera:()=>state.vb, unitsPerPixel:()=>worldPerPixel(),
-        geographies:()=>regions, report:id=>finalReports.get(id), record:id=>sourceEvents.get(id),
-        archive:()=>({
-          borders:borders.filter(b=>yearlyStates[maxYear][b.a]!==yearlyStates[maxYear][b.b]),
-          exposures:hazardZones.filter(h=>activeAt(h,maxYear)), yangtze:yangtzeLine,
-          fills:regions.map(r=>[r.d,polities[yearlyStates[maxYear][r.id]].color])
-        }),
-        selectClosingSite:(rid,frame)=>{selectRegion(rid);if(frame)animateViewBox(frame);},
-        atlasYear:()=>state.year,readYear:y=>{stopPlay();setYear(y);}, openZoneRecord,
-        regionRecord:legacySource, regionCapacity:id=>closingCapacity[id], searchOld, openRecord,
-        rememberLegacy:id=>{state.selectedRegion=id;},
-        flags:()=>({labels:state.showLabels,markers:state.showMarkers}),
-        isActive:showingPost, didDrag:()=>suppressClick, switchTab,
-        setLocal, zoomTo:animateViewBox, resetView:()=>animateViewBox(resetFrame()),writeLink,stopPlay
-      });
-      addDerivedKeys(atlas.keys);
-      if(initPost && state.year===initYear){
-        const selected=atlas.probe(params.get("region"));
-        const local=selected ? selected.scope==="basin" : params.get("view")==="basin";
-        if(local)setLocal(true,false);
-        atlas.restore(selected);
-        if(selected){
-          if(!showingPost() && !local)state.selectedRegion=selected.rid||atlas.referenceFor(selected.id);
-          else if(selected.rid)state.selectedRegion=selected.rid;
-          if(state.selectedRegion||showingPost())switchTab("inspect");
-        }
-        if(params.has("region")&&!selected&&showingPost())atlas.noteUnknownLink();
-        renderYear();
-        if(initYear===maxYear&&urlEra==="post"&&!local)writeLink();
-      } else renderYear();
-    } catch(err) {
-      atlasBroken=true;console.error("Could not read post-Rift atlas",err);
-      if(showingPost())renderYear();
-    }
+    if(openBasinOnLoad) {
+      if(document.readyState==="complete")openLocal(queryRegion);
+      else window.addEventListener("load",()=>openLocal(queryRegion),{once:true});
+    } else if(params.get("era")==="post")syncLink();
   }
 
   boot();
