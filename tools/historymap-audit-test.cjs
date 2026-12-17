@@ -174,7 +174,7 @@ console.log("PASS original 1943–2440 data + site identity and C windows");
       const basinSlider=p.locator('#basinDialog input[aria-label="盆地年份"]');
       for(const y of [2899,2900,2899]){
         await basinSlider.evaluate((el,y)=>{el.value=y;el.dispatchEvent(new Event("input"));},y);
-        const note=p.locator('#basinDialog p').filter({hasText:/村社.*監測.*照護/});
+        const note=p.locator('#basinDialog p').filter({hasText:/局部髒風與小裂隙促成監測、照護合作/});
         assert.equal(await note.count(),y>=2900?1:0,"2900 local history must not appear before its source");
       }
       await p.locator("#basinDialog button").first().focus();await p.keyboard.press("Space");
