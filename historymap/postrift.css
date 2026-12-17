@@ -121,3 +121,41 @@
   .post-segment{grid-column:2;grid-row:1;justify-self:end}
   .post-search{grid-column:2;grid-row:2;align-self:end;min-width:0}
 }
+
+/* One historical atlas: the original camera and controls are never replaced. */
+#historyPre [hidden]{display:none!important}
+#historyPre{--p-muted:#a8becd;--p-mint:#a7ebdf;--p-gold:#f3ce92}
+#historyPre .top-controls{flex-wrap:wrap}
+#historyPre .tl-ticks{display:block;height:1.6em;position:relative;margin:1px 0 5px}
+#historyPre .tl-ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#historyPre .tl-ticks span:first-child{transform:none}
+#historyPre .tl-ticks span:last-child{transform:translateX(-100%)}
+#historyPre .tl-ticks .rift-tick{font-weight:700;color:#f0cd9b}
+.era-tab-content{display:flex;flex-direction:column;gap:9px}
+.era-tab-content .post-detail-top h2{font-size:1.18rem;margin:0}
+.atlas-search-label{display:block;margin-bottom:4px;color:var(--muted)}
+.atlas-search-row{display:flex;gap:6px}
+.atlas-search-row input{flex:1;min-width:0}
+.atlas-search-row button{flex:none}
+#historyPre .post-map-legend{border-top:1px solid #344a5b;background:#132233}
+#historyPre .post-caveat{margin:3px 0 0}
+#historyPre .post-geographic-target{cursor:pointer}
+#historyPre .post-geographic-target:hover{fill:#bcedff;fill-opacity:.12}
+#historyPre .post-event{display:flex;flex-flow:column;gap:3px;text-align:left;white-space:normal}
+#historyPre .post-event small{color:#b9d1dc}
+#historyPre .post-event-summary{font-size:.78rem;color:#b9d1dc;line-height:1.45}
+#historyPre .post-rail-title{font-size:.95rem;margin:4px 0 0}
+#historyPre .post-source-link{color:#b8e0ec;background:#172a3b;border:1px solid #365369;white-space:normal;text-align:left;margin:5px 5px 0 0;padding:4px 7px;font-size:.78rem}
+#historyPre .post-record-summary{margin-top:6px}
+#historyPre .post-origin-links{display:flex;flex-wrap:wrap}
+#historyPre .post-key{color:#eacc99}
+#historyPre .post-key.exact{color:#132433}
+#historyPre .post-route-card{white-space:normal}
+#historyPre .post-route-card[aria-pressed=true]{background:#9be2d7;color:#10232d}
+#historyPre #postMapNote{line-height:1.45}
+#historyPre .post-color-key{display:inline-flex;gap:4px 10px;flex-wrap:wrap;margin-left:8px}
+#historyPre .post-color-key span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+#historyPre .post-color-key i{height:8px;width:8px;border-radius:50%}
+@media(max-width:570px){
+  #historyPre .tl-ticks span:nth-child(2),#historyPre .tl-ticks span:nth-child(4),#historyPre .tl-ticks span:nth-child(5){display:none}
+}

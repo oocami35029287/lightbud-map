@@ -1,25 +1,23 @@
-
-(() => {
+/* Geographic and period layers for the original historical world atlas. */
+window.createPostRiftAtlas=async function createPostRiftAtlas(host){
   "use strict";
-  const MIN = 2440, MAX = 3240;
-  const NS = "http://www.w3.org/2000/svg";
-  const $ = id => document.getElementById(id);
-  const href2440 = "?year=2440";
-  const svg = $("postSvg");
-  const worldRoot = $("postWorldMap");
-  const basinRoot = $("postLocalMap");
-  const symbols = $("postMarkers");
-  const results = $("postResults");
-  const input = $("postSearchInput");
-  const searchToggle = $("postSearchToggle");
-  const slider = $("postYearSlider");
-  const cardRoot = $("postCards");
-  const status = $("postStatus");
-  const query = new URLSearchParams(location.search);
-  let db, state, all;
-  let basinRoutes, earlyWater, formingWater, lateWater, lateLabels, earlyLabels, formingLabels, youngForest, lateForest;
-  let frameRequest, rememberedPeriod = "", finger = null;
-
+  const MIN=2440, NS="http://www.w3.org/2000/svg", $=id=>document.getElementById(id);
+  const svg=$("mapSvg"), worldRoot=$("postWorldMap"), basinRoot=$("postLocalMap"), symbols=$("postMarkers");
+  const input=$("regionSearch"),results=$("searchResults"),searchToggle=$("postSearchToggle");
+  const cardRoot=$("postCards"),brief=$("postBrief");
+  const [db,land]=await Promise.all([json("./postrift.json?v=2"),json("./postrift-land.json?v=1")]);
+  if(db.version!==1||!db.world?.length||!db.basin?.length||!db.closingGeography||!land.shape)throw Error("Data format");
+  const all=[...db.world,...db.basin],byId=new Map(all.map(r=>[r.id,r]));
+  const worldOf=Object.fromEntries(Object.entries(db.closingGeography).map(([rid,slug])=>[rid,byId.get(slug)]));
+  const state={year:MIN,scope:"world",worldSelected:null,basinSelected:null,legacyId:null,route:null,unknown:false};
+  const selected=()=>state.scope==="world"?state.worldSelected:state.basinSelected;
+  const eraTracks=["首代縮網","地方重組","復通與再撤","區域秩序"];
+  const trackAt=y=>y<2640?0:y<2840?1:y<3040?2:3;
+  const trackStatus=r=>Number(r.continuity?.states?.[trackAt(state.year)]||0);
+  const markerColors=["#efbe83","#f1d89e","#bee0cf","#a9ddda"];
+  const statusText=["縮網／撤住","地方續用","局部復通","區域秩序"];
+  let basinRoutes,earlyWater,formingWater,lateWater,lateLabels,earlyLabels,formingLabels,youngForest,lateForest;
+  let archivePath,detailKey="",briefKey="";
   function el(tag, attrs, target, label) {
     const node = document.createElementNS(NS, tag);
     for (const [key,value] of Object.entries(attrs || {})) node.setAttribute(key,String(value));
@@ -50,176 +48,166 @@
     const matches = lookup(term);
     return matches.length===1 ? matches[0] : null;
   }
-  function yearAt(raw) { return /^[0-9]{4}$/.test(raw || "") ? Math.min(MAX,Math.max(MIN,Number(raw))) : MAX; }
   function phaseFor(scope, year) {
     const list = db.periods[scope];
     let i = list.length - 1;
     while (i>0 && list[i].year>year) i--;
     return { entry:list[i], i };
   }
-  function scopeRows() { return db[state.scope]; }
-  function sectionPath() { return db.views[state.scope]; }
-  function syncLink() {
-    const url = new URL(location.href);
-    url.searchParams.set("era","post");
-    url.searchParams.set("year",state.year);
-    url.searchParams.set("view",state.scope);
-    if (state.selected) url.searchParams.set("region",state.selected.id);
-    else url.searchParams.delete("region");
-    if (url.href !== location.href) history.replaceState(null,"",url);
-  }
-  let linkTimer;
-  function queueLink() {
-    clearTimeout(linkTimer);
-    linkTimer = setTimeout(syncLink,330);
-  }
-  function resetCamera() { state.cam = [...sectionPath()]; applyView(); }
-  function setScope(scope, { keep = false } = {}) {
-    if (scope !== state.scope && !keep) state.selected = null;
-    state.scope = scope;
-    state.route = null;
-    $("postWorld").setAttribute("aria-pressed",String(scope==="world"));
-    $("postBasin").setAttribute("aria-pressed",String(scope==="basin"));
-    $("postRouteControl").hidden = scope !== "basin";
-    $("postRoutes").hidden = scope !== "basin";
-    worldRoot.setAttribute("display",scope==="world"?"inline":"none");
-    basinRoot.setAttribute("display",scope==="basin"?"inline":"none");
-    $("postToPre").setAttribute("href",href2440+(scope==="basin"?"&view=basin":""));
-    $("postMapNote").textContent = scope === "world"
-      ? "圓點是分區入口；底圖沒有政治邊界或洲際航路。"
-      : "盆地、岸線與路徑都是時期示意，點線不是實測的失相帶或外部通路。";
-    input.placeholder = scope === "world" ? "查台灣、北海、蘑丘…" : "查沼原、高地、棧風埠…";
-    rememberedPeriod = "";
-    renderJumps();
-    resetCamera();
-    showYear();
-  }
-  function choose(r, {move=false,scroll=false} = {}) {
-    if (!r) return;
-    const scope = db.basin.includes(r) ? "basin" : "world";
-    state.selected = r;
-    if (state.scope !== scope) setScope(scope,{keep:true});
-    if (move) focusRegion(r);
-    else renderSymbols();
-    renderDetail();
-    hideResults();
-    input.value = "";
-    syncLink();
-    if (scroll && matchMedia("(max-width: 900px)").matches) {
+
+  function scopeRows(){return db[state.scope];}
+  function choose(r,{move=false,scroll=false,rid=null}={}){
+    if(!r)return;
+    host.stopPlay();
+    const local=db.basin.includes(r);
+    if(local)state.basinSelected=r;
+    else {state.worldSelected=r;state.legacyId=rid;host.rememberLegacy(rid||r.continuity.nodes[0]);}
+    state.unknown=false;
+    if((state.scope==="basin")!==local)host.setLocal(local,false);
+    if(move)focusRegion(r,rid);
+    host.switchTab("inspect");drawDetails(true);drawBrief(true);paintCamera();
+    hideResults();input.value="";host.writeLink();
+    if(scroll&&matchMedia("(max-width: 900px)").matches){
       $("postDetailTitle").focus({preventScroll:true});
-      $("postDetail").scrollIntoView({block:"start",behavior:"instant"});
+      $("tab-inspect").scrollIntoView({block:"start",behavior:"instant"});
     }
   }
-  function focusRegion(r) {
-    if (!r) return;
-    const [x,y] = r.at;
-    const span = state.scope==="basin"?248:350;
-    state.cam = bound([x-span/2,y-span*.35,span,span*.7]);
-    applyView();
+  function focusRegion(r,rid=null){
+    if(!r)return;
+    const old=rid&&host.report(rid);
+    const [x,y]=old?[old.region.cx,old.region.cy]:r.at;
+    const span=state.scope==="basin"?250:310;
+    host.zoomTo([x-span/2,y-span*.35,span,span*.7]);
   }
-  function renderJumps() {
-    const root = $("postJumps");
-    root.replaceChildren();
-    for (const y of db.jumpYears[state.scope]) {
-      const b = item("button",String(y));
-      b.type = "button";
-      b.dataset.year = y;
-      b.setAttribute("aria-label","閱讀約 "+y+" 年");
-      b.addEventListener("click",()=>setYear(y,true));
-      root.append(b);
-    }
+  const earlyLabel={mushamble:"蘑丘位置・未形成",aetherborne:"北方高地",ruins:"西緣古都",deepfen:"中東低地"};
+  function captionFor(r){return state.scope==="basin"&&state.year<2640?earlyLabel[r.id]||r.short:r.short;}
+  function noteCard(badge,title,body,color){
+    const c=item("article",null,"post-data-card"),f=item("span",badge,"post-badge");
+    f.dataset.kind=color;c.append(f,item("h3",title),item("p",body));return c;
   }
-  function setYear(y, flush=false) {
-    state.year = Math.min(MAX,Math.max(MIN,Number(y) || MIN));
-    if (state.route && !db.routes.some(r=>r.id===state.route && state.year>=r.from)) state.route = null;
-    showYear();
-    flush ? syncLink() : queueLink();
+  function source(card,ref,rid){
+    const b=item("button",ref.year+"："+ref.event.title,"post-source-link");b.type="button";
+    b.dataset.record=ref.event.id;b.addEventListener("click",()=>host.openRecord(ref.year,rid,ref.event.id));card.append(b);
   }
-  function jump(dir) {
-    const jumps = db.jumpYears[state.scope];
-    const value = dir>0 ? jumps.find(y=>y>state.year) : [...jumps].reverse().find(y=>y<state.year);
-    if (value!==undefined) setYear(value,true);
+  function readReport(rid){
+    const info=host.report(rid);
+    const kind=info.transfer?.change;
+    const who=info.owner+(kind&&/佔|管|爭/.test(kind)?"（"+kind+"）":"");
+    const published=info.unverified?
+      "自 "+info.unverified+" 年起失去覆核；沿用末次可讀的治理／實控，不等於當時仍有效或獲承認。":
+      "2440 年末圖未單列失聯；不能因此推定政權於裂潮後存續。";
+    const c=noteCard("舊圖末報",info.region.name+"｜"+who,published,"record");
+    const capacity=host.regionCapacity(rid);
+    if(capacity)c.append(item("p",capacity,"post-record-summary"));
+    c.dataset.legacyReport=rid;
+    const exact=host.regionRecord(rid);
+    if(exact){c.append(item("p","舊圖相關紀事","post-record-summary"));source(c,exact,rid);}
+    const b=item("button","在原世界圖看此區 2440 年末報","post-source-link");b.type="button";
+    b.addEventListener("click",()=>host.openRecord(2440,rid));c.append(b);
+    return c;
   }
-  function showYear() {
-    const {entry,i} = phaseFor(state.scope,state.year);
-    $("postYear").textContent = String(state.year);
-    $("postPhase").textContent = entry.label;
-    $("postEraFlag").textContent = entry.flag;
-    $("postEraFlag").dataset.kind = state.scope==="world"?(state.year===MIN?"record":"c"):"anchor";
-    slider.value = state.year;
-    slider.setAttribute("aria-valuetext",String(state.year)+" 年，"+entry.window);
-    $("postPrev").disabled = state.year===MIN;
-    $("postNext").disabled = state.year===MAX;
-    const options = [...$("postJumps").children];
-    const opt = options.filter(b=>Number(b.dataset.year)<=state.year).at(-1);
-    for (const b of options) b.setAttribute("aria-current",String(b===opt));
-    const key = state.scope+":"+i;
-    if (rememberedPeriod!==key) {
-      rememberedPeriod = key;
-      renderSymbols();
-    }
-    updateBasin();
-    renderDetail();
-  }
-  const earlyLabel = {mushamble:"蘑丘位置・未形成",aetherborne:"北方高地",ruins:"西緣古都",deepfen:"中東低地"};
-  function captionFor(r) {
-    return state.scope==="basin" && state.year<2640 ? earlyLabel[r.id] || r.short : r.short;
-  }
-  function noteCard(badge,title,body,color) {
-    const card = item("article",null,"post-data-card");
-    const flag = item("span",badge,"post-badge");
-    flag.dataset.kind = color;
-    card.append(flag,item("h3",title),item("p",body));
-    return card;
-  }
-  function renderDetail() {
-    const region=state.selected;
-    const local=state.scope==="basin";
-    const {entry,i}=phaseFor(state.scope,state.year);
-    const isBoundary = state.year===MIN;
-    $("postDetailKicker").textContent = region?(local?"艾菲拉盆內":"作者視角 · 地區索引"):(local?"艾菲拉盆內":"世界 · 區域概況");
-    $("postDetailTitle").textContent = region ?
-      (local && state.year<2640 ? captionFor(region) : region.name) : entry.label;
-    $("postClear").hidden = !region;
-    $("postFocus").hidden = !region;
-    const window = entry.window;
+  function drawDetails(force=false){
+    const region=selected(),local=state.scope==="basin", old=state.legacyId&&!local?host.report(state.legacyId):null;
+    const {entry,i}=phaseFor(state.scope,state.year),boundary=state.year===MIN,track=trackAt(state.year);
+    const signature=[state.scope,entry.year,track,region?.id,state.legacyId,state.unknown].join(":");
+    if(!force&&signature===detailKey)return;detailKey=signature;
+    $("postDetailKicker").textContent=local?"艾菲拉盆內":region?(old?"所選舊區末報 · 上位區域推演":"區域末報 · 災後推演"):"世界 · 區域沿革";
+    $("postDetailTitle").textContent=region?(old?.region.name||(local?captionFor(region):region.name)):entry.label;
+    $("postClear").hidden=!region;$("postFocus").hidden=!region;
+    $("postFocus").textContent=local?"在盆地細圖定位":"在原世界圖上定位";
     cardRoot.replaceChildren();
-    if (!region) {
-      cardRoot.append(noteCard(entry.flag, window, entry.lead, local?"anchor":isBoundary?"record":"c"));
-      if (!local && !isBoundary) {
-        cardRoot.append(noteCard("閱讀方式","不是所選年代的國界圖","點有編號的查詢點查看 16 個區域，或用上方搜尋跳到盆內各地。標點不代表聚落精確位置、政權疆界或往返艾菲拉的航路。","c"));
+    if(state.unknown)cardRoot.append(noteCard("連結提示","未識別的地區","請從清單、查詢或原圖選一個區域。","record"));
+    if(!region){
+      cardRoot.append(noteCard(entry.flag,entry.window,entry.lead,local?"anchor":boundary?"record":"c"));
+      if(!local)cardRoot.append(noteCard("閱讀方式","末報和後世推演分開","點原地圖即可查看該區末報；編號比較 16 區。虛線只是舊區的位置參照，不是後世疆界。","record"));
+    }else if(local){
+      if(boundary)cardRoot.append(noteCard("設定錨點",entry.window,region.record,"anchor"));
+      else cardRoot.append(noteCard("設定脈絡",entry.window,region.stages[Math.max(0,i-1)]||"","anchor"),noteCard("約 2440 年參照","裂潮當下",region.record,"record"));
+    }else{
+      if(old)cardRoot.append(readReport(state.legacyId));
+      const c=noteCard("區域末期條件",region.name,region.record,"record");
+      for(const id of region.continuity.refs){const ref=host.record(id);if(ref)source(c,ref,null);}
+      if(!old){
+        const row=item("div",null,"post-origin-links");
+        for(const rid of region.continuity.nodes){
+          const info=host.report(rid);if(!info)continue;
+          const b=item("button",info.region.name,"post-source-link");b.type="button";
+          b.addEventListener("click",()=>choose(region,{rid,move:true}));row.append(b);
+        }
+        c.append(row);
       }
-    } else {
-      if (isBoundary) cardRoot.append(noteCard(local?"設定錨點":"末次地圖",window,region.record,local?"anchor":"record"));
-      else {
-        let at = local ? i-1 : entry.caseStage;
-        if (at<0) at=0;
-        cardRoot.append(noteCard(local?"設定脈絡":"作者視角 C",window,region.stages[at] || "",local?"anchor":"c"));
-        cardRoot.append(noteCard("約 2440 年參照",local?"裂潮當下":"末次地圖",region.record,local?"anchor":"record"));
+      cardRoot.append(c);
+      if(!boundary){
+        const adjacent=old && !region.continuity.nodes.includes(state.legacyId);
+        const event=noteCard("作者視角 C",eraTracks[track]+"｜"+region.continuity.events[track],
+          (adjacent?"以下是 "+region.name+" 的區域案例，不是此舊區的政權沿革。":"")+region.continuity.steps[track],"c");
+        event.dataset.postCase=region.id;event.dataset.phase=track;cardRoot.append(event);
       }
     }
     renderRoutes();
   }
-  function setResults(q,opened=true) {
-    results.replaceChildren();
-    const matches=lookup(q);
-    if (!matches.length) results.append(item("p","沒有符合的地區。換一個地名或別稱試試。","post-empty"));
-    for (const r of matches) {
-      const b=item("button",null);b.type="button";b.dataset.result=r.id;
-      b.append(item("span",r.name),item("small",db.basin.includes(r)?"盆內":"全球"));
-      b.addEventListener("click",()=>choose(r,{move:true,scroll:true}));
-      results.append(b);
+  function drawBrief(force=false){
+    const {entry}=phaseFor(state.scope,state.year),track=trackAt(state.year);
+    const region=selected(),local=state.scope==="basin",boundary=state.year===MIN;
+    const sig=[state.scope,entry.year,track,region?.id,state.legacyId,boundary].join(":");
+    if(!force&&sig===briefKey)return;briefKey=sig;
+    brief.replaceChildren(noteCard(entry.flag,entry.window,entry.lead,local?"anchor":boundary?"record":"c"));
+    if(local){
+      const b=item("button","查盆內四地及商道","post-source-link");b.type="button";
+      b.addEventListener("click",()=>host.switchTab("inspect"));brief.append(b);return;
     }
-    results.hidden = !opened;
-    input.setAttribute("aria-expanded",String(opened));
-    searchToggle.setAttribute("aria-expanded",String(opened));
-    return matches;
+    brief.append(item("h3",boundary?"2440 年末報｜全球 16 區":eraTracks[track]+"｜全球 16 區紀事","post-rail-title"));
+    const order=region?[region,...db.world.filter(r=>r!==region)]:db.world;
+    for(const r of order){
+      const b=item("button",null,"post-event");b.type="button";b.dataset.postEvent=r.id;
+      b.append(item("small",(db.world.indexOf(r)+1)+" · "+r.name),
+        item("strong",boundary?"查看末報":r.continuity.events[track]),
+        item("span",boundary?r.record:r.continuity.steps[track],"post-event-summary"));
+      b.addEventListener("click",()=>choose(r,{rid:r===region?state.legacyId:null,move:true}));brief.append(b);
+    }
   }
-  function hideResults() {
-    results.hidden=true;
-    input.setAttribute("aria-expanded","false");
-    searchToggle.setAttribute("aria-expanded","false");
+  function show(y,local,legacy){
+    const oldScope=state.scope;
+    state.year=y;state.scope=local?"basin":"world";
+    if(oldScope!==state.scope){state.route=null;hideResults();}
+    if(legacy&&!local&&worldOf[legacy]){state.legacyId=legacy;state.worldSelected=worldOf[legacy];}
+    if(state.route&&!db.routes.some(r=>r.id===state.route&&y>=r.from))state.route=null;
+    worldRoot.setAttribute("display",local?"none":"inline");basinRoot.setAttribute("display",local?"inline":"none");
+    symbols.setAttribute("display","inline");
+    $("postWorld").hidden=!local;$("postBasin").hidden=local;
+    $("postRouteControl").hidden=!local;$("postRoutes").hidden=!local;
+    const {entry}=phaseFor(state.scope,y);
+    $("hudYear").textContent=y;$("hudStageBadge").textContent=entry.flag;$("hudEra").textContent=entry.label;
+    $("hudTech").textContent=entry.window;$("headlineText").textContent=entry.lead;
+    $("postMapNote").textContent=local?"盆地岸線與路徑是時期示意；外緣點線不是外部通路。":
+      "編號標示各區案例，可點原地理區查末報；虛線是舊區位置，不是後世國界。";
+    if(!local&&y>MIN){
+      const legend=item("span",null,"post-color-key");
+      for(let i=0;i<4;i++){
+        const label=item("span",statusText[i]), dot=item("i");dot.style.background=markerColors[i];
+        label.prepend(dot);legend.append(label);
+      }
+      $("postMapNote").append(legend);
+    }
+    paintCamera();drawBrief();drawDetails();updateBasin();
   }
+  function hide(){
+    for(const layer of [worldRoot,basinRoot,symbols])layer.setAttribute("display","none");hideResults();
+  }
+  function setResults(q){
+    results.replaceChildren();
+    const matches=lookup(q),prior=token(q)?host.searchOld(q).filter(r=>worldOf[r.id]).slice(0,16):[];
+    if(!matches.length&&!prior.length)results.append(item("p","找不到符合的地區。","post-empty"));
+    function result(r,rid){
+      const b=item("button");b.type="button";b.dataset.result=rid||r.id;
+      b.append(item("span",rid?host.report(rid).region.name:r.name),item("small",rid?"舊圖地理區":db.basin.includes(r)?"盆內":"全球"));
+      b.addEventListener("click",()=>choose(r,{move:true,scroll:true,rid}));results.append(b);
+    }
+    for(const r of prior)result(worldOf[r.id],r.id);
+    for(const r of matches)result(r,null);
+    results.classList.remove("hidden");input.setAttribute("aria-expanded","true");searchToggle.setAttribute("aria-expanded","true");
+  }
+  function hideResults(){results.classList.add("hidden");input.setAttribute("aria-expanded","false");searchToggle.setAttribute("aria-expanded","false");}
   function renderRoutes() {
     const root=$("postRoutes");
     if (state.scope!=="basin") return;
@@ -234,23 +222,29 @@
       button.addEventListener("click",()=>{
         state.route=state.route===r.id?null:r.id;
         if (!$("postRouteToggle").checked) $("postRouteToggle").checked=true;
-        if (state.route) resetCamera();
+        if (state.route) host.resetView();
         updateBasin();
         renderRoutes();
         root.querySelector('[data-route="'+r.id+'"]')?.focus({preventScroll:true});
         if (state.route && matchMedia("(max-width: 900px)").matches) {
-          $("postMapScreen").scrollIntoView({block:"nearest",behavior:"instant"});
+          $("mapWrap").scrollIntoView({block:"nearest",behavior:"instant"});
         }
       });
       root.append(button);
     }
   }
-  function worldMap(d) {
-    const k = el("g", {"aria-hidden":"true"},worldRoot);
-    el("rect",{x:-90,y:-65,width:1580,height:850,fill:"#0d1f2f"},k);
-    el("rect",{x:0,y:0,width:1400,height:720,fill:"url(#postFieldGrid)"},k);
+
+  function worldMap(d){
     path(d.shape,{id:"postCoast",fill:"#29465a","fill-rule":"evenodd",stroke:"#7895a8",
-      "stroke-width":".65","stroke-linejoin":"round","vector-effect":"non-scaling-stroke"},k);
+      "stroke-width":".65","stroke-linejoin":"round","vector-effect":"non-scaling-stroke"},worldRoot);
+    const hits=el("g",{id:"postGeographyHits","aria-hidden":"true"},worldRoot);
+    for(const r of host.geographies()){
+      const hit=path(r.d,{fill:"transparent","fill-rule":"evenodd","data-legacy-region":r.id,class:"post-geographic-target"},hits);
+      el("title",{},hit,r.name+"（原圖地理區；點選看沿革）");
+      hit.addEventListener("click",e=>{if(host.didDrag())return;e.stopPropagation();choose(worldOf[r.id],{rid:r.id,scroll:true});});
+    }
+    archivePath=path("",{id:"postArchiveFootprint",fill:"#d8c095","fill-opacity":".10",stroke:"#e6cea4",
+      "stroke-width":"1.15","stroke-dasharray":"3 5","vector-effect":"non-scaling-stroke","pointer-events":"none"},worldRoot);
   }
   function smallPlace(target,text,x,y,color="#b7d4e1",left=false) {
     el("circle",{cx:x,cy:y,r:3.9,fill:color,stroke:"#122638","stroke-width":"1.2"},target);
@@ -295,7 +289,7 @@
     smallPlace(labels,"彼方遺構 · 僅遠觀",801,72,"#d6b8ed",true);
     earlyLabels=el("g",{},labels);
     smallPlace(earlyLabels,"伏鯨低地",509,277);
-    el("text",{x:504,y:497,fill:"#a2d9e7","font-size":"13",class:"post-site-label"},earlyLabels,"回水開始");
+    el("text",{id:"initialWaterText",x:504,y:497,fill:"#a2d9e7","font-size":"13",class:"post-site-label"},earlyLabels,"回水開始");
     formingLabels=el("g",{},labels);
     smallPlace(formingLabels,"伏鯨高點",509,277);
     el("text",{x:467,y:381,fill:"#a2d9e7","font-size":"15",class:"post-site-label"},formingLabels,"澤盆形成中");
@@ -307,6 +301,7 @@
   function updateBasin() {
     if (!earlyWater) return;
     const stage=state.year<2640 ? 0 : state.year<3040 ? 1 : 2;
+    $("initialWaterText").textContent=state.year===MIN?"回水開始":"回水／北堤求生期";
     for(const [i,groups] of [[0,[earlyWater,earlyLabels]],[1,[formingWater,formingLabels]],[2,[lateWater,lateLabels]]]) {
       for (const g of groups) g.setAttribute("display",stage===i?"inline":"none");
     }
@@ -321,28 +316,27 @@
       line.dataset.selected=String(state.route===r.id);
     }
   }
-  function scale(cam=state.cam) {
-    return Math.max(0.001,Math.min(svg.clientWidth/cam[2],svg.clientHeight/cam[3]));
-  }
   function renderSymbols() {
     const priorFocus = document.activeElement?.closest?.("[data-post-region]")?.getAttribute("data-post-region");
     symbols.replaceChildren();
-    const rows=scopeRows(), factor=1/scale(), isLocal=state.scope==="basin";
+    const factor=host.unitsPerPixel(), flags=host.flags(), isLocal=state.scope==="basin";
+    if(!flags.markers)return;
+    const rows=scopeRows();
     const longLabels=svg.clientWidth>=665;
-    const [lx,ly,ww,hh]=state.cam;
+    const [lx,ly,ww,hh]=host.camera();
     const ext=34*factor;
     rows.forEach((r,i)=>{
       const [x,y]=r.at;
       const [dx,dy]=isLocal?r.offset:[0,0];
       const px=x+dx,py=y+dy;
       if (px<lx-ext || px>lx+ww+ext || py<ly-ext || py>ly+hh+ext) return;
-      const selected=r===state.selected;
+      const isSelected=r===selected();
       const preMush=isLocal && r.id==="mushamble" && state.year<2640;
-      const fill=isLocal?(preMush?"#9eb6c5":"#9ee5d8"):state.year===MIN?"#b7cde4":"#f9cc8a";
+      const fill=isLocal?(preMush?"#9eb6c5":"#9ee5d8"):state.year===MIN?"#b7cde4":markerColors[trackStatus(r)];
       const label=captionFor(r);
-      const g=el("g",{class:"post-marker"+(selected?" is-selected":""),role:"button",tabindex:"0",
-        "aria-label":(isLocal?"":(i+1)+" ")+label,"aria-pressed":selected,"data-post-region":r.id},symbols);
-      el("title",{},g,isLocal?label:r.name+"（查詢示意點）");
+      const g=el("g",{class:"post-marker"+(isSelected?" is-selected":""),role:"button",tabindex:"0",
+        "aria-label":(isLocal?"":(i+1)+" ")+label,"aria-pressed":isSelected,"data-post-region":r.id},symbols);
+      el("title",{},g,isLocal?label:r.name+"（"+(state.year===MIN?"末報":statusText[trackStatus(r)])+"；示意點）");
       if(isLocal) {
         el("line",{x1:x,y1:y,x2:px,y2:py,stroke:fill,"stroke-width":1,"vector-effect":"non-scaling-stroke"},g);
         el("circle",{cx:x,cy:y,r:Math.max(3,2.2*factor),fill},g);
@@ -354,163 +348,76 @@
       el("circle",{cx:px,cy:py,r:radius,fill,class:"post-marker-dot"},g);
       if(!isLocal) el("text",{x:px,y:py+.55*factor,fill:"#10202a","font-size":10.5*factor,"text-anchor":"middle",
         "dominant-baseline":"central","font-weight":"800","pointer-events":"none"},g,String(i+1));
-      if(isLocal || longLabels || selected) {
+      if(flags.labels && (isLocal || longLabels || isSelected)) {
         const left=isLocal && dx<0 || !isLocal && px>lx+ww*.8;
         const pad=(isLocal?9:12)*factor;
         const vertical=isLocal?0:(i%3===0?-6:5)*factor;
         el("text",{x:px+(left?-pad:pad),y:py+vertical,fill, "font-size":(isLocal?11.5:11)*factor,
           "text-anchor":left?"end":"start","dominant-baseline":"central",class:"post-marker-text"},g,label);
       }
-      const activate=()=>{if(!finger?.moved) choose(r,{scroll:true});};
+      const activate=()=>{if(!host.didDrag()) choose(r,{scroll:true});};
       g.addEventListener("click",activate);
       g.addEventListener("keydown", e=>{
-        if(e.key==="Enter" || e.key===" "){e.preventDefault();choose(r,{scroll:true});}
+        if(e.key==="Enter" || e.key===" "){e.preventDefault();e.stopPropagation();choose(r,{scroll:true});}
       });
     });
     if (priorFocus) symbols.querySelector('[data-post-region="'+priorFocus+'"]')?.focus({preventScroll:true});
   }
-  function bound(cam) {
-    const [bx,by,bw,bh]=sectionPath();
-    const [x,y,w,h]=cam;
-    const ratio=w/h;
-    const wid=Math.max(state.scope==="world"?110:140,Math.min(w,bw));
-    const ht=wid/ratio;
-    const margin=state.scope==="world"?30:48;
-    return [
-      Math.max(bx-margin,Math.min(bx+bw-wid+margin,x)),
-      Math.max(by-margin,Math.min(by+bh-ht+margin,y)),
-      wid,ht
-    ];
-  }
-  function applyView() {
-    svg.setAttribute("viewBox",state.cam.map(x=>x.toFixed(2)).join(" "));
-    if (state.scope==="basin") {
-      const factor=scale();
-      for (const label of basinRoot.querySelectorAll("text")) {
-        const base=Number(label.dataset.fontSize || label.getAttribute("font-size"));
-        label.dataset.fontSize=base;
-        label.setAttribute("font-size", Math.max(9.8,Math.min(14,base*factor))/factor);
+
+  function paintCamera(){
+    if(!host.isActive())return;
+    const old=state.legacyId&&state.scope==="world"?host.report(state.legacyId)?.region:null;
+    archivePath.setAttribute("d",old?.d||"");
+    if(state.scope==="basin"){
+      const px=host.unitsPerPixel();
+      for(const label of basinRoot.querySelectorAll("text")){
+        const raw=Number(label.dataset.fontSize||label.getAttribute("font-size"));label.dataset.fontSize=raw;
+        label.setAttribute("font-size",Math.max(9.8,Math.min(14,raw/px))*px);
+        label.setAttribute("visibility",host.flags().labels?"visible":"hidden");
       }
     }
     renderSymbols();
   }
-  function toWorld(cx,cy,cam=state.cam) {
-    const rect=svg.getBoundingClientRect(), f=scale(cam);
-    return [cam[0]+cam[2]/2+(cx-rect.left-rect.width/2)/f,
-      cam[1]+cam[3]/2+(cy-rect.top-rect.height/2)/f];
+  function probe(term){
+    if(!term)return null;
+    const exact=Object.keys(worldOf).find(k=>token(k)===token(term));
+    const r=exact?worldOf[exact]:getRegion(term);
+    return r?{id:r.id,rid:exact||null,scope:db.basin.includes(r)?"basin":"world"}:null;
   }
-  function zoom(factor,x,y) {
-    const c=state.cam;
-    const [bx,by,bw,bh]=sectionPath();
-    if(c[2]*factor>=bw) {resetCamera();return;}
-    const [mx,my]=x===undefined?[c[0]+c[2]/2,c[1]+c[3]/2]:toWorld(x,y);
-    const w=c[2]*factor,h=c[3]*factor;
-    state.cam=bound([mx-(mx-c[0])*factor,my-(my-c[1])*factor,w,h]);
-    applyView();
+  function restore(spec){
+    if(!spec)return;const r=byId.get(spec.id);
+    if(spec.scope==="basin")state.basinSelected=r;
+    else {state.worldSelected=r;state.legacyId=spec.rid;}
   }
-  function wirePan() {
-    const pts=new Map();
-    function geom() {
-      const [a,b]=Array.from(pts.values());
-      return b?{p:[(a[0]+b[0])/2,(a[1]+b[1])/2],d:Math.hypot(a[0]-b[0],a[1]-b[1])}:{p:a,d:0};
+  searchToggle.addEventListener("click",()=>{
+    if(!host.isActive())return;
+    if(results.classList.contains("hidden"))setResults(input.value);else hideResults();
+  });
+  input.addEventListener("keydown",e=>{
+    if(!host.isActive())return;
+    if(e.key==="Escape"){e.preventDefault();hideResults();}
+    if(e.key==="ArrowDown"){e.preventDefault();setResults(input.value);results.querySelector("button")?.focus();}
+    if(e.key==="Enter"&&input.value.trim()){e.preventDefault();setResults(input.value);results.querySelector("button")?.click();}
+  });
+  results.addEventListener("keydown",e=>{
+    if(!host.isActive())return;
+    if(e.key==="Escape"){hideResults();input.focus();}
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+      const b=[...results.querySelectorAll("button")],i=b.indexOf(document.activeElement);
+      if(i>=0){e.preventDefault();(b[i+(e.key==="ArrowDown"?1:-1)]||input).focus();}
     }
-    svg.addEventListener("pointerdown",e=>{
-      if(e.pointerType==="mouse" && e.button!==0) return;
-      pts.set(e.pointerId,[e.clientX,e.clientY]);
-      if(pts.size<=2) finger={...geom(),cam:[...state.cam],moved:pts.size===2};
-      if(pts.size===2) for (const id of pts.keys()) svg.setPointerCapture(id);
-    });
-    svg.addEventListener("pointermove",e=>{
-      if(!pts.has(e.pointerId)||!finger) return;
-      pts.set(e.pointerId,[e.clientX,e.clientY]);
-      const {p,d}=geom(), [px,py]=finger.p, delta=Math.hypot(p[0]-px,p[1]-py);
-      if(!finger.moved && delta<6) return;
-      if(!finger.moved) {finger.moved=true;svg.setPointerCapture(e.pointerId);}
-      const c=finger.cam, s=scale(c);
-      if(d && finger.d) {
-        const f=Math.max(.15,Math.min(4,finger.d/d));
-        const [mx,my]=toWorld(px,py,c);
-        state.cam=bound([mx-(mx-c[0])*f-(p[0]-px)/s*f,my-(my-c[1])*f-(p[1]-py)/s*f,c[2]*f,c[3]*f]);
-      } else {
-        state.cam=bound([c[0]-(p[0]-px)/s,c[1]-(p[1]-py)/s,c[2],c[3]]);
-      }
-      cancelAnimationFrame(frameRequest);frameRequest=requestAnimationFrame(applyView);
-    });
-    function end(e) {
-      if(!pts.delete(e.pointerId)) return;
-      if(pts.size) finger={...geom(),cam:[...state.cam],moved:true};
-      else window.setTimeout(()=>{if(!pts.size) finger=null;},0);
-    }
-    window.addEventListener("pointerup",end);
-    window.addEventListener("pointercancel",end);
-    svg.addEventListener("wheel",e=>{
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      zoom(e.deltaY<0?.82:1.22,e.clientX,e.clientY);
-    },{passive:false});
-  }
-  function bindUI() {
-    $("postWorld").addEventListener("click",()=>{setScope("world");syncLink()});
-    $("postBasin").addEventListener("click",()=>{setScope("basin");syncLink()});
-    $("postClear").addEventListener("click",()=>{state.selected=null;renderSymbols();renderDetail();syncLink();$("postDetailTitle").focus()});
-    $("postFocus").addEventListener("click",()=>{focusRegion(state.selected);$("postMapScreen").scrollIntoView({block:"nearest",behavior:"instant"});});
-    $("postZoomIn").addEventListener("click",()=>zoom(.76));
-    $("postZoomOut").addEventListener("click",()=>zoom(1.32));
-    $("postReset").addEventListener("click",resetCamera);
-    $("postRouteToggle").addEventListener("change",updateBasin);
-    $("postPrev").addEventListener("click",()=>jump(-1));
-    $("postNext").addEventListener("click",()=>jump(1));
-    slider.addEventListener("input",()=>setYear(slider.value));
-    slider.addEventListener("change",()=>setYear(slider.value,true));
-    input.addEventListener("input",()=>setResults(input.value));
-    input.addEventListener("keydown",e=>{
-      if (e.key==="Escape") { e.preventDefault(); hideResults(); }
-      if (e.key==="ArrowDown") {e.preventDefault();setResults(input.value);results.querySelector("button")?.focus();}
-      if (e.key==="Enter") {
-        e.preventDefault(); const matches=lookup(input.value);
-        if (matches[0] && input.value.trim()) choose(matches[0],{move:true,scroll:true});
-      }
-    });
-    searchToggle.addEventListener("click",()=>{ if(results.hidden) setResults(input.value); else hideResults(); });
-    results.addEventListener("keydown",e=>{
-      if(e.key==="Escape"){hideResults();input.focus();}
-      if(e.key==="ArrowDown" || e.key==="ArrowUp") {
-        const buttons=[...results.querySelectorAll("button")], i=buttons.indexOf(document.activeElement);
-        if(i>=0){e.preventDefault();(buttons[i+(e.key==="ArrowDown"?1:-1)] || input).focus();}
-      }
-    });
-    document.addEventListener("pointerdown",e=>{if (!e.target.closest(".post-search")) hideResults();});
-    window.addEventListener("resize",applyView);
-    wirePan();
-  }
-  async function json(url) {
-    const res=await fetch(url);
-    if(!res.ok) throw Error("HTTP "+res.status);
-    return res.json();
-  }
-  async function init() {
-    try {
-      const [data,world] = await Promise.all([json("./postrift.json?v=1"),json("./postrift-land.json?v=1")]);
-      if(data.version!==1 || !data.world?.length || !data.basin?.length || !world.shape || !data.periods) throw Error("Data format");
-      db=data;all=[...data.world,...data.basin];
-      const selected=getRegion(query.get("region"));
-      const scope=selected?(data.basin.includes(selected)?"basin":"world"):query.get("view")==="basin"?"basin":"world";
-      state={year:yearAt(query.get("year")),scope,cam:[...db.views[scope]],selected,route:null};
-      worldMap(world);basinMap();
-      $("postWorkspace").hidden=false;
-      status.hidden=true;
-      bindUI();setScope(scope,{keep:true});
-      if (query.has("region") && !selected) {
-        status.hidden=false;
-        status.textContent="連結中的地區未識別。可用上方的地區搜尋。";
-        input.addEventListener("input",()=>{status.hidden=true;},{once:true});
-      }
-    } catch(err) {
-      console.error("Could not load post-Rift map",err);
-      status.textContent="災後資料載入失敗。";
-      const a=item("a","回到 2440 年末頁");
-      a.href=href2440;status.append(" ",a);
-    }
-  }
-  init();
-})();
+  });
+  document.addEventListener("pointerdown",e=>{if(host.isActive()&&!e.target.closest(".atlas-search-row,#searchResults"))hideResults();});
+  $("postClear").addEventListener("click",()=>{
+    if(state.scope==="world"){state.worldSelected=null;state.legacyId=null;host.rememberLegacy(null);}
+    else state.basinSelected=null;
+    drawDetails(true);drawBrief(true);paintCamera();host.writeLink();$("postDetailTitle").focus({preventScroll:true});
+  });
+  $("postFocus").addEventListener("click",()=>{focusRegion(selected(),state.scope==="world"?state.legacyId:null);$("mapWrap").scrollIntoView({block:"nearest",behavior:"instant"});});
+  $("postRouteToggle").addEventListener("change",updateBasin);
+  async function json(url){const res=await fetch(url);if(!res.ok)throw Error("HTTP "+res.status);return res.json();}
+  worldMap(land);basinMap();
+  return {show,hide,probe,restore,paintCamera,basinView:()=>db.views.basin,search:setResults,
+    selection:()=>state.scope==="basin"?state.basinSelected?.id:state.legacyId||state.worldSelected?.id,
+    noteUnknownLink:()=>{state.unknown=true;drawDetails(true);host.switchTab("inspect");}};
+};
