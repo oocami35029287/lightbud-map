@@ -125,6 +125,59 @@ body.sheet-open #toolbar,body.sheet-open #toolopts{pointer-events:none;opacity:.
 @media (min-width:768px){
   body.sheet-open #toolbar,body.sheet-open #toolopts{pointer-events:auto;opacity:1}
 }
+
+/* Compact field shift HUD. It never covers the stations on a phone. */
+#deconTop,#deconBottom,#deconAudit{display:none}
+:is(#deconTop,#deconBottom,#deconAudit) [hidden]{display:none!important}
+body.decon-mode #titlebar,body.decon-mode #toolbar,body.decon-mode #toolopts,
+body.decon-mode #hud,body.decon-mode #bottombar,body.decon-mode #objpanel,
+body.decon-mode #demobar,body.decon-mode #toast{display:none!important}
+body.decon-mode #deconTop,body.decon-mode #deconBottom{display:block}
+#deconTop,#deconBottom{width:min(620px,calc(100vw - 20px));left:50%;transform:translateX(-50%);
+  padding:10px 12px;border-color:#365455;background:rgba(12,23,29,.96);z-index:26;box-shadow:0 8px 24px #0007}
+#deconTop{top:calc(8px + env(safe-area-inset-top))}
+#deconBottom{bottom:calc(8px + env(safe-area-inset-bottom))}
+#deconTop header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+#deconTop h2{margin:0;font-size:19px;line-height:1.25;color:#d3f4e9}
+#deconTop .shift{margin-top:0;color:#88d4c1;font-size:11px;letter-spacing:.04em}
+#deconTop p,#deconBottom p{margin:4px 0;color:#c3d5d6;font-size:13px}
+#deconTop .deconGauge{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:12px;font-variant-numeric:tabular-nums}
+#deconTop .deconGauge .bar{flex:1;min-width:12px;background:#213338}
+#deconTop .plateCount{display:flex;align-items:center;gap:7px;font-size:13px;font-variant-numeric:tabular-nums}
+#deconTop .plateCount b{border:1px solid #3a5960;border-radius:10px;padding:2px 7px}
+#deconTop .plateCount .plus{color:#ffaaa0}
+#deconTop .plateCount .minus{color:#96caff}
+#deconBottom strong{color:#e1f5ee;font-size:14px}
+#deconBottom [data-level="warn"]{color:#ffd68c}
+#deconBottom [data-level="bad"]{color:#ff9d8e}
+#deconBottom [data-level="good"]{color:#a9f2ce}
+#deconBottom button,#deconTop button,#deconAudit button{min-height:36px;padding:5px 9px;font-size:13px}
+#deconBottom button:disabled{opacity:.48;cursor:not-allowed}
+#deconBottom .qactions,#deconAudit .qactions{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+#deconBottom .qtools{display:flex;gap:8px;flex-wrap:wrap;margin-top:5px}
+#deconBottom .qtools button{font-size:12px;background:#121e25;color:#bcced0;min-height:32px}
+#deconAudit.show{display:block;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(680px,calc(100vw - 20px));max-height:80vh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+  padding:12px;background:#101d25;border-color:#415b65;z-index:55}
+#deconAudit header{display:flex;justify-content:space-between;gap:8px;align-items:center}
+#deconAudit h2{margin:0;color:#d3f4e9;font-size:16px}
+#deconAudit table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+#deconAudit :is(th,td){border-bottom:1px solid #2a4048;text-align:left;padding:5px}
+#deconAudit p{margin:5px 0;color:#afc0c7;font-size:12px}
+#deconAudit #deconNumbers{white-space:pre-line;color:#def1eb;font-size:12px;font-variant-numeric:tabular-nums}
+@media(max-width:620px){
+  #deconTop,#deconBottom{padding:8px 9px;width:calc(100vw - 12px)}
+  #deconTop h2{font-size:17px}
+  #deconTop p,#deconBottom p{font-size:12px}
+  #deconBottom p{margin-bottom:3px}
+  #deconTop button,#deconBottom button,#deconAudit button{min-height:37px}
+  #deconBottom .qtools button{min-height:32px}
+}
+@media(max-height:600px){
+  #deconTop,#deconBottom{padding:6px 8px}
+  #deconTop .shift,#deconTop #deconStory{display:none}
+  #deconBottom p{margin:2px 0}
+}
 </style>
 </head>
 <body>
@@ -170,6 +223,41 @@ body.sheet-open #toolbar,body.sheet-open #toolopts{pointer-events:none;opacity:.
 <div id="formula" class="float"></div>
 <div id="settings" class="float"></div>
 <div id="toast" class="float"></div>
+
+<section id="deconTop" class="float" aria-labelledby="deconTitle">
+  <header><div><div class="shift">蘑丘練習班｜迴序關卡 [C]</div><h2 id="deconTitle">把污染骨片留在站內</h2></div><button data-decon="exit">回模擬器</button></header>
+  <p id="deconStory">搬運員在門外等。弗蕾和一隻同意協作的息孢，要先處理骨片上的暗核，再決定能不能交件。</p>
+  <div class="plateCount" aria-label="骨片上的暗核"><span>骨片污染</span><b class="plus" id="deconPlus">＋ 2</b><b class="minus" id="deconMinus">－ 1</b><span id="deconHeadOutcome"></span></div>
+  <div class="deconGauge"><span>息孢餘能</span><div class="bar" aria-hidden="true"><i id="deconReserve"></i></div><span id="deconEnergy"></span></div>
+</section>
+<section id="deconBottom" class="float" aria-label="值班操作">
+  <strong id="deconStatus" role="status"></strong><p id="deconHint"></p>
+  <div class="qactions">
+    <button data-decon="place">放息孢</button>
+    <button data-decon="cast" class="on">開始伸管</button>
+    <button data-decon="withdraw">喊停・收管</button>
+    <button data-decon="seal" class="on">請站員隔離送檢</button>
+    <button data-decon="hand">交給搬運員</button>
+    <button data-decon="retry">改線再試</button>
+    <button data-decon="reset">重開演練</button>
+  </div>
+  <div class="qtools">
+    <button data-decon="undo">退一點</button><button data-decon="off">先不施術</button>
+    <button data-decon="keys">按鍵畫路</button><button data-decon="audit">驗收讀數</button>
+  </div>
+  <div class="qactions" id="deconKeys" hidden>
+    <button data-decon="upper">加上方兩點</button><button data-decon="lower">加下方兩點</button>
+    <button data-decon="target">瞄向骨片</button><button data-decon="nearpoint">停在骨片外</button>
+  </div>
+</section>
+<section id="deconAudit" class="float" aria-labelledby="deconAuditTitle" role="region">
+  <header><h2 id="deconAuditTitle">驗收讀數｜水平剖面、自由骨片</h2><button data-decon="close-audit">關閉讀數</button></header>
+  <p>重播會換回同一初態的測試片和已登記息孢，不是回收魔素。未施術、留縫、貼面共用自由載荷與物理時窗。</p>
+  <div class="qactions" id="deconCompare"></div>
+  <p id="deconNumbers"></p>
+  <table aria-label="實測時窗終點比較"><thead><tr><th>重播</th><th>餘核</th><th>位移 x / y（mm）</th><th>末速 x / y（mm/s）</th><th>轉角與角速</th></tr></thead><tbody id="deconTable"></tbody></table>
+  <p>每步剛體更新後才核對尖端與表面，接著計算暗核。生長／維持耗散、付款熱損與相消熱各自入帳。不回填餘能。帶符號的魔素荷和暗核淨繞數分開記帳。求解器殘差如實列出；沒有量 3D 管、息孢身體或盒內封存力。</p>
+</section>
 
 <script>
 "use strict";
@@ -2229,21 +2317,414 @@ function updateLabReadout(){
   node.classList.toggle('done',l.done);
 }
 
+
+/* ================= 迴序關卡：真貼面、留核、撤離 ================= */
+const DECON_KEY='quest_decon';
+const DECON={pad:[29.6,51.2], sample:[62.4,51.2], gapAim:[62.4,58.65],
+  upper:[[36.4,63.5],[53.8,63.5]], lower:[[36.4,39],[53.8,39]],
+  energy:7.25, poorEnergy:0.035, charge:8, end:8, radius:7.5};
+const DECON_TESTS={off:'不施術',near:'留縫',touch:'真貼面',block:'鉛擋片枯斷',cut:'滑落石輪斬斷',poor:'餘能不足',single:'起始只有落單'};
+const DECON_REASONS={off:'未施術',near:'管尖沒有貼面',field:'碰鉛擋片，無場枯斷',cut:'高速石輪掃過管身，物理斬斷',
+  embedded:'起點落在物件內',wrong:'管尖碰到別件，未碰骨片',poor:'餘能不足，未執行下一步',pair:'貼面後相消一對',single:'貼到了，但沒有反號可配',
+  withdraw:'已依撤供手勢收管',timeout:'時間內沒有完成配對'};
+let deconRun=null, nextDeconTest=null, nextDeconBudget=null, savedDeconParams=null, deconPointer=null, deconAuditOpen=false;
+const deconResults=new Map();
+
+function startDeconState(k){
+  if(savedDeconParams){ Object.assign(P,savedDeconParams); savedDeconParams=null; }
+  deconRun=null; deconPointer=null;
+  if(k!==DECON_KEY){ deconResults.clear(); return; }
+  const values={g:1,rho0:1,lam:LAM0,gamma:0,noise:0,airDrag:0,D0:0,cloudOn:true,kapF:0,loss:.2,sub:4,dt:.05,Fstar:14,mu0:.02,blurS:1.2,vcap:.9};
+  savedDeconParams=Object.fromEntries(Object.keys(values).map(k=>[k,P[k]]));
+  Object.assign(P,values);
+  deconRun={test:nextDeconTest,testBudget:nextDeconBudget,phase:'plan',active:false,placed:false,plan:[],frames:[],round:0,heatAt:null,
+    result:null,mark:null,contact:null,reason:null,lastTrail:[],currentTouch:false,doneDecision:null,
+    sinks:{growth:0,maintenance:0,payHeat:0}};
+  nextDeconTest=null; nextDeconBudget=null;
+}
+SCENES[DECON_KEY]={name:'關卡｜封存受污染骨片',note:'讓願意協作的息孢繞過鉛擋片，貼面解釘後決定如何處置剩餘污染。',grav:false,
+  build(){
+    const q=deconRun, S=labBackground(), [x,y]=DECON.sample;
+    const sample=makeBody({kind:'box',size:9.6,x,y,vx:.035,vy:-.018,w:.0005,density:1.9,mat:'bone'});
+    const plate=slab(45.6,51.2,6.4,15.2,11.34,'lead'); plate.tag='decon_lead'; sample.tag='decon_sample';
+    bodies=[plate,sample];
+    if(q.test==='cut'){
+      const slide=makeBody({kind:'circle',size:3.2,x:39.2,y:68.2,vx:0,vy:-2.65,density:1.5,mat:'stone'});
+      slide.tag='decon_sliding_stone'; bodies.push(slide);
+    }
+    q.fixture=sample; q.block=plate;
+    return {S,aux:emptyAux(),after(){
+      reffCPU=null; reffUnmeltCPU=null;
+      // The periodic slice has net zero winding. One negative starts in the outside
+      // witness zone, never assigned to the sample or to the available reagent.
+      if(q.test!=='single') placePair(60.2,51.6,61.4,51.6);
+      placePair(62.9,48.1,79.6,64.2);
+      const e=q.testBudget??(q.test==='poor'?DECON.poorEnergy:DECON.energy), [sx,sy]=DECON.pad;
+      q.source=addSpore({law:'hui',mode:'purify',x:sx,y:sy,tx:sx,ty:sy,r:DECON.radius,Emax:e,Qmax:DECON.charge,on:false});
+    }};
+  }
+};
+
+function deconControlPath(key){
+  if(key==='off') return [];
+  if(key==='block') return [DECON.pad,DECON.sample].map(p=>p.slice());
+  return [DECON.pad,...DECON.upper,key==='near'?DECON.gapAim:DECON.sample].map(p=>p.slice());
+}
+function startDeconTest(key,opts={}){
+  if(!Object.hasOwn(DECON_TESTS,key)) return false;
+  if(opts.budget!==undefined&&(!Number.isFinite(opts.budget)||opts.budget<0||opts.budget>DECON.energy)) return false;
+  nextDeconBudget=opts.budget??null; nextDeconTest=key; loadScene(DECON_KEY);
+  const q=deconRun;
+  q.plan=deconControlPath(key); q.placed=q.plan.length>0;
+  return beginDecon(key==='off');
+}
+function deconPathLength(path){
+  let n=0; for(let i=1;i<path.length;i++) n+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);
+  return n;
+}
+function deconPointGap(b,x,y){
+  const c=Math.cos(b.a),s=Math.sin(b.a),rx=x-b.x,ry=y-b.y;
+  return Math.max(0,sdLocal(b,c*rx+s*ry,-s*rx+c*ry));
+}
+function deconState(q){
+  const {fixture:b,source:s}=q;
+  const qBins=chargeBins(s), p=labCount(b), Q=diag?.Q??0, E=diag?.ledger??0;
+  return {t:simT, x:b.x,y:b.y,a:b.a,vx:b.vx,vy:b.vy,w:b.w,fx:b.fx,fy:b.fy,tq:b.tq,
+    plus:p.plus,minus:p.minus,allPlus:diag?.Np??0,allMinus:diag?.Nm??0,pairs:cl.ann,
+    Efield:diag?.H??0,Ecore:diag?.Ecore??0,Ebody:bodyKineticE(),EpairHeat:cl.heat,Edrag:cl.drag,
+    Esystem:E, Eowner:s.E, Epaid:s.spentE, EownerHeat:q.sinks.payHeat, Eop:q.sinks.growth+q.sinks.maintenance,
+    Egrowth:q.sinks.growth,Emaintenance:q.sinks.maintenance, EownerLossRaw:s.heat,
+    Qfield:Q,Qowner:qBins[0]-qBins[1],Qplus:qBins[0],Qminus:qBins[1],Qpaid:s.spentQ,
+    waveWork:sourceAudit.work,waveQ:sourceAudit.q,worldE:cl.worldE,extE:sourceAudit.externalE,
+    EresWork:sourceAudit.cloudWork,QresWork:sourceAudit.cloudQ,
+    grow:s.grownLen,paidTouch:!!q.currentTouch,contactProof:q.currentTouch?q.touchProof:null,stopProof:q.stopProof,
+    matterIm:b.im,matterIi:b.iI};
+}
+function deconTotalEnergy(a){ return a.Esystem+a.Eowner+a.Egrowth+a.Emaintenance+a.EownerHeat; }
+function beginDecon(off=false){
+  const q=deconRun;
+  if(!q||q.active||q.phase!=='plan'||(!off&&(!q.placed||q.plan.length<2))) return false;
+  deconPointer=null; q.round++;
+  q.origin=deconState(q); q.frames=[{...q.origin,dEowner:0,dEop:0,dEownerHeat:0,dQowner:0,dQfield:0}];
+  q.lastTrail=[]; q.reason=null; q.mark=null; q.contact=null; q.firstTouch=null; q.touchProof=null; q.stopProof=null; q.currentTouch=false; q.doneDecision=null; q.heatAt=null;
+  q.endT=simT+DECON.end; q.result=null; q.off=off; q.phase='run'; q.active=true;
+  const s=q.source;
+  s.path=off?[DECON.pad.slice(),DECON.pad.slice()]:q.plan.map(p=>p.slice());
+  [s.tx,s.ty]=s.path.at(-1); s.growLen=0; s.grownLen=0; s.grownPts=[]; s.blocked=false; s.blockedAt=null;
+  s.on=!off;
+  running=true; syncButtons(); updateDeconUI();
+  return true;
+}
+function deconEndTube(q,why,point=null){
+  if(q.reason) return;
+  q.reason=why; q.mark=point?point.slice():null;
+  q.source.on=false; q.currentTouch=false;
+  q.phase='settle';
+}
+function advanceDeconTube(sp,tr0,dtf){
+  const q=deconRun, prev=sp.grownLen||0;
+  const cap=(tr0.contact||tr0.blocked)?tr0.grownLen:tr0.totalLen;
+  const want=Math.min(cap,prev+36*dtf);
+  const fullyReached=want>=cap-1e-7, hitStop=tr0.blocked&&fullyReached;
+  // Use the actual shared solver trace, not the player's planned endpoint.
+  const tr=fullyReached?tr0:traceTubePath(sp,want);
+  const otherSurface=!!(tr.contact&&tr.contact!==q.fixture);
+  if(otherSurface) tr.contact=null;
+  const oldTip=sp.grownPts.at(-1)||[sp.x,sp.y];
+  const paid=applyHuiTube(sp,tr,dtf,false,sp.mode,0.05*Math.max(0,tr.grownLen-prev),q.sinks);
+  q.currentTouch=!!(paid&&tr.contact===q.fixture&&!tr.blocked);
+  if(!paid){ deconEndTube(q,'poor',oldTip); return; }
+  sp.growLen=sp.grownLen=sp.beamReach=tr.grownLen;
+  if(hitStop&&prev>tr.grownLen+1.2) triggerWither(sp,sp.grownPts,tr.grownLen);
+  sp.grownPts=tr.pts; sp.blocked=hitStop; sp.blockReason=hitStop?tr0.blockReason:''; sp.blockedAt=hitStop?tr0.blockedAt:null;
+  q.lastTrail=tr.pts;
+  const tip=tr.pts.at(-1);
+  if(q.currentTouch){
+    q.contact=tip.slice();
+    if(q.firstTouch===null) q.firstTouch=simT;
+    const b=q.fixture, co=Math.cos(b.a),si=Math.sin(b.a),x=tip[0]-b.x,y=tip[1]-b.y;
+    q.touchProof={t:simT,point:tip.slice(),body:[b.x,b.y,b.a],surfaceError:sdLocal(b,co*x+si*y,-si*x+co*y)};
+  } else if(hitStop){
+    q.stopProof={reason:tr0.blockReason,point:tr0.blockedAt.slice(),t:simT,priorLength:prev,paidLength:tr.grownLen};
+    deconEndTube(q,tr0.blockReason==='cut'?'cut':tr0.blockReason==='embedded'?'embedded':'field',tr0.blockedAt);
+  } else if(fullyReached&&tip){
+    q.stopProof={reason:otherSurface?'other':'gap',point:tip.slice(),t:simT,gap:deconPointGap(q.fixture,...tip)};
+    deconEndTube(q,otherSurface?'wrong':'near',tip);
+  }
+}
+function deconAfterStep(){
+  const q=deconRun,a=q.origin,l=q.frames.at(-1),now=deconState(q);
+  q.frames.push({...now,
+    dEowner:now.Eowner-l.Eowner,dEop:now.Eop-l.Eop,dEgrowth:now.Egrowth-l.Egrowth,
+    dEmaintenance:now.Emaintenance-l.Emaintenance,dEownerHeat:now.EownerHeat-l.EownerHeat,
+    dQowner:now.Qowner-l.Qowner,dQfield:now.Qfield-l.Qfield,
+    dTotalE:deconTotalEnergy(now)-deconTotalEnergy(a),
+    dTotalQ:now.Qfield+now.Qowner-a.Qfield-a.Qowner});
+  if(!q.reason&&q.source.empty&&!q.off) deconEndTube(q,'poor',q.lastTrail.at(-1)||DECON.pad);
+  if(now.pairs>a.pairs&&now.plus===a.plus-1&&now.minus===a.minus-1&&!q.reason){
+    q.heatAt=simT; deconEndTube(q,'pair',q.contact);
+  }
+  if(!q.reason&&q.currentTouch&&a.plus*a.minus===0&&simT-q.firstTouch>=.45)
+    deconEndTube(q,'single',q.contact);
+  if(simT<q.endT-1e-7) return;
+  if(!q.reason) deconEndTube(q,q.off?'off':'timeout');
+  q.active=false; running=false; q.phase='report';
+  q.result={...now,reason:q.reason,mark:q.mark,contact:q.contact,origin:a,frames:q.frames.slice(),
+    dX:(now.x-a.x)*UNIT.ell*1e3,dY:(now.y-a.y)*UNIT.ell*1e3,
+    dA:(now.a-a.a)*180/Math.PI,vX:now.vx*UNIT.c*1e3,vY:now.vy*UNIT.c*1e3,wDeg:now.w/U.T0*180/Math.PI,
+    driftE:deconTotalEnergy(now)-deconTotalEnergy(a),
+    driftQ:now.Qfield+now.Qowner-a.Qfield-a.Qowner,
+    gap:q.reason==='near'&&q.stopProof?q.stopProof.gap*UNIT.ell*100:null};
+  if(q.test) deconResults.set(q.test,q.result);
+  else if(q.off&&q.round===1) deconResults.set('off',q.result);
+  syncButtons(); updateDeconUI();
+}
+function deconRetry(){
+  const q=deconRun;
+  if(!q||q.active||q.phase!=='report'||q.source.empty||q.source.E<=1e-6) return;
+  q.test=null; q.phase='plan'; q.plan=q.placed?[DECON.pad.slice()]:[]; q.lastTrail=[]; q.result=null;
+  q.reason=null; q.contact=null; q.firstTouch=null; q.mark=null; q.heatAt=null; q.doneDecision=null;
+  updateDeconUI();
+}
+function deconDecision(ok){
+  const q=deconRun;
+  if(!q||q.phase!=='report') return;
+  if(ok){
+    q.phase='sealed';
+    q.doneDecision=q.result.minus===0&&q.result.plus===1&&q.result.pairs>q.origin.pairs?'success':'safe';
+  } else {
+    // Refusing unrestricted transfer is a procedural action, not removal of
+    // particles or of physical storage. No lab environment is changed here.
+    q.doneDecision='blocked';
+  }
+  updateDeconUI();
+}
+function deconPlace(){
+  const q=deconRun;
+  if(!q||q.phase!=='plan') return;
+  q.placed=true; q.plan=[DECON.pad.slice()]; updateDeconUI();
+}
+function deconAddPoint(wx,wy,spacing=1.1){
+  const q=deconRun;
+  if(!q||q.phase!=='plan'||!q.placed||q.plan.length>=200) return;
+  const p=q.plan.at(-1), x=clamp(wx,22,83), y=clamp(wy,30,75);
+  if(Math.hypot(x-p[0],y-p[1])>=spacing) q.plan.push([x,y]);
+}
+function deconDown(e){
+  const q=deconRun;
+  if(q.phase!=='plan'||deconPointer!==null||e.button>0) return;
+  const [x,y]=screenToWorld(e.clientX,e.clientY);
+  if(x<20||x>85||y<28||y>77) return;
+  if(!q.placed){
+    if(Math.hypot(x-DECON.pad[0],y-DECON.pad[1])>5) return;
+    deconPlace();
+  } else deconAddPoint(x,y);
+  deconPointer=e.pointerId;
+  e.currentTarget?.setPointerCapture?.(e.pointerId);
+}
+function deconMove(e){
+  if(e.pointerId!==deconPointer||deconRun?.phase!=='plan') return;
+  deconAddPoint(...screenToWorld(e.clientX,e.clientY));
+}
+function deconUp(e){
+  if(e.pointerId!==deconPointer) return;
+  if(e.type!=='pointercancel') deconAddPoint(...screenToWorld(e.clientX,e.clientY),.22);
+  deconPointer=null; updateDeconUI();
+}
+
+
+function updateDeconUI(){
+  if(!deconRun||!$('deconTop')) return;
+  const q=deconRun,s=q.source,p=labCount(q.fixture), level=q.phase;
+  $('deconPlus').textContent='＋ '+p.plus; $('deconMinus').textContent='－ '+p.minus;
+  $('deconEnergy').textContent=(s.E*U.E0).toFixed(2)+' / '+(s.Emax*U.E0).toFixed(2)+' J';
+  $('deconReserve').style.width=(100*clamp(s.E/s.Emax,0,1))+'%';
+  let title, hint, style='';
+  if(level==='plan'){
+    title=q.placed?'規劃息芽管路線':'先讓協作息孢就位';
+    hint=q.placed?'在盤面點轉折點，或從起點拖畫路線。繞過鉛擋片，線畫進骨片才會碰到表面。':'點左側「安全落點」，或按「放息孢」。骨片在滑盤上，別伸手越過鉛片。';
+  } else if(level==='run'){
+    title=q.off?'只觀察，沒有施術':q.currentTouch?'管尖已貼到骨片':'息芽管沿路生長';
+    hint=q.off?'骨片自由滑動、轉動；記住未開啟時的污染數。':q.currentTouch?'已付出表層解釘的能量。看反號暗核有沒有成對消去。':'虛線是規劃；綠線才是長出的息芽管。遇鉛會在接觸處枯斷。';
+    if(q.currentTouch) style='good';
+  } else if(level==='settle'){
+    title=DECON_REASONS[q.reason]||'息孢停止供能';
+    hint=q.reason==='pair'?'一對暗核放熱；紅色落單仍留在骨片。等讀數完成再下交件指令。':'管已停止作用。骨片、殘留暗核和已釋出的熱照常保留。';
+    style=q.reason==='pair'?'good':'warn';
+  } else if(level==='report'){
+    title=DECON_REASONS[q.reason]||'讀數完成';
+    if(q.reason==='pair') hint='只剩一正，沒有反號可消。弗蕾不能交件；由你決定是否請站員隔離。';
+    else if(q.reason==='single') hint='這片從頭只有一個正核。繼續付能也沒有反號可配，應隔離而不是硬消。';
+    else if(q.reason==='poor') hint='餘能付不起下一步，未發布解釘。可先隔離，或用新一輪驗證。';
+    else if(q.reason==='near'||q.reason==='wrong') hint='沒有貼到這片骨片，未解釘。可改路線，但本輪已用的餘能不補回。';
+    else if(q.reason==='field'||q.reason==='cut') hint='紅叉是實際截斷位置，沒有隔牆生效。可改路再試，或先隔離。';
+    else hint='暗核仍在，不應當成淨化完成。可改路或通知站員先隔離。';
+    style=q.reason==='pair'?'good':'warn';
+    if(q.doneDecision==='blocked'){ title='門沒開：站員攔下交件'; hint='仍有污染，搬運員留在門外。請改下隔離指令。'; style='bad'; }
+  } else {
+    title=q.doneDecision==='success'?'完成：骨片留站、搬運員撤離':'安全撤離：污染未清，骨片留站';
+    hint='你通知站員封入厚鐵盒送檢。暗核與熱仍在；這裡只演練交接，不模擬裝盒。';
+    style='good';
+  }
+  const tags=$('deconHeadOutcome');
+  tags.textContent=level==='sealed'?'已封鎖・待送檢':q.heatAt!==null?'已放熱，相消一對':'';
+  const status=$('deconStatus');
+  if(status.textContent!==title) status.textContent=title;
+  status.dataset.level=style;
+  if($('deconHint').textContent!==hint) $('deconHint').textContent=hint;
+  const show={place:level==='plan'&&!q.placed,cast:level==='plan',undo:level==='plan'&&q.plan.length>1,
+    off:level==='plan'&&q.round===0,keys:level==='plan'&&q.placed,withdraw:level==='run'&&!q.off,
+    seal:level==='report',hand:level==='report',retry:level==='report'&&!q.source.empty&&q.reason!=='pair'&&q.reason!=='single',
+    reset:level==='report'||level==='sealed',audit:!q.active};
+  for(const [action,visible] of Object.entries(show)){
+    const node=document.querySelector('[data-decon="'+action+'"]');
+    node.hidden=!visible;
+    if(action==='cast') node.disabled=!q.placed||q.plan.length<2;
+  }
+  const keys=$('deconKeys'); keys.hidden=level!=='plan'||!q.placed||!q.keyHelp;
+  if(deconAuditOpen) renderDeconAudit();
+}
+function openDeconAudit(open){
+  deconAuditOpen=!!open;
+  $('deconAudit').classList.toggle('show',!!open);
+  if(open){ renderDeconAudit(); $('deconAudit').querySelector('[data-decon="close-audit"]').focus(); }
+}
+function renderDeconAudit(){
+  const q=deconRun;
+  if(!q||!$('deconNumbers')) return;
+  if(!$('deconCompare').children.length){
+    for(const [key,label] of Object.entries(DECON_TESTS)){
+      const b=document.createElement('button'); b.textContent=label;
+      b.onclick=()=>{ openDeconAudit(false); startDeconTest(key); }; $('deconCompare').append(b);
+    }
+  }
+  const r=q.result, f2=v=>v.toFixed(2), qu=U.E0*U.T0;
+  if(!r) $('deconNumbers').textContent='完成本輪後顯示末態。也可以直接重播一組，跑完再打開讀數。';
+  else {
+    const paired=r.EpairHeat-r.origin.EpairHeat, paid=r.Epaid-r.origin.Epaid;
+    const op=r.Eop-r.origin.Eop, loss=r.EownerHeat-r.origin.EownerHeat;
+    const baseline=deconResults.get('off'), match=q.test==='touch'||q.test==='near';
+    const compare=match&&baseline
+      ?'\n比不施術：Δ位移 '+f2(Math.hypot(r.dX-baseline.dX,r.dY-baseline.dY))+' mm；Δ末速 '+f2(Math.hypot(r.vX-baseline.vX,r.vY-baseline.vY))+
+      ' mm/s；Δ轉角 '+(r.dA-baseline.dA).toFixed(3)+'°；Δ角速 '+f2(r.wDeg-baseline.wDeg)+'°/s。'
+      :'';
+    $('deconNumbers').textContent=
+      (DECON_REASONS[r.reason]||r.reason)+'｜試窗 '+((r.t-r.origin.t)*U.T0).toFixed(3)+' s'+
+      (r.mark?'｜位置 ('+(r.mark[0]*UNIT.ell).toFixed(2)+', '+(r.mark[1]*UNIT.ell).toFixed(2)+') m':'')+
+      (r.gap!==null?'｜管尖停下時離面 '+f2(r.gap)+' cm':'')+
+      '\n骨片 '+r.plus+' 正 / '+r.minus+' 負；全域 '+r.allPlus+' 正 / '+r.allMinus+' 負（遠端補償核另計）。'+
+      '\n末態位移 x/y '+f2(r.dX)+' / '+f2(r.dY)+' mm，末速 x/y '+f2(r.vX)+' / '+f2(r.vY)+' mm/s；轉角 '+r.dA.toFixed(3)+'°，角速 '+f2(r.wDeg)+'°/s。'+
+      compare+'\n息孢支出 '+f2(paid*U.E0)+' J＝生長／維持 '+f2(op*U.E0)+' ＋付款熱損 '+f2(loss*U.E0)+'；相消熱 '+f2(paired*U.E0)+' J（原核及場能，不退給息孢）。'+
+      '\n宏觀波源 '+f2(r.waveWork*U.E0)+' J；外界補給 '+f2(r.extE*U.E0)+' J；世界功 '+f2(r.worldE*U.E0)+' J。'+
+      '\n場＋核＋剛體＋熱＋息孢的數值殘差 '+(r.driftE*U.E0).toPrecision(4)+' J；帶符號荷殘差 '+(r.driftQ*qu).toExponential(2)+' J·s。';
+  }
+  const lines=[];
+  for(const [key,label] of Object.entries(DECON_TESTS)){
+    const row=deconResults.get(key);
+    if(!row) continue;
+    lines.push('<tr><th>'+label+'</th><td>'+row.plus+' 正／'+row.minus+' 負</td><td>'+f2(row.dX)+' / '+f2(row.dY)+
+      '</td><td>'+f2(row.vX)+' / '+f2(row.vY)+'</td><td>'+row.dA.toFixed(3)+'° / '+f2(row.wDeg)+'°/s</td></tr>');
+  }
+  $('deconTable').innerHTML=lines.join('');
+}
+function deconAction(action){
+  const q=deconRun;
+  if(!q) return;
+  if(action==='exit'){ openDeconAudit(false); loadScene('sandbox'); return; }
+  if(action==='reset'){ loadScene(DECON_KEY); return; }
+  if(action==='place'){ deconPlace(); return; }
+  if(action==='cast'){ beginDecon(); return; }
+  if(action==='off'){ beginDecon(true); return; }
+  if(action==='audit'||action==='close-audit'){ openDeconAudit(action==='audit'); return; }
+  if(action==='retry'){ deconRetry(); return; }
+  if(action==='seal'||action==='hand'){ deconDecision(action==='seal'); return; }
+  if(action==='withdraw'&&q.active&&!q.reason){ deconEndTube(q,'withdraw',q.lastTrail.at(-1)); }
+  if(action==='undo'&&q.phase==='plan'&&q.plan.length>1) q.plan.pop();
+  if(action==='keys'&&q.phase==='plan'){ q.keyHelp=!q.keyHelp; updateDeconUI(); fitCamera(); return; }
+  if(action==='upper'||action==='lower') for(const pt of DECON[action]) deconAddPoint(...pt);
+  if(action==='target'||action==='nearpoint') deconAddPoint(...(action==='target'?DECON.sample:DECON.gapAim));
+  updateDeconUI();
+}
+function drawDeconOverlay(c,X,Y,dpr,drawPill){
+  const q=deconRun,b=q.fixture, [x,y]=DECON.pad;
+  const stroke=(pts,col,width,dashes=[])=>{
+    if(pts.length<2) return;
+    c.strokeStyle=col; c.lineWidth=width*dpr; c.setLineDash(dashes.map(x=>x*dpr));
+    c.beginPath(); for(const [i,p] of pts.entries()) i?c.lineTo(X(p[0]),Y(p[1])):c.moveTo(X(p[0]),Y(p[1]));
+    c.stroke(); c.setLineDash([]);
+  };
+  const dot=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(X(x),Y(y),r*dpr,0,2*Math.PI);c.fill();};
+  c.save();
+  c.lineCap='round'; c.lineJoin='round';
+  c.strokeStyle='#6bbaa9';c.lineWidth=1.5*dpr;
+  c.setLineDash([3*dpr,3*dpr]);c.beginPath();c.arc(X(x),Y(y),12*dpr,0,2*Math.PI);c.stroke();c.setLineDash([]);
+  if(q.placed){
+    dot(x,y,5.5,q.source.on?'#abf1d5':'#61b59d');
+    stroke(q.plan,'#b5bec4',1.4,[4,5]);
+    if(q.phase==='plan') for(const pt of q.plan.slice(1)) dot(...pt,3.2,'#def2ec');
+  }
+  if(q.lastTrail.length>1){
+    if(q.source.on) stroke(q.lastTrail,'#479d77aa',7);
+    stroke(q.lastTrail,q.source.on?'#9af1cc':'#5d9282',q.source.on?2.5:1.45,q.source.on?[]:[3,3]);
+    if(q.source.on) dot(...q.lastTrail.at(-1),4.6,q.currentTouch?'#ffe297':'#a5f4d6');
+  }
+  if(q.source.witherT>0&&q.source.witherPts?.length>1&&q.active){
+    c.globalAlpha=Math.max(.12,1-(simT-(q.stopProof?.t??simT))/2.8);
+    stroke(q.source.witherPts,'#ff9b83',2.2,[3,4]); c.globalAlpha=1;
+  }
+  if(q.phase!=='plan'&&q.mark){
+    if(['cut','field','embedded','poor'].includes(q.reason)){
+      const mx=X(q.mark[0]),my=Y(q.mark[1]),r=6*dpr;
+      c.strokeStyle='#ff937e'; c.lineWidth=2.6*dpr;
+      c.beginPath(); c.moveTo(mx-r,my-r); c.lineTo(mx+r,my+r); c.moveTo(mx-r,my+r); c.lineTo(mx+r,my-r); c.stroke();
+    } else if(q.reason==='near'||q.reason==='wrong') dot(...q.mark,4,'#ffc889');
+    else if(q.reason==='pair') dot(...q.mark,4.5,'#ffe39a');
+  }
+  // Signs are read from real cloud positions. A finished protocol only paints an
+  // exclusion ring; it does not move the sample, clear a particle or erase heat.
+  for(let k=0;k<cl.x.length;k++){
+    if(!pointInBody(b,cl.x[k],cl.y[k])) continue;
+    dot(cl.x[k],cl.y[k],4.4,'#3e3333');
+    dot(cl.x[k],cl.y[k],3.1,cl.q[k]>0?'#ff7c72':'#6aafff');
+  }
+  if(q.heatAt!==null&&q.active){
+    const age=simT-q.heatAt, r=8+age*2;
+    if(age<=2.2){
+      c.globalAlpha=1-age/3; c.strokeStyle='#ffe9a9';c.lineWidth=2*dpr;
+      c.beginPath();c.arc(X(b.x-1.8),Y(b.y),r*dpr,0,2*Math.PI);c.stroke(); c.globalAlpha=1;
+    }
+  }
+  if(q.phase==='sealed'){
+    c.strokeStyle='#ffce7d';c.lineWidth=2*dpr;c.setLineDash([5*dpr,3*dpr]);
+    c.beginPath();c.arc(X(b.x),Y(b.y),Math.max(22*dpr,bodyRadius(b)*cam.scale+7*dpr),0,2*Math.PI);c.stroke();c.setLineDash([]);
+  }
+  c.restore();
+  drawPill(x,y-7,q.placed?'協作息孢':'安全落點','#a6e4d2','#0e2426');
+  drawPill(75,69,'盤外監測・不計本片','#9fb7c8','#17252b');
+  drawPill(q.block.x,q.block.y-10,'鉛擋片','#aebbd0','#17232b');
+  drawPill(b.x,b.y-8,q.phase==='sealed'?'站員隔離・待送檢':'骨片・自由滑行',q.phase==='sealed'?'#ffdc99':'#d5eff0','#17252b');
+}
+
 function loadScene(k){
   currentScene=k; demoWallOn=false; quench=null; settleT=0; selected=null; selectedSpore=null; drag.body=null; drag.spore=null; drag.aimSpore=null;
   spore.on=false; mmSel=null; hui.on=false; hui.check=null;
   gravOn=SCENES[k].grav??true;
-  startLabState(k);
+  if(savedDeconParams){ Object.assign(P,savedDeconParams); savedDeconParams=null; }
+  startLabState(k); startDeconState(k);
+  document.body?.classList?.toggle('decon-mode',!!deconRun);
+  if(!deconRun){ deconAuditOpen=false; $('deconAudit')?.classList?.remove('show'); }
+  else { ptr.down=false; ptr.id=null; tool='select'; openGroup=null; }
   const sc=SCENES[k].build();
   eng.upload(sc.S,sc.aux[0],sc.aux[1]); eng.clearCloud(); clReset(); simT=0; frame=0; diag=null; lastS=null;
   matter=new Float32Array(P.N*P.N); idMap=new Int32Array(P.N*P.N); cloudV=new Float32Array(P.N*P.N*4);
   rasterize(); suReset(); arraysReset(); sporesReset(); eng.setMatter(matter,Vext,cloudV,calmDamp,shieldMap);
   if(sc.after) sc.after();
-  if(labRun) running=false;
+  if(labRun||deconRun) running=false;
   resetSourceAudit(); spore.debt=0; refillSpore(true,false); spore.spentE=spore.spentQ=spore.heat=spore.vDecay=0;
-  if(labRun){ clearTimeout(toastT); $('toast')?.classList?.remove('show'); }
+  if(labRun||deconRun){ clearTimeout(toastT); $('toast')?.classList?.remove('show'); }
   else toast(SCENES[k].name+'：'+SCENES[k].note,5000);
   undoStack=[]; redoStack=[]; syncAll();
+  if(deconRun){ frameStep(); updateDeconUI(); fitCamera(); }
 }
 /* ================= 魔素矩（繞芯環流與渦環矩，C；PRP-ALL-Q3M8） ================= */
 // 芯把魔素排到底（有效 ρ₀＝ρ₀−λρ/g ≤ 0）時，繞著它的環流在場中沒有渦核，另列為「繞芯環流」。現行 A 仍把它算作暗魔素；選項 (d)（不算暗魔素）待作者決定。
@@ -2287,7 +2768,7 @@ function placePairs(list,srcGen){
   return batch.length;
 }
 function refillSpore(force,external=true){
-  if((NO_REFILL||labRun)&&!force) return;
+  if((NO_REFILL||labRun||deconRun)&&!force) return;
   supplyOwner(spore,P.sporeE,P.sporeQ,external);
   spore.warned=false;
 }
@@ -2670,7 +3151,8 @@ function buildSettings(){
 }
 function buildSceneMenu(){
   const m=$('scenemenu'); m.innerHTML='';
-  for(const [k,sc] of Object.entries(SCENES)){
+  for(const k of [DECON_KEY,...Object.keys(SCENES).filter(k=>k!==DECON_KEY)]){
+    const sc=SCENES[k];
     const b=document.createElement('button'); b.textContent=sc.name; b.classList.toggle('on',k===currentScene);
     b.onclick=()=>{ loadScene(k); closePopovers(null); };
     m.appendChild(b);
@@ -2727,6 +3209,12 @@ function loadSceneData(data){
 function fitCamera(){
   const ov=$('overlay'), W=ov.width, H=ov.height, dpr=ov.width/innerWidth;
   const mobile=isMobile();
+  if(deconRun){
+    const top=$('deconTop').getBoundingClientRect().bottom*dpr+7*dpr, bot=$('deconBottom').getBoundingClientRect().top*dpr-7*dpr;
+    cam.scale=Math.max(1,Math.min((W-16*dpr)/65,(bot-top)/44));
+    cam.offX=W/2-51.5*cam.scale; cam.offY=H-(top+bot)/2-51.7*cam.scale;
+    return;
+  }
   const demoOn=$('demobar')&&$('demobar').classList.contains('show');
   const optsOn=$('toolopts')&&$('toolopts').classList.contains('show');
   const top=(mobile?(demoOn?92:56):(demoOn?104:68))*dpr;
@@ -2771,6 +3259,7 @@ function nearestBody(wx,wy,maxd){ let best=null,bd=maxd; for(const b of bodies){
 function nearestAnyBody(wx,wy,maxd){ let best=null,bd=maxd; for(const b of bodies){ if(b.kind==='terrain') continue; const d=Math.max(0,Math.hypot(b.x-wx,b.y-wy)-bodyRadius(b)); if(d<bd){bd=d;best=b;} } return best; }
 let gouDrawSpore=null, newAimSpore=null;
 function onDown(e){
+  if(deconRun){ deconDown(e); return; }
   if(labRun) return; // Don't let canvas edits contaminate a recorded comparison.
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.size>=2 || e.button===2 || e.button===1){ endTool(); const pts=[...pointers.values()]; gesture={pts:pts.map(p=>({...p})),scale:cam.scale,offX:cam.offX,offY:cam.offY,mouse:e.button===2||e.button===1,x:e.clientX,y:e.clientY}; return; }
@@ -2834,6 +3323,7 @@ function onDown(e){
   }
 }
 function onMove(e){
+  if(deconRun){ deconMove(e); return; }
   if(!pointers.has(e.pointerId)){ if(e.target===$('overlay')){ const [wx,wy]=screenToWorld(e.clientX,e.clientY); ptr.hx=wx; ptr.hy=wy; } return; }
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   const ov=$('overlay'), dpr=ov.width/innerWidth;
@@ -2872,6 +3362,7 @@ function onMove(e){
   }
 }
 function onUp(e){
+  if(deconRun){ deconUp(e); return; }
   pointers.delete(e.pointerId);
   if(gesture){ if(pointers.size<2&&!gesture.mouse) gesture=null; else if(gesture.mouse) gesture=null; return; }
   if(e.pointerId!==ptr.id) return;
@@ -3227,7 +3718,7 @@ function isTerrainAnchored(x,y){
   }
   return false;
 }
-function checkSeverBody(x,y,curDist,totalLen,sp){
+function checkSeverBody(x,y,curDist,totalLen,sp,geometricHit=null){
   const igSh=(sp && sp.law==='gou' && sp.mode==='barrier');
   // 1) 動態移動重金屬塊或高速剛體掃過息芽管中段 → 物理斬斷 ('cut')
   for(let i=0;i<bodies.length;i++){
@@ -3236,7 +3727,7 @@ function checkSeverBody(x,y,curDist,totalLen,sp){
     const isHeavy=coreFull(b);
     const spd=Math.hypot(b.vx||0,b.vy||0);
     if(!isHeavy && spd<=1.8) continue;
-    if(!pointInBody(b,x,y)) continue;
+    if(b!==geometricHit&&!pointInBody(b,x,y)) continue;
     if(isHeavy) return {sever:true, reason:'cut'};
     // 高速非重金屬固體撞擊管身中段亦斬斷息芽管（保留末端接觸目標不被自切）
     if(curDist>3.2 && (sp.law==='gou' || curDist<totalLen-4.2)) return {sever:true, reason:'cut'};
@@ -3318,9 +3809,15 @@ function traceTubePath(sp,maxGrow){
       const frac=s/ns, curD=acc+use*frac, t=(use/seg)*frac, px=ax+(bx-ax)*t, py=ay+(by-ay)*t;
       if(sp.law==='hui'){
         const [lx,ly]=pts[pts.length-1], touch=firstTubeContact(lx,ly,px,py);
-        if(touch&&!checkSeverBody(touch.x,touch.y,curD,totalLen,sp)){
-          pts.push([touch.x,touch.y]);
-          return {pts,rhizoidPts,blocked:false,blockReason:'',blockedAt:null,contact:touch.target,totalLen,grownLen:curD-(use/ns)*(1-touch.t)};
+        if(touch){
+          const dTouch=curD-(use/ns)*(1-touch.t), hit=checkSeverBody(touch.x,touch.y,dTouch,totalLen,sp,touch.target);
+          if(!hit){
+            pts.push([touch.x,touch.y]);
+            return {pts,rhizoidPts,blocked:false,blockReason:'',blockedAt:null,contact:touch.target,totalLen,grownLen:dTouch};
+          }
+          if(hit.reason==='cut'){
+            blocked=true; blockReason='cut'; blockedAt=[touch.x,touch.y]; acc=Math.max(0,curD-use/ns); break;
+          }
         }
       }
       const chk=checkSeverBody(px,py,curD,totalLen,sp);
@@ -3470,15 +3967,22 @@ function applyDegradeTip(owner,tr,dtf,isFinger){
   }
   owner.degradeCD=5.0; owner.degradeCount=(owner.degradeCount||0)+1;
 }
-function applyHuiTube(owner,tr,dtf,isFinger,mode){
+function applyHuiTube(owner,tr,dtf,isFinger,mode,paidGrowth=0,sinks=null){
   const tip=tr.pts.at(-1), reached=!tr.blocked&&tr.contact;
   owner.noContact=!reached;
   if(tip){ owner.rx=tip[0]; owner.ry=tip[1]; }
   if(mode==='degrade') return applyDegradeTip(owner,tr,dtf,isFinger);
   if(dtf<=0) return;
   const opCost=(0.008*(tr.grownLen||0)+(reached?0.06:0.02))*dtf;
-  if(!ownerPay(owner,opCost,0)){ owner.on=false; return; }
+  const h0=owner.heat;
+  if(!ownerPay(owner,opCost+paidGrowth,0)){ owner.on=false; return false; }
+  if(sinks){
+    // Irreversible coarse-grained life/control expenditure. These are destinations,
+    // not subtractions invented from spentE or a credit available to the field.
+    sinks.growth+=paidGrowth; sinks.maintenance+=opCost; sinks.payHeat+=owner.heat-h0;
+  }
   if(reached&&tip) purifyZones.push({x:tip[0],y:tip[1],r:owner.r||P.huiR,target:tr.contact});
+  return true;
 }
 function applyHuiBeam(owner,x0,y0,tx,ty,dtf,mode){
   const path={x:x0,y:y0,tx,ty,law:'hui',mode};
@@ -3702,6 +4206,7 @@ function sporesStep(dtf){
       // 空相平波（calm）與迴相淨化／劣化（purify／degrade）：統一走「息芽管」生長、物理斬斷與管長計費！
       if(!sp.path || sp.path.length<2) sp.path=[[sp.x,sp.y],[sp.tx,sp.ty]];
       const oldPts=sp.grownPts, oldGrown=sp.grownLen||0;
+      if(sp===deconRun?.source) continue; // closed challenge publishes its zone immediately before clUpdate
       const tr0=traceTubePath(sp,1e9);
       const prevGrow=sp.growLen||0;
       if(dtf>0){
@@ -3733,8 +4238,8 @@ function sporesStep(dtf){
 /* ================= 主迴圈 ================= */
 function frameStep(){
   // Only explicit sandboxRefill mode is allowed to simulate external replenishment.
-  if(!NO_REFILL&&!labRun&&!ptr.down&&!su.active&&!spore.on&&(spore.E<P.sporeE||spore.empty)) refillSpore();
-  const live=(running||stepOnce)&&(!labRun||labRun.start&&!labRun.done);
+  if(!NO_REFILL&&!labRun&&!deconRun&&!ptr.down&&!su.active&&!spore.on&&(spore.E<P.sporeE||spore.empty)) refillSpore();
+  const live=(running||stepOnce)&&(!labRun||labRun.start&&!labRun.done)&&(!deconRun||deconRun.active);
   if(live&&labRun) labBeforeStep();
   const funded=new Map();
   const dtf=live?P.sub*P.dt:0;
@@ -3815,6 +4320,14 @@ function frameStep(){
       }
       physicsSpan(span/2);
     });
+    if(deconRun){
+      // Split endpoint: sample translation and rotation have already advanced.
+      // Use this current surface for preflight, exact trace and cloud substeps.
+      // No rigid transform is changed again until the next simulated frame.
+      rasterize(); eng.setMatter(matter,Vext,cloudV,calmDamp,shieldMap);
+      const s=deconRun.source; deconRun.currentTouch=false;
+      if(s.on&&!s.empty) advanceDeconTube(s,traceTubePath(s,1e9),dtf);
+    }
     if(cl.x.length) lastS=eng.readS();
     if(su.target){ su.lift=su.target.m*P.grav*(su.target.y-su.y0); su.pay=spore.spentE-su.spent0; }
     clUpdate(P.sub*P.dt);
@@ -3828,14 +4341,15 @@ function frameStep(){
     diag=diagnose(lastS,lastA,lastB,lastC,lastGa); if(live) convertKnots([...funded.values()]); purifyCheck();
   }
   if(live&&labRun) labAfterStep(dtf);
+  if(live&&deconRun) deconAfterStep();
   stepOnce=false;
 }
 let lastNow=0, rateShown=1, SUBMAX=64;
 function loop(now){
   const rdt=lastNow?clamp((now-lastNow)/1000,1/240,1/15):1/60; lastNow=now;
-  if(labRun) P.sub=4; else if(!stepOnce) P.sub=clamp(Math.round(P.timeRate*rdt/(P.dt*U.T0)),1,SUBMAX);
+  if(labRun||deconRun) P.sub=4; else if(!stepOnce) P.sub=clamp(Math.round(P.timeRate*rdt/(P.dt*U.T0)),1,SUBMAX);
   rateShown=rateShown*0.9+0.1*(running?P.sub*P.dt*U.T0/rdt:0);
-  frameStep();
+  if(!deconRun||deconRun.active) frameStep();
   const flags=(showMagic?1:0)|(LAYERS.bg?2:0)|(LAYERS.active?4:0)|(LAYERS.dark?8:0)|(LAYERS.laws?16:0)|(LAYERS.scar?32:0)|(LAYERS.phase?64:0);
   eng.show({offX:cam.offX,offY:cam.offY,scale:cam.scale,L:L(),dx:P.dx,ref:P.rho0>0?P.rho0:0.3,lam:P.lam,g:P.g,rho0:P.rho0,wd:WORLD.wd,melt:P.melt,flags});
   drawOverlay(); updateHUD(now); positionObjPanel();
@@ -3893,7 +4407,7 @@ function drawOverlay(){
       const ea=dir>0?-Math.PI*1.6:-0.3, ex=X(b.x)+Math.cos(ea)*rr, ey=Y(b.y)+Math.sin(ea)*rr; c.beginPath(); c.arc(ex,ey,2.2*dpr,0,Math.PI*2); c.fillStyle=c.strokeStyle; c.fill(); }
   }
 
-  if(showMagic && diag){
+  if(showMagic && diag && !deconRun){
     if(LAYERS.dark){
       c.lineWidth=1.6*dpr;
       for(const v of diag.vort){ const [x,y,s,hole]=v; c.strokeStyle=s>0?'rgba(255,107,107,.95)':'rgba(90,169,255,.95)'; c.beginPath(); c.arc(X(x),Y(y),Math.max(3.5*dpr,(hole?2.2:0.9)*cam.scale),0,Math.PI*2); c.stroke(); }
@@ -3960,6 +4474,7 @@ function drawOverlay(){
       c.restore();
     };
     for(const sp of spores){
+      if(sp===deconRun?.source) continue;
       const col=spCol(sp), sx=X(sp.x), sy=Y(sp.y), isSel=(sp===selectedSpore), frac=sp.Emax>0?clamp(sp.E/sp.Emax,0,1):0;
       const isTube=usesTube(sp);
       c.save();
@@ -4088,7 +4603,8 @@ function drawOverlay(){
     c.fillStyle=fg||'#e8ebf0'; c.textAlign='center'; c.textBaseline='middle';
     c.fillText(txt,X(wx),Y(wy)); c.restore();
   };
-  if(labRun?.key==='lab_push'&&labRun.fixture){
+  if(deconRun){ drawDeconOverlay(c,X,Y,dpr,drawPill); }
+  else if(labRun?.key==='lab_push'&&labRun.fixture){
     const b=labRun.fixture, y=42;
     const shift=(b.x-51.2)*80;
     c.save(); c.strokeStyle='#80baaf'; c.lineWidth=2*dpr;
@@ -4157,6 +4673,7 @@ function drawOverlay(){
 }
 function updateHUD(now){
   fpsN++; if(now-fpsT>1000){ fps=fpsN*1000/(now-fpsT); fpsN=0; fpsT=now; }
+  if(deconRun){ if(deconRun.active) updateDeconUI(); return; }
   const spBarFrac=spores.length?clamp(spores.reduce((a,s)=>a+s.E,0)/Math.max(1,spores.reduce((a,s)=>a+s.Emax,0)),0,1):clamp(spore.E/P.sporeE,0,1);
   $('sporeBar').style.width=(100*spBarFrac)+'%';
   if(!diag) return;
@@ -4204,7 +4721,8 @@ function init(){
   if(isMobile()){ $('hud').classList.add('collapsed'); $('hudToggle').textContent='展開'; }
   buildToolbar(); buildMenu(); buildSceneMenu(); buildGuide(); setTool('select'); resize();
   const labKey=QS.get('lab'), trial=QS.get('trial');
-  if(labKey&&Object.hasOwn(LABS,labKey)){
+  if(QS.get('quest')==='decon') loadScene(DECON_KEY);
+  else if(labKey&&Object.hasOwn(LABS,labKey)){
     if(trial&&Object.hasOwn(LABS[labKey].tests,trial)) beginLab(labKey,trial);
     else loadScene(labKey);
   } else loadScene('sandbox');
@@ -4214,7 +4732,8 @@ function init(){
   st.addEventListener('pointerdown',onDown); addEventListener('pointermove',onMove); addEventListener('pointerup',onUp); addEventListener('pointercancel',onUp);
   st.addEventListener('pointerleave',()=>{ if(!ptr.down) ptr.hx=undefined; });
   st.addEventListener('contextmenu',e=>e.preventDefault());
-  st.addEventListener('wheel',e=>{ e.preventDefault(); zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*0.0015)); },{passive:false});
+  st.addEventListener('wheel',e=>{ e.preventDefault(); if(deconRun) return; zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*0.0015)); },{passive:false});
+  for(const b of document.querySelectorAll('[data-decon]')) b.onclick=()=>deconAction(b.dataset.decon);
   $('bPlay').onclick=()=>{
     if(labRun&&(labRun.done||!labRun.start)){ beginLab(labRun.key,labRun.variant); return; }
     running=!running; syncButtons();
@@ -4229,13 +4748,14 @@ function init(){
   $('bMenu').onclick=()=>{ const was=$('menu').classList.contains('show'); buildMenu(); closePopovers(was?null:'menu'); if(!was) $('menu').classList.add('show'); syncSheetState(); };
   $('fileIn').onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ try{ loadSceneData(JSON.parse(t)); }catch(err){ toast('讀檔失敗'); } }); closePopovers(null); e.target.value=''; };
   $('hudHd').onclick=()=>{ const h=$('hud'), opening=h.classList.contains('collapsed'); if(opening&&isMobile()) closePopovers(null); h.classList.toggle('collapsed'); $('hudToggle').textContent=h.classList.contains('collapsed')?'展開':'收合'; };
-  addEventListener('keydown',e=>{ if(e.key==='Escape'){ closePopovers(null); if(selected||selectedSpore){ selected=null; selectedSpore=null; renderObjPanel(); } fitCamera(); } else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); e.shiftKey?redo():undo(); } else if(e.key===' '&&e.target===document.body){ e.preventDefault(); running=!running; syncButtons(); } });
+  addEventListener('keydown',e=>{ if(deconRun){ if(e.key==='Escape') deconAction(deconAuditOpen?'close-audit':'withdraw'); return; } if(e.key==='Escape'){ closePopovers(null); if(selected||selectedSpore){ selected=null; selectedSpore=null; renderObjPanel(); } fitCamera(); } else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); e.shiftKey?redo():undo(); } else if(e.key===' '&&e.target===document.body){ e.preventDefault(); running=!running; syncButtons(); } });
   booted=true; requestAnimationFrame(loop);
 }
 window.APP={P,UNIT,U,spore,su,rift,setupChain,triggerChainCenter,chainStats,coreFull,L,get diag(){return diag},get lastS(){return lastS},get fps(){return fps},suDown,suRelease,ptr,cam,LAYERS,SCENES,get bodies(){return bodies},set bodies(v){bodies=v},get eng(){return eng},get simT(){return simT},
   get arrays(){return arrays},addArray,arraysReset,arrayStep,get Vext(){return Vext},NO_REFILL,FULL_CPU,sporeCharge,riftStoreTotal,sourceAudit,sourceImpulse,chargeBins,cloudTransaction,
   get spores(){return spores},addSpore,removeSpore,sporesReset,sporesStep,rayTraceMedium,traceTubePath,usesTube,isTerrainAnchored,cellBlocked,get calmDamp(){return calmDamp},get purifyZones(){return purifyZones},
   get lastA(){return lastA},brushFor,get running(){return running},set running(v){running=v},get gravOn(){return gravOn},set gravOn(v){gravOn=v},get showMagic(){return showMagic},set showMagic(v){showMagic=v},get tool(){return tool},
+  get decon(){return deconRun},startDeconTest,deconAction,get deconComparisons(){return deconResults},
   get lab(){return labRun},beginLab,loadScene,setTool,screenToWorld,makeBody,placePair,frameStep,convertKnots,cloudIn,cl,Lc,purifyStart,purifyEnd,hui,dephaseTap,get lastC(){return lastC},get lastGa(){return lastGa},get lastB(){return lastB},refillSpore,saveData:()=>({bodies:bodies.map(serializeBody)}),loadSceneData};
 init();
 </script>
