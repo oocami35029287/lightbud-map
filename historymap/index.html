@@ -502,11 +502,16 @@
     ::-webkit-scrollbar { height: 6px; width: 6px; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
   </style>
+  <link rel="stylesheet" href="./postrift.css?v=1" />
 </head>
 <body>
-  <div class="wrap">
+  <div class="wrap" id="historyPre">
     <!-- Top Header -->
     <header class="panel topbar">
+      <nav class="era-switch" aria-label="歷史時期">
+        <a href="?year=2440" aria-current="page">裂潮前 <small>1943–2440</small></a>
+        <a href="?era=post&amp;year=2440" id="preToPost">災後八百年 <small>2440–3240</small></a>
+      </nav>
       <div>
         <div class="title-row">
           <h1>光芽之夢｜艾菲拉前文明演變圖</h1>
@@ -646,6 +651,7 @@
             </div>
           </div>
           <div id="keyYearStrip"></div>
+          <a class="post-handoff" id="postHandoff" href="?era=post&amp;year=2440" hidden>從 2440 末頁接看：災後八百年 →</a>
         </div>
       </div>
 
@@ -704,6 +710,100 @@
       </aside>
     </div>
   </div>
+
+
+  <main id="historyPost" class="post-wrap" hidden>
+    <header class="post-panel post-header">
+      <nav class="era-switch" aria-label="歷史時期">
+        <a href="?year=2440" id="postToPre">裂潮前 <small>1943–2440</small></a>
+        <a href="?era=post&amp;year=2440" aria-current="page">災後八百年 <small>2440–3240</small></a>
+      </nav>
+      <div class="post-heading">
+        <div><p class="post-kicker">光芽之夢｜歷史地圖</p><h1>大裂潮之後</h1></div>
+        <p class="post-caption">拖曳年份、點地圖或搜尋地區。盆內按設定脈絡呈現；外界為作者視角推演。</p>
+      </div>
+      <div class="post-header-tools">
+        <div class="post-segment" aria-label="地圖範圍">
+          <button id="postWorld" type="button" aria-pressed="true">全球</button>
+          <button id="postBasin" type="button" aria-pressed="false">艾菲拉盆地</button>
+        </div>
+        <div class="post-search">
+          <label for="postSearchInput">查詢地區</label>
+          <div class="post-search-box">
+            <input id="postSearchInput" type="search" autocomplete="off" placeholder="查台灣、北海、蘑丘…" aria-controls="postResults" aria-expanded="false" />
+            <button id="postSearchToggle" type="button" aria-controls="postResults" aria-expanded="false">地區清單</button>
+          </div>
+          <div id="postResults" class="post-results" hidden></div>
+        </div>
+      </div>
+    </header>
+
+    <div id="postStatus" class="post-panel post-status" role="status">
+      正在讀取災後地圖…
+      <noscript>這張地圖需要 JavaScript。<a href="?year=2440">回到 2440 年</a></noscript>
+    </div>
+
+    <div id="postWorkspace" class="post-grid" hidden>
+      <div class="post-left">
+        <section class="post-panel post-map-card" aria-label="災後地圖">
+          <div class="post-map-head">
+            <div><strong id="postYear" class="post-year">2440</strong><span id="postEraFlag" class="post-badge"></span><span id="postPhase"></span></div>
+            <div class="post-map-tools" aria-label="縮放地圖">
+              <button type="button" id="postZoomIn" aria-label="放大地圖">＋</button>
+              <button type="button" id="postZoomOut" aria-label="縮小地圖">－</button>
+              <button type="button" id="postReset" aria-label="重置地圖視野">重置</button>
+            </div>
+          </div>
+          <div class="post-map-screen" id="postMapScreen">
+            <svg id="postSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 720" aria-label="可縮放地圖；用地區清單或點記號查看">
+              <defs>
+                <pattern id="postFieldGrid" width="35" height="35" patternUnits="userSpaceOnUse">
+                  <path d="M 35 0 H 0 V 35" fill="none" stroke="#6486a5" stroke-opacity=".19" stroke-width="1"/>
+                </pattern>
+              </defs>
+              <g id="postWorldMap"></g>
+              <g id="postLocalMap" display="none"></g>
+              <g id="postMarkers"></g>
+            </svg>
+          </div>
+          <div class="post-map-legend">
+            <span id="postMapNote"></span>
+            <label id="postRouteControl" hidden><input id="postRouteToggle" type="checkbox" checked />盆內商道</label>
+          </div>
+        </section>
+        <section class="post-panel post-timeline" aria-label="災後年軸">
+          <div class="post-time-top">
+            <label for="postYearSlider">災後年軸</label>
+            <div class="post-time-buttons">
+              <button id="postPrev" type="button" aria-label="上一個閱讀節點">← 上一段</button>
+              <button id="postNext" type="button" aria-label="下一個閱讀節點">下一段 →</button>
+            </div>
+          </div>
+          <input id="postYearSlider" type="range" min="2440" max="3240" step="1" value="2440" />
+          <div id="postJumps" class="post-jumps"></div>
+          <p class="post-caveat">滑桿的年份供定位；除了明示錨點，其餘讀作時期，不是逐年紀事。</p>
+        </section>
+      </div>
+
+      <aside class="post-panel post-detail" id="postDetail" aria-label="地區歷史">
+        <div class="post-detail-top">
+          <div><p id="postDetailKicker" class="post-kicker"></p><h2 id="postDetailTitle" tabindex="-1"></h2></div>
+          <button type="button" id="postClear" hidden>區域總覽</button>
+        </div>
+        <div id="postCards" class="post-cards"></div>
+        <button id="postFocus" type="button" hidden>在地圖上定位</button>
+        <div id="postRoutes" class="post-routes" hidden></div>
+        <details class="post-sources">
+          <summary>資料分級與讀圖方式</summary>
+          <p><strong>設定錨點／脈絡：</strong>約 2440 年的大裂潮、盆地回水與隔絕，及已定的地方發展階段。</p>
+          <p><strong>末次地圖：</strong>2440 年舊圖留的是分岔史的最後報告；後世沒有沿用它的國界或失相區形狀。</p>
+          <p><strong>作者視角 C：</strong>外界生存點、運輸和制度是待確認推演，不是艾菲拉居民已掌握的史料。</p>
+          <p>所有標點與盆地小圖均為查詢用示意。對照《HIS》災後四期與四地發展、《GEO》區域與商道、《RIFT》災變界線；全球部分是審查稿摘要。底圖：Natural Earth 10m（公有領域）。</p>
+          <a href="?year=2440">核對 2440 前文明末頁 ↗</a>
+        </details>
+      </aside>
+    </div>
+  </main>
 
   <script>
   "use strict";
@@ -1050,6 +1150,14 @@
     }
     function applyViewBox() {
       mapSvg.setAttribute("viewBox", state.vb.map(v => v.toFixed(3)).join(" "));
+      const [vx,vy,vw,vh]=state.vb;
+      const cx=vx+vw/2, cy=vy+vh/2;
+      const basinLink=vw<=120 && cx>=748 && cx<=816 && cy>=192 && cy<=245;
+      const nextEra="?era=post&year=2440"+(basinLink?"&view=basin":"");
+      for (const id of ["preToPost","postHandoff"]) {
+        const link=document.getElementById(id);
+        if (link.getAttribute("href")!==nextEra) link.setAttribute("href",nextEra);
+      }
       // Keep hatch spacing constant on screen; only geography scales when zooming.
       const px = worldPerPixel();
       exposurePattern.setAttribute("patternTransform", `scale(${px}) rotate(-38)`);
@@ -1402,6 +1510,7 @@
       const statuses = yobj.statuses || {};
 
       document.getElementById("hudYear").textContent = state.year;
+      document.getElementById("postHandoff").hidden = state.year !== maxYear;
       document.getElementById("hudStageBadge").textContent = yobj.stage === 5
         ? (state.year <= 2312 ? "階段 5A" : state.year <= 2345 ? "階段 5B" : state.year <= 2380 ? "階段 5C" : "階段 5D")
         : `階段 ${yobj.stage}`;
@@ -1760,7 +1869,22 @@
     renderYear();
   }
 
-  boot();
+  const modeQuery = new URLSearchParams(location.search);
+  const rawModeYear = modeQuery.get("year") || "";
+  const wantsPost = modeQuery.get("era") === "post" ||
+    (modeQuery.get("era") !== "pre" && /^[0-9]{4}$/.test(rawModeYear) &&
+      Number(rawModeYear) > 2440 && Number(rawModeYear) <= 3240);
+  if (wantsPost) {
+    document.title = "光芽之夢｜大裂潮之後（2440–3240）";
+    document.getElementById("historyPre").hidden = true;
+    document.getElementById("historyPost").hidden = false;
+    const script = document.createElement("script");
+    script.src = "./postrift.js?v=1";
+    script.onerror = () => {
+      document.getElementById("postStatus").textContent = "災後地圖程式載入失敗，可由上方切回前文明地圖。";
+    };
+    document.head.append(script);
+  } else boot();
   </script>
 </body>
 </html>
