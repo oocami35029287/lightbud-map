@@ -502,7 +502,7 @@
     ::-webkit-scrollbar { height: 6px; width: 6px; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
   </style>
-  <link rel="stylesheet" href="./postrift.css?v=2" />
+  <link rel="stylesheet" href="./postrift.css?v=3" />
 </head>
 <body>
   <div class="wrap" id="historyPre">
@@ -523,11 +523,16 @@
           <button id="btnModeCountry" class="active">實控區</button>
           <button id="btnModeBloc">陣營</button>
         </div>
-        <div class="seg" id="postViews" hidden aria-label="盆地細圖">
-          <button id="postWorld" type="button" hidden>返回世界地圖</button>
-          <button id="postBasin" type="button">艾菲拉盆地細圖</button>
+        <div class="seg" id="lateModes" hidden aria-label="2440 年末報參照">
+          <button id="btnArchiveBound" type="button" aria-pressed="true">2440 界線參照</button>
+          <button id="btnArchiveHaz" type="button" aria-pressed="true">2440 失相紀錄</button>
         </div>
-        <div class="cam-bar" id="cameraBar"></div>
+        <div class="cam-bar" id="cameraBar">
+          <span id="postViews" aria-label="盆地細圖">
+            <button id="postWorld" type="button" hidden>返回世界圖</button>
+            <button id="postBasin" type="button" disabled title="約 2440 年起可看盆地細圖">艾菲拉盆地</button>
+          </span>
+        </div>
       </div>
     </header>
 
@@ -574,6 +579,9 @@
                 <pattern id="postFieldGrid" width="35" height="35" patternUnits="userSpaceOnUse">
                   <path d="M 35 0 H 0 V 35" fill="none" stroke="#6486a5" stroke-opacity=".19" stroke-width="1"/>
                 </pattern>
+                <pattern id="patRiftArchive" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">
+                  <path d="M2,0V8" stroke="#e7a4c7" stroke-width="1.45" />
+                </pattern>
                 <pattern id="patContested" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                   <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,255,255,0.46)" stroke-width="1.8" />
                 </pattern>
@@ -585,6 +593,7 @@
               <rect x="0" y="0" width="1400" height="720" class="ocean-bg" />
               <g id="viewport">
                 <g id="gridLayer"></g>
+                <g id="postWorldMap" display="none"></g>
                 <g id="preMapLayers">
                   <g id="regionsLayer"></g>
                   <g id="contestedLayer"></g>
@@ -600,20 +609,22 @@
                   <g id="labelsLayer"></g>
                   <g id="markersLayer"></g>
                 </g>
-                <g id="postWorldMap" display="none"></g>
                 <g id="postLocalMap" display="none"></g>
                 <g id="postMarkers" display="none"></g>
+                <g id="evolvingHazards" display="none"></g>
+                <g id="seamSites" display="none"></g>
               </g>
             </svg>
           </div>
 
           <div id="hazardLegend" class="hazard-bar hidden">
-            <span class="hz-leg-item"><i class="hz-swatch"></i>失相區</span>
+            <span class="hz-leg-item"><i class="hz-swatch"></i><span id="hazardLabel">失相區</span></span>
             <select id="zonePicker" aria-label="定位當年失相區"></select>
             <span class="zone-note">斜紋是暴露範圍，不代表政權移轉。</span>
           </div>
           <div id="postMapLegend" class="post-map-legend" hidden>
             <span id="postMapNote"></span>
+            <label id="postEnvironmentControl" hidden><input id="postEnvironmentToggle" type="checkbox" checked />C 失相／交戰</label>
             <label id="postRouteControl" hidden><input id="postRouteToggle" type="checkbox" checked />盆內商道</label>
           </div>
           <div class="headline-strip">
@@ -627,6 +638,12 @@
 
         <!-- Timeline Panel -->
         <div class="panel timeline-card">
+          <div>
+            <input id="yearSlider" type="range" aria-label="地圖年份" min="1943" max="3240" step="1" value="2410" />
+            <div class="tl-ticks">
+              <span style="left:0%">1943</span><span style="left:17.5%">2170</span><span style="left:38.32%" class="rift-tick">2440 大裂潮</span><span style="left:54.51%">2650</span><span style="left:73.79%">2900</span><span style="left:100%">3240</span>
+            </div>
+          </div>
           <div class="tl-row">
             <div class="tl-group">
               <button id="btnPlay" class="primary">▶ 播放</button>
@@ -658,15 +675,19 @@
             </div>
           </div>
 
-          <div>
-            <input id="yearSlider" type="range" aria-label="地圖年份" min="1943" max="3240" step="1" value="2410" />
-            <div class="tl-ticks">
-              <span style="left:0%">1943</span><span style="left:17.5%">2170</span><span style="left:38.32%" class="rift-tick">2440 大裂潮</span><span style="left:54.51%">2650</span><span style="left:73.79%">2900</span><span style="left:100%">3240</span>
-            </div>
-          </div>
           <div id="keyYearStrip"></div>
-          <p class="post-caveat" id="yearPrecision" hidden>災後年份供定位；除明示錨點外，是時期概況而非逐年紀事。</p>
+          <p class="post-caveat" id="yearPrecision" hidden>災後年份供定位；除錨點外為時期推演。淡色實控、虛線與斜紋只作 2440 年比較，可關閉。</p>
         </div>
+          <section id="seamRibbon" class="seam-ribbon" aria-labelledby="seamTitle" hidden>
+            <div class="seam-heading"><strong id="seamTitle"></strong><span id="seamNote"></span></div>
+            <div id="seamExamples" class="seam-examples"></div>
+            <div id="seamDetail" class="seam-detail" hidden></div>
+            <details id="accessConstraints" class="access-constraints" hidden>
+              <summary>外面有人，為何沒有已核實的路進入艾菲拉？</summary>
+              <div id="accessBody"></div>
+              <button type="button" id="accessFocus" class="post-source-link">在原圖定位隔絕帶</button>
+            </details>
+          </section>
       </div>
 
       <!-- Right Sidebar -->
@@ -693,6 +714,7 @@
             <span>重要轉折</span>
             <span id="changedCountBadge" class="mono-muted"></span>
           </div>
+          <div id="seamBrief" class="post-cards" hidden></div>
           <div id="eventsList" style="display:flex;flex-direction:column;gap:8px;"></div>
           </div>
           <div id="postBrief" class="post-cards" hidden></div>
@@ -750,7 +772,8 @@
   </div>
 
 
-  <script src="./postrift.js?v=2"></script>
+  <script src="./annual-history.js?v=1"></script>
+  <script src="./postrift.js?v=3"></script>
   <script>
   "use strict";
 
@@ -908,14 +931,13 @@
 
     const state = {
       year: initYear,
-      boundaryPost:initYear===maxYear && urlEra==="post",
       local:false, fromWorldView:null, cameraId:initView.id,
       mode: "country",
       playStep: "key",
       playing: false,
       timer: null,
       speed: 1200,
-      selectedRegion: !initPost && regionMap.has(params.get("region")) ? params.get("region") : null,
+      selectedRegion: initYear<=maxYear && regionMap.has(params.get("region")) ? params.get("region") : null,
       highlightKey: null,
       showLabels: true,
       showMarkers: true,
@@ -929,7 +951,7 @@
     const mapSvg = document.getElementById("mapSvg");
     const shell=document.getElementById("historyPre");
     let atlas=null, atlasBroken=false, paintedEra, pendingLegacy=null, urlTimer;
-    function showingPost(){return state.year>maxYear || state.year===maxYear && (state.local||state.boundaryPost);}
+    function showingPost(){return state.year>maxYear || state.year===maxYear && state.local;}
     function writeLink() {
       clearTimeout(urlTimer);
       const url=new URL(location.href);
@@ -1073,15 +1095,22 @@
       zonePicker.replaceChildren(new Option("定位當年失相區（"+active.length+"）",""));
       for (const hz of active) zonePicker.add(new Option(hz.name,hz.id));
     }
-    zonePicker.addEventListener("change", () => {
-      const shape = zoneShapes.get(zonePicker.value);
-      if (!shape) return;
-      stopPlay();
-      const { x,y,width,height } = shape.area.getBBox();
-      const w = Math.max(width*1.5, height*1.7, 7);
-      const h = Math.max(height*1.5, w*.65);
+    function focusHistoricZone(id) {
+      const shape=zoneShapes.get(id);
+      if(!shape)return;
+      const {x,y,width,height}=shape.area.getBBox();
+      const w=Math.max(width*1.5,height*1.7,7),h=Math.max(height*1.5,w*.65);
       animateViewBox([x+(width-w)/2,y+(height-h)/2,w,h]);
-    });
+    }
+    zonePicker.addEventListener("change",()=>{stopPlay();focusHistoricZone(zonePicker.value);});
+    function openZoneRecord(id) {
+      stopPlay();
+      if(state.local)setLocal(false,false);
+      state.showHazard=true;document.getElementById("chkHazard").checked=true;
+      setYear(maxYear);
+      zonePicker.value=id;
+      focusHistoricZone(id);
+    }
 
     const camBar = document.getElementById("cameraBar");
     [0,7,6,1,2,4,5,3,8,9,10,11,12,13].map(i => CAMERAS[i]).forEach(c => {
@@ -1126,6 +1155,21 @@
       stripEl.append(b);pillEls.set(year,b);
     }
 
+
+    function addDerivedKeys(derived) {
+      const years=Array.from(new Set([...keyYearNums,...derived])).sort((a,b)=>a-b);
+      for(const year of derived) {
+        if(pillEls.has(year))continue;
+        const b=document.createElement("button");b.className="key-pill post-key";b.dataset.year=year;
+        b.title=year+"：地區推演索引（約年）";b.textContent=year;
+        b.addEventListener("click",()=>{stopPlay();setYear(year);});
+        const next=years.find(y=>y>year&&pillEls.has(y));
+        stripEl.insertBefore(b,next?pillEls.get(next):null);
+        pillEls.set(year,b);
+      }
+      keyYearNums.splice(0,keyYearNums.length,...years);
+    }
+
     function getBlocId(polId, yr) {
       return yearlyBlocs[yr]?.[polId] || polities[polId].bloc;
     }
@@ -1152,6 +1196,7 @@
       contestedPattern.setAttribute("patternTransform", `scale(${px}) rotate(45)`);
       renderLabels();
       renderMarkers();
+      atlas?.paintSites();
     }
 
     function animateViewBox(target) {
@@ -1561,12 +1606,15 @@
       if(pill)stripEl.scrollLeft=pill.offsetLeft-(stripEl.clientWidth-pill.offsetWidth)/2;
     }
     function paintEra(post){
-      if(paintedEra===post)return;
-      if(post&&state.selectedRegion)pendingLegacy=state.selectedRegion;
-      paintedEra=post;
-      shell.dataset.period=post?"post":"pre";
+      const era=post?"post":state.year===maxYear?"hinge":"pre";
+      if(paintedEra===era)return;
+      if(post&&paintedEra!=="post"&&state.selectedRegion)pendingLegacy=state.selectedRegion;
+      paintedEra=era;
+      shell.dataset.period=era;
       document.getElementById("preMapLayers").setAttribute("display",post?"none":"inline");
       for(const id of ["preModes","hazardControl","subBorderControl","preBrief","inspectorBody","preLegend"])document.getElementById(id).hidden=post;
+      document.getElementById("lateModes").hidden=!post;
+      document.getElementById("hazardLabel").textContent=era==="hinge"?"2440 失相末報":"失相區";
       for(const id of ["postMapLegend","postBrief","postInspect","postLegend","postSearchToggle","yearPrecision"])document.getElementById(id).hidden=!post;
       document.getElementById("hudTechLabel").textContent=post?"閱讀時期：":"科技節點：";
       document.getElementById("mapLabelCaption").textContent=post?"地名":"國名";
@@ -1583,7 +1631,7 @@
       clearCountryHover();paintTimeline();
       const post=showingPost();
       paintEra(post);
-      document.getElementById("postViews").hidden=state.year<maxYear||!atlas;
+      document.getElementById("postBasin").disabled=state.year<maxYear||!atlas;
       if(!post){
         document.getElementById("postWorld").hidden=true;
         document.getElementById("postBasin").hidden=false;
@@ -1601,7 +1649,7 @@
       }
       const yobj=yearMap.get(state.year),owners=yearlyStates[state.year],statuses=yobj.statuses||{};
       document.getElementById("hudYear").textContent=state.year;
-      document.getElementById("hudStageBadge").textContent=yobj.stage===5
+      document.getElementById("hudStageBadge").textContent=state.year===maxYear?"大裂潮・末報":yobj.stage===5
         ? (state.year<=2312?"階段 5A":state.year<=2345?"階段 5B":state.year<=2380?"階段 5C":"階段 5D") : `階段 ${yobj.stage}`;
       document.getElementById("hudEra").textContent=yobj.era;
       document.getElementById("hudTech").textContent=yobj.tech;
@@ -1637,6 +1685,7 @@
       renderBriefing(yobj);
       renderLegend(owners);
       if (state.selectedRegion) renderInspector(state.selectedRegion);
+      atlas?.before(state.year,state.selectedRegion);
     }
 
     function panToTheater(t, focusIds) {
@@ -1871,7 +1920,6 @@
 
     function setYear(yr){
       state.year=Math.max(minYear,Math.min(LAST_YEAR,Math.round(yr)));
-      state.boundaryPost=false;
       if(state.local && state.year<maxYear)setLocal(false,false);
       const owners=yearlyStates[state.year];
       if(owners&&state.highlightKey&&!Object.values(owners).some(p=>getColorAndKey(p,state.year).key===state.highlightKey))state.highlightKey=null;
@@ -1930,8 +1978,8 @@
     document.getElementById("speedSel").addEventListener("change", (e) => { state.speed = Number(e.target.value); if (state.playing) startPlay(); });
     document.getElementById("btnClearFilter").addEventListener("click", () => { state.highlightKey = null; renderYear(); });
 
-    document.getElementById("chkLabels").addEventListener("change", (e) => { state.showLabels=e.target.checked;if(showingPost())atlas?.paintCamera();else renderLabels(); });
-    document.getElementById("chkMarkers").addEventListener("change", (e) => { state.showMarkers=e.target.checked;if(showingPost())atlas?.paintCamera();else {renderLabels();renderMarkers();} });
+    document.getElementById("chkLabels").addEventListener("change", (e) => { state.showLabels=e.target.checked;if(showingPost())atlas?.paintCamera();else {renderLabels();atlas?.paintSites();} });
+    document.getElementById("chkMarkers").addEventListener("change", (e) => { state.showMarkers=e.target.checked;if(showingPost())atlas?.paintCamera();else {renderLabels();renderMarkers();atlas?.paintSites();} });
     document.getElementById("chkHazard").addEventListener("change", (e) => { state.showHazard = e.target.checked; renderYear(); });
     document.getElementById("chkSubBorders").addEventListener("change", (e) => { state.showSubBorders = e.target.checked; renderYear(); });
 
@@ -1949,21 +1997,34 @@
       atlas=await window.createPostRiftAtlas({
         camera:()=>state.vb, unitsPerPixel:()=>worldPerPixel(),
         geographies:()=>regions, report:id=>finalReports.get(id), record:id=>sourceEvents.get(id),
+        archive:()=>({
+          borders:borders.filter(b=>yearlyStates[maxYear][b.a]!==yearlyStates[maxYear][b.b]),
+          exposures:hazardZones.filter(h=>activeAt(h,maxYear)), yangtze:yangtzeLine,
+          fills:regions.map(r=>[r.d,polities[yearlyStates[maxYear][r.id]].color])
+        }),
+        selectClosingSite:(rid,frame)=>{selectRegion(rid);if(frame)animateViewBox(frame);},
+        atlasYear:()=>state.year,readYear:y=>{stopPlay();setYear(y);}, openZoneRecord,
         regionRecord:legacySource, regionCapacity:id=>closingCapacity[id], searchOld, openRecord,
         rememberLegacy:id=>{state.selectedRegion=id;},
         flags:()=>({labels:state.showLabels,markers:state.showMarkers}),
         isActive:showingPost, didDrag:()=>suppressClick, switchTab,
         setLocal, zoomTo:animateViewBox, resetView:()=>animateViewBox(resetFrame()),writeLink,stopPlay
       });
-      if(initPost&&showingPost()){
+      addDerivedKeys(atlas.keys);
+      if(initPost && state.year===initYear){
         const selected=atlas.probe(params.get("region"));
         const local=selected ? selected.scope==="basin" : params.get("view")==="basin";
         if(local)setLocal(true,false);
         atlas.restore(selected);
-        if(selected){if(selected.rid)state.selectedRegion=selected.rid;switchTab("inspect");}
-        if(params.has("region")&&!selected)atlas.noteUnknownLink();
-      }
-      renderYear();
+        if(selected){
+          if(!showingPost() && !local)state.selectedRegion=selected.rid||atlas.referenceFor(selected.id);
+          else if(selected.rid)state.selectedRegion=selected.rid;
+          if(state.selectedRegion||showingPost())switchTab("inspect");
+        }
+        if(params.has("region")&&!selected&&showingPost())atlas.noteUnknownLink();
+        renderYear();
+        if(initYear===maxYear&&urlEra==="post"&&!local)writeLink();
+      } else renderYear();
     } catch(err) {
       atlasBroken=true;console.error("Could not read post-Rift atlas",err);
       if(showingPost())renderYear();
