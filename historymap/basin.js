@@ -10,7 +10,8 @@
     if(label)e.textContent=label;if(target)target.append(e);return e;
   }
   const path=(d,attrs,target)=>el("path",{d,...attrs},target);
-  let db,dialog,basinRoot,marks,routeBox,body,range,draft,routeGroup,accessBody;
+  let db,dbPromise,dialog,basinRoot,marks,routeBox,body,range,accessBody,environmentBody;
+  let options={};
   const state={year:2440,route:null,region:null};
   let basinRoutes,earlyWater,formingWater,lateWater,lateLabels,earlyLabels,formingLabels,youngForest,lateForest;
   function smallPlace(target,text,x,y,color="#b7d4e1",left=false) {
@@ -51,7 +52,7 @@
     const labels=el("g",{"pointer-events":"none"},k);
     el("text",{x:291,y:308,fill:"#b8dce4","font-size":"13",class:"post-route-label"},labels,"西緣主河道");
     el("text",{x:622,y:194,fill:"#a3c1b7","font-size":"13",class:"post-route-label"},labels,"東側林地");
-    el("text",{x:181,y:239,fill:"#a3bdbc","font-size":"12",class:"post-site-label"},labels,"外緣隔離帶示意");
+    el("text",{x:181,y:239,fill:"#a3bdbc","font-size":"12",class:"post-site-label"},labels,"外緣失相帶・位置示意");
     smallPlace(labels,"東南崩塌峽口",591,523,"#f9ca8e");
     smallPlace(labels,"彼方遺構 · 僅遠觀",801,72,"#d6b8ed",true);
     earlyLabels=el("g",{},labels);
@@ -123,6 +124,11 @@
       b.append(H("small",route.period+"；"+route.range+"。"+route.via));routeBox.append(b);
     }
     updateBasin();
+    environmentBody.replaceChildren(H("p","灰虛線定位外緣失相帶。盆內留白是生活圈示意，不代表各處均安全；彼方在生活圈外、無歸之境內。未重測的輪廓不等已清除。"));
+    for(const n of options.hazardNotes||[]){
+      if(y>=n.fromYear)environmentBody.append(H("p",n.text));
+    }
+    options.change?.({year:y,place:a?.id||""});
     const a0=db.access.findLast(a=>a.year<=y);
     accessBody.replaceChildren(H("h3",a0.title),H("p",a0.lead));
     for(const [id,n] of [["land","陸路"],["water","水路"],["air","飛行"],["contact","通訊"]]){
@@ -131,6 +137,7 @@
   }
   function setup(){
     dialog=H("dialog",null,"basin-dialog");dialog.id="basinDialog";dialog.setAttribute("aria-labelledby","basinTitle");
+    dialog.addEventListener("close",()=>options.close?.());
     const h=H("div",null,"basin-head");
     const title=H("h2","艾菲拉盆地細圖");title.id="basinTitle";
     h.append(title,button("返回世界地圖",()=>dialog.close()));dialog.append(h);
@@ -149,16 +156,27 @@
     const c=H("label"," 顯示盆內商道");const check=H("input");check.type="checkbox";check.checked=true;check.id="postRouteToggle";
     check.addEventListener("change",updateBasin);c.prepend(check);
     body=H("div",null,"basin-reading");routeBox=H("div",null,"basin-routes");
-    const prompt=H("details");prompt.append(H("summary","盆外有人，為什麼沒有已核的往返通路？"));
+    const prompt=H("details");prompt.append(H("summary","為什麼仍沒有已核的盆外往返通路？"));
     accessBody=H("div");prompt.append(accessBody);
-    dialog.append(c,body,routeBox,prompt);
+    const env=H("details");env.append(H("summary","外緣失相帶與盆內生活圈"));
+    environmentBody=H("div");env.append(environmentBody);
+    dialog.append(c,body,routeBox,env,prompt);
     document.body.append(dialog);
   }
-  window.openEphyraBasin=async function(year,query){
-    if(!db){
-      const response=await fetch("./basin.json?v=1");if(!response.ok)throw Error("Basin data unavailable");
-      db=await response.json();setup();
+  async function getBasin(){
+    if(!dbPromise){
+      dbPromise=fetch("./basin.json?v=2").then(r=>{
+        if(!r.ok)throw Error("Basin data unavailable");
+        return r.json();
+      }).catch(e=>{dbPromise=null;throw e;});
     }
+    db=await dbPromise;return db;
+  }
+  window.matchesEphyraBasin=async query=>{await getBasin();return !!alias(query);};
+  window.openEphyraBasin=async function(year,query,handlers){
+    await getBasin();
+    if(!dialog)setup();
+    options=handlers||{};
     state.year=Math.max(MIN,Math.min(MAX,year));state.route=null;state.region=alias(query);
     draw();if(!dialog.open)dialog.showModal();
   };

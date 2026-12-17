@@ -159,7 +159,39 @@
     .hazard-bar { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:6px 12px; font-size:12px; background:#131a2a; border-top:1px solid var(--border); }
     .hz-leg-item { display:inline-flex; align-items:center; font-weight:700; gap:6px; }
     .hz-swatch { width:18px; height:13px; border-radius:2px; display:inline-block; border:1px solid #fec8ec; background:repeating-linear-gradient(52deg,#501944 0 4px,#f8a8e6 4px 6px); }
-    .zone-note { color:var(--muted); }
+    .zone-note { color:var(--muted); flex:1 1 100%; }
+    .hazard-bar .zone-note { font-size:11px; line-height:1.25; }
+    .hazard-bar #oldHazardsControl { white-space:nowrap; }
+    .hazard-bar #oldHazardsControl[hidden] { display:none; }
+    .zone-case { grid-column:1/-1; margin:7px 0 0; }
+    .zone-case[hidden] { display:none; }
+    .zone-case p, .site-case p { margin:5px 0; }
+    .zone-case .c-source-links { margin:5px 0 0; }
+    .zone-case .zone-close, .site-case .zone-close { float:right; }
+    #hazardAreas path[tabindex="0"] { cursor:pointer; }
+    #hazardAreas path[tabindex="0"]:focus { outline:none; }
+    #hazardAreas path[tabindex="0"]:focus-visible { stroke:#fff4a3; stroke-width:2; vector-effect:non-scaling-stroke; }
+    #hazardEdges path[data-selected="true"] { stroke:#fff4a3; stroke-width:2.8; }
+    #markersLayer .marker-focus rect { stroke:#fff4a3; stroke-width:2.8px; }
+    #markersLayer [role="button"] { cursor:pointer; }
+    #markersLayer [role="button"]:focus-visible rect { stroke:#e7f8ff; stroke-width:2.8px; }
+    .site-case { grid-column:1/-1; margin:7px 0 0; }
+    .site-case[hidden] { display:none; }
+    @media (max-width:700px) {
+      .map-card .hazard-bar {
+        display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);
+        grid-template-rows:32px 17px 22px; gap:2px 7px;
+      }
+      .map-card .hazard-bar #zonePicker { width:100%; min-width:0; }
+      .map-card .hazard-bar #oldHazardsControl { grid-column:1/-1; grid-row:2; font-size:11px; }
+      .map-card .hazard-bar .zone-note { grid-column:1/-1; grid-row:3; text-align:left; }
+      .map-card .headline-strip { min-height:42px; }
+      .map-card .headline-left { height:35px; align-items:center; }
+      .map-card #headlineText {
+        display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
+        line-height:1.18;
+      }
+    }
     #zonePicker { width:min(215px,65%); padding:4px 6px; color:#f9cff0; }
     #mapWrap {
       width: 100%;
@@ -177,7 +209,7 @@
       .hud-tl { padding:9px 10px 0; }
       .hud-tr { padding:5px 7px; justify-content:space-between; gap:3px; }
       .hud-year { font-size:22px; }
-      .hud-tech,.zone-note { display:none; }
+      .hud-tech { display:none; }
       .hud-era { font-size:12px; }
       .ctrl-pill { font-size:11px; }
       .ctrl-pill label { margin:0; min-height:32px; }
@@ -513,7 +545,7 @@
     ::-webkit-scrollbar { height: 6px; width: 6px; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
   </style>
-  <link rel="stylesheet" href="./basin.css?v=1" />
+  <link rel="stylesheet" href="./basin.css?v=2" />
 </head>
 <body>
   <div class="wrap">
@@ -611,8 +643,8 @@
 
           <div id="hazardLegend" class="hazard-bar hidden">
             <span class="hz-leg-item"><i class="hz-swatch"></i>失相區</span>
-            <select id="zonePicker" aria-label="定位當年失相區"></select>
-            <label id="oldHazardsControl" hidden><input id="chkOldHazards" type="checkbox" checked>2440 末報參照</label>
+            <select id="zonePicker" aria-label="選失相區並查看範圍與來源"></select>
+            <label id="oldHazardsControl" hidden><input id="chkOldHazards" type="checkbox">2440 末報參照</label>
             <span id="zoneNote" class="zone-note">斜紋是暴露範圍，不代表政權移轉。</span>
           </div>
           <div class="headline-strip">
@@ -663,6 +695,14 @@
             </div>
           </div>
 
+          <details id="zoneCase" class="ledger-box zone-case" hidden>
+            <summary id="zoneCaseSummary"></summary>
+            <div id="zoneCaseBody"></div>
+          </details>
+          <details id="siteCase" class="ledger-box site-case" hidden>
+            <summary id="siteCaseSummary"></summary>
+            <div id="siteCaseBody"></div>
+          </details>
           <div id="keyYearStrip"></div>
         </div>
       </div>
@@ -696,7 +736,7 @@
         <!-- Tab 2: Inspector -->
         <div id="tab-inspect" class="tab-pane hidden">
           <div>
-            <label style="color:var(--muted);display:block;margin-bottom:4px;">搜尋地區、政體或代碼（或直接點地圖）</label>
+            <label style="color:var(--muted);display:block;margin-bottom:4px;">搜尋地區、政體、地標或代碼（或直接點地圖）</label>
             <input id="regionSearch" type="text" style="width:100%;" placeholder="例：台灣、烏克蘭、白俄、哈薩克、匈牙利、加丹加、尼日、敘利亞..." />
             <div id="searchResults" class="search-list hidden"></div>
           </div>
@@ -723,14 +763,14 @@
     </div>
   </div>
 
-  <script src="./basin.js?v=1" defer></script>
+  <script src="./basin.js?v=2" defer></script>
   <script>
   "use strict";
 
   async function boot() {
     let MAP_DATA;
     try {
-      const res = await fetch("./data.json?v=v18_native_3240", { cache: "no-store" });
+      const res = await fetch("./data.json?v=v19_site_evidence", { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       MAP_DATA = await res.json();
     } catch (err) {
@@ -750,6 +790,7 @@
     const activeAt = (v,y) => v.fromYear <= y && (v.toYear == null || y <= v.toYear);
     const historicZoneAt=(z,y)=>activeAt(z,y) && (y<=RIFT_YEAR || z.fromYear>RIFT_YEAR);
     const eventLookup=new Map(keyYears.flatMap(k=>k.events.map(e=>[e.id,{e,year:k.year}])));
+    const zoneById=new Map(hazardZones.map(z=>[z.id,z]));
     function provenance(e) {
       return e.window ? "C · 約年 "+e.window[0]+"–"+e.window[1] : e.scope==="setting"?"設定定位":e.scope==="c"?"作者視角 C":"";
     }
@@ -849,7 +890,6 @@
         yearMap.set(yr, {
           year: yr,
           stage: stageAt(yr),
-          isKey: false,
           era: stageNames[stageAt(yr)-1],
           tech: lastMeta.tech,
           headline: yr>RIFT_YEAR ?
@@ -873,7 +913,7 @@
       { id: "africa", label: "非洲", vb: [615, 295, 330, 315] },
       { id: "americas", label: "美洲", vb: [140, 115, 460, 560] },
       { id: "japan", label: "西日本", vb: [1192, 277, 42, 25] },
-      { id: "basin", label: "潘諾尼亞", vb: [748, 192, 68, 53] },
+      { id: "pannonia", label: "潘諾尼亞", vb: [748, 192, 68, 53] },
       { id: "north", label: "北亞", vb: [889, 45, 341, 250] },
       { id: "central", label: "中亞", vb: [844, 154, 265, 148] },
       { id: "south", label: "南亞", vb: [910, 240, 195, 180] },
@@ -883,16 +923,32 @@
     ];
 
     const params = new URLSearchParams(window.location.search);
-    const rawYear = params.get("year") || "";
-    const urlYear = /^\d{4}$/.test(rawYear) ? Number(rawYear) : NaN;
-    const initYear = Number.isFinite(urlYear) && urlYear>=minYear && urlYear<=maxYear ? urlYear :
-      params.get("era")==="post" ? maxYear : 2410;
+    function readYear(raw,fallback,min=minYear,max=maxYear){
+      const y=/^\d{4}$/.test(raw||"")?Number(raw):NaN;
+      return Number.isInteger(y)&&y>=min&&y<=max?y:fallback;
+    }
+    function readViewBox(raw){
+      if(!raw||!/^-?\d+(?:\.\d+)?(?:,-?\d+(?:\.\d+)?){3}$/.test(raw))return null;
+      const box=raw.split(",").map(Number),[x,y,w,h]=box;
+      return box.length===4&&box.every(Number.isFinite)&&x>=-160&&x<=1550&&y>=-90&&y<=850&&w>=5&&w<=1450&&h>=4&&h<=1000?box:null;
+    }
+    const initYear=readYear(params.get("year"),params.get("era")==="post"?maxYear:2410);
     const queryRegion=params.get("region")||"";
-    const basinAlias=/^(mushamble|deepfen|aetherborne|ruins|蘑丘|深境沼原|艾瑟波恩|棧風埠)$/i.test(queryRegion);
-    const openBasinOnLoad=initYear>=RIFT_YEAR && (basinAlias||params.get("view")==="basin"&&(params.get("era")==="post"||initYear>RIFT_YEAR));
+    const requestedView=params.get("view")||"";
     const originalAliases={"台灣":"TWN","臺灣":"TWN","湖北":"CN-HB-N","汀枝村":"HUN"};
     const refRegion=regionMap.has(queryRegion.toUpperCase())?queryRegion.toUpperCase():originalAliases[queryRegion]||MAP_DATA.regionReferences?.[queryRegion];
-    const initView = CAMERAS.find(c => c.id === params.get("view") && !openBasinOnLoad) || CAMERAS[0];
+    const explicitBasin=params.get("detail")==="basin";
+    const legacyBasinView=requestedView==="basin"&&params.get("era")==="post";
+    let basinAlias=false;
+    if(initYear>=RIFT_YEAR && queryRegion && !regionMap.has(queryRegion.toUpperCase()) && !MAP_DATA.regionReferences?.[queryRegion]){
+      if(document.readyState==="loading"||(document.readyState==="interactive"&&!window.matchesEphyraBasin))await new Promise(resolve=>document.addEventListener("DOMContentLoaded",resolve,{once:true}));
+      try{basinAlias=!!(await window.matchesEphyraBasin?.(queryRegion));}catch{ /* Map still loads when the optional basin asset is unavailable. */ }
+    }
+    const openBasinOnLoad=initYear>=RIFT_YEAR&&(explicitBasin||legacyBasinView||basinAlias);
+    const initBasinYear=readYear(params.get("basinYear"),initYear,RIFT_YEAR);
+    const initBasinPlace=params.get("place")||(openBasinOnLoad?queryRegion:"");
+    const routeView=requestedView==="basin"?(legacyBasinView?"world":"pannonia"):requestedView;
+    const initView=CAMERAS.find(c=>c.id===routeView)||CAMERAS[0];
 
     const state = {
       year: initYear,
@@ -901,14 +957,17 @@
       playing: false,
       timer: null,
       speed: 1200,
-      selectedRegion: regionMap.has(refRegion) && !openBasinOnLoad ? refRegion : null,
+      selectedRegion: regionMap.has(refRegion) && !(basinAlias&&!explicitBasin) ? refRegion : null,
       highlightKey: null,
       showLabels: true,
       showMarkers: true,
       showHazard: true,
-      showOldHazards:true,
+      showOldHazards:params.get("archive")==="2440",
+      selectedZone:zoneById.has(params.get("zone")) ? params.get("zone") : null,
+      selectedSite:markers.some(m=>(m.siteId||m.id)===params.get("site")) ? params.get("site") : null,
       showSubBorders: false,
-      vb: [...initView.vb],
+      vb: readViewBox(params.get("vb"))||[...initView.vb],
+      basin:null, openingBasin:false,
       animFrame: null,
     };
 
@@ -1004,58 +1063,153 @@
     const exposurePattern = document.getElementById("patExposure");
     const contestedPattern = document.getElementById("patContested");
     const zoneShapes = new Map();
+    const zoneCase = document.getElementById("zoneCase");
+    const zoneCaseSummary = document.getElementById("zoneCaseSummary");
+    const zoneCaseBody = document.getElementById("zoneCaseBody");
+    function makeButton(text, action) {
+      const b=document.createElement("button"); b.type="button"; b.textContent=text; b.addEventListener("click",action); return b;
+    }
+    function jumpToEvent(id) {
+      const source=eventLookup.get(id);
+      if(!source)return;
+      stopPlay(); switchTab("brief"); setYear(source.year);
+      const card=document.getElementById("eventsList").querySelector('[data-event="'+id+'"]');
+      card?.scrollIntoView({block:"nearest"}); card?.focus({preventScroll:true});
+    }
+    function zoneStage(z,y=state.year) {
+      if(historicZoneAt(z,y))return z.scope==="setting"?"setting":z.scope==="c"?"case":"record";
+      if(y>RIFT_YEAR && activeAt(z,RIFT_YEAR))return "archive";
+      return "outside";
+    }
     for (const hz of hazardZones) {
-      const area = el("path", { id:hz.id, d:hz.d, "fill-rule":"evenodd", "vector-effect":"non-scaling-stroke" });
+      const area = el("path", { id:hz.id, d:hz.d, "fill-rule":"evenodd", "vector-effect":"non-scaling-stroke",
+        "aria-label":hz.name, "pointer-events":"none" });
       const title = el("title");
       title.textContent = hz.name;
       area.appendChild(title);
-      const edge = el("use", {href:"#"+hz.id, "stroke-width":1.6, "vector-effect":"non-scaling-stroke"});
-      // An inherited fill of "none" lets the outline sit behind the shared opaque pattern.
+      const edge = el("path", {d:hz.d, "stroke-width":1.6, "vector-effect":"non-scaling-stroke", "pointer-events":"none"});
+      area.addEventListener("click", e => {
+        if(suppressClick)return;
+        e.stopPropagation();
+        selectZone(hz.id,false,true,
+          document.elementsFromPoint(e.clientX,e.clientY).map(n=>n.closest("#regionsLayer path[data-id]")).find(Boolean)?.dataset.id);
+      });
+      area.addEventListener("keydown", e=>{
+        if(e.key!=="Enter"&&e.key!==" ")return;
+        e.preventDefault();e.stopPropagation();selectZone(hz.id,false,true);
+      });
       edges.appendChild(edge);
       areas.appendChild(area);
-      zoneShapes.set(hz.id, { area, edge });
+      zoneShapes.set(hz.id, {area,edge});
     }
-    let zoneState = "";
+    let zoneState = "", zoneUnderlyingRegion=null;
+    function showZoneDetails() {
+      const z=zoneById.get(state.selectedZone);
+      zoneCase.hidden=!z;
+      if(!z){zoneCaseBody.replaceChildren();return;}
+      const status=zoneStage(z);
+      const captions={setting:"設定示意",case:"C 局部案例",record:"當年原圖",archive:"2440 末報，現況未覆核",outside:"本年不在圖窗"};
+      zoneCaseSummary.textContent=z.name+" ｜ "+captions[status];
+      const close=makeButton("清除選取",()=>{
+        state.selectedZone=null;zoneUnderlyingRegion=null;zoneCase.open=false;renderZones();syncLink();zonePicker.focus();
+      });
+      close.className="zone-close";
+      zoneCaseBody.replaceChildren(close);
+      const line=(str,cls="")=>{
+        const p=document.createElement("p");p.textContent=str;if(cls)p.className=cls;zoneCaseBody.append(p);
+      };
+      const source=eventLookup.get(z.eventId);
+      if(z.scope==="c" && source){
+        line("紀事 "+provenance(source.e)+"；圖層 "+z.fromYear+"–"+z.toYear+" 年顯示。窗外未重測，不等已清除。","zone-window");
+      }else if(z.scope==="setting"){
+        line("地理示意：用 2440 年輪廓定位四側外緣；不是後世實測界線。","zone-window");
+      }else if(status==="archive"){
+        line("2440 地理末報；後世未重測，不代表現況或清除。","zone-window");
+      }else{
+        line("原圖記錄始於 "+z.fromYear+" 年"+(z.toYear==null?"。":"，至 "+z.toYear+" 年。"),"zone-window");
+      }
+      if(z.desc)line(z.desc);
+      const links=document.createElement("div");links.className="c-source-links";
+      if(source)links.append(makeButton((source.e.scope==="c"?"C 紀事：":"原紀事：")+source.e.title,()=>jumpToEvent(z.eventId)));
+      for(const [ids,label] of [[z.archiveRefs||[],"2440 對照"],[z.comparisonRefs||[],"其他地段"]]){
+        for(const id of ids){
+          const origin=zoneById.get(id);
+          if(origin)links.append(makeButton(label+"："+origin.name,()=>selectZone(id,true,false)));
+        }
+      }
+      if(zoneUnderlyingRegion){
+        const r=regionMap.get(zoneUnderlyingRegion);
+        if(r)links.append(makeButton("查看此處原地區："+r.name,()=>selectRegion(r.id)));
+      }
+      zoneCaseBody.append(links);
+      for(const n of z.notes||[]){
+        if(state.year<n.fromYear)continue;
+        line(n.text,"zone-note-event");
+        const note=eventLookup.get(n.eventId);
+        if(note)zoneCaseBody.append(makeButton("查看 "+note.year+" 年紀事",()=>jumpToEvent(n.eventId)));
+      }
+      if(status==="outside"||status==="archive"){
+        const y=status==="archive"?RIFT_YEAR:z.fromYear;
+        zoneCaseBody.append(makeButton("前往 "+y+" 年顯示位置",()=>{
+          stopPlay();setYear(y);selectZone(z.id,true,false);
+        }));
+      }
+    }
+    function selectZone(id,zoom,reveal=true,rid=null){
+      const shape=zoneShapes.get(id);
+      if(!shape)return;
+      stopPlay();state.selectedZone=id;zoneUnderlyingRegion=rid;zoneCase.open=true;
+      renderZones();syncLink();
+      if(zoom && shape.area.getAttribute("display")!=="none"){
+        const {x,y,width,height}=shape.area.getBBox();
+        const w=Math.max(width*1.5,height*1.7,7),h=Math.max(height*1.5,w*.65);
+        animateViewBox([x+(width-w)/2,y+(height-h)/2,w,h]);
+      }
+      if(reveal)zoneCase.scrollIntoView({block:"nearest"});
+    }
     function renderZones() {
-      const signature=state.showHazard+":"+state.showOldHazards+":"+state.year;
+      const signature=[state.showHazard,state.showOldHazards,state.year,state.selectedZone,zoneUnderlyingRegion].join(":");
       if(zoneState===signature)return;
       zoneState=signature;
       const after=state.year>RIFT_YEAR;
-      const active=hazardZones.filter(z=>historicZoneAt(z,state.year));
-      const archive=after&&state.showOldHazards?hazardZones.filter(z=>activeAt(z,RIFT_YEAR)):[];
+      const active=state.showHazard?hazardZones.filter(z=>historicZoneAt(z,state.year)):[];
+      const archive=after&&state.showHazard&&state.showOldHazards?hazardZones.filter(z=>activeAt(z,RIFT_YEAR)):[];
       const activeSet=new Set(active.map(z=>z.id)), archiveSet=new Set(archive.map(z=>z.id));
-      const show=state.showHazard&&(active.length>0||archive.length>0);
       document.getElementById("oldHazardsControl").hidden=!after;
-      hazardLegendEl.classList.toggle("hidden",!state.showHazard||(!after&&!show));
-      hazardLayer.setAttribute("display",show?"inline":"none");
+      document.getElementById("chkOldHazards").checked=state.showOldHazards;
+      hazardLegendEl.classList.remove("hidden");
+      hazardLayer.setAttribute("display",active.length||archive.length?"inline":"none");
+      document.getElementById("zoneNote").textContent=!state.showHazard?"失相圖層已隱藏。":after?
+        (active.some(z=>z.scope==="c")?"亮紋是設定／C 示意；2440 末報另可勾選。":"未列盆外新圖，不等清除。可勾 2440 末報。"):"斜紋是暴露範圍，不代表政權移轉。";
       for(const z of hazardZones){
-        const current=activeSet.has(z.id), review=archiveSet.has(z.id), visible=show&&(current||review);
+        const current=activeSet.has(z.id), review=archiveSet.has(z.id), visible=current||review;
         const {area,edge}=zoneShapes.get(z.id);
-        area.setAttribute("display",visible?"inline":"none");
-        edge.setAttribute("display",visible?"inline":"none");
+        area.setAttribute("display",visible?"inline":"none"); edge.setAttribute("display",visible?"inline":"none");
+        area.setAttribute("pointer-events",visible?"visibleFill":"none");
+        if(visible){area.setAttribute("tabindex","0");area.setAttribute("role","button");}
+        else{area.removeAttribute("tabindex");area.removeAttribute("role");}
+        edge.dataset.selected=String(state.selectedZone===z.id);
         if(review){
           area.dataset.evidence="archive";
-          area.setAttribute("fill","url(#patExposureArchive)");area.setAttribute("opacity",".47");edge.setAttribute("opacity",".32");
+          area.setAttribute("fill","url(#patExposureArchive)");area.setAttribute("opacity",".42");edge.setAttribute("opacity",".33");
         }else{
           delete area.dataset.evidence;area.removeAttribute("fill");area.removeAttribute("opacity");edge.removeAttribute("opacity");
           if(current&&after)area.dataset.evidence=z.scope||"case";
         }
       }
-      zonePicker.replaceChildren(new Option(after?"定位所選年示意（"+active.length+"）":"定位當年失相區（"+active.length+"）",""));
+      zonePicker.replaceChildren(new Option(!state.showHazard?"失相區已隱藏":after?"所選年示意（"+active.length+"）":"當年失相區（"+active.length+"）",""));
+      zonePicker.disabled=!state.showHazard||(!active.length&&!archive.length);
       for(const hz of active)zonePicker.add(new Option((hz.scope==="c"?"C 示意 · ":hz.scope==="setting"?"設定 · ":"")+hz.name,hz.id));
       if(archive.length){
         const old=document.createElement("optgroup");old.label="2440 原末報（並非當年覆核）";
         for(const hz of archive)old.append(new Option("2440 末報 · "+hz.name,hz.id));zonePicker.append(old);
       }
+      if(state.selectedZone&&(activeSet.has(state.selectedZone)||archiveSet.has(state.selectedZone)))zonePicker.value=state.selectedZone;
+      showZoneDetails();
     }
     zonePicker.addEventListener("change", () => {
-      const shape = zoneShapes.get(zonePicker.value);
-      if (!shape) return;
-      stopPlay();
-      const { x,y,width,height } = shape.area.getBBox();
-      const w = Math.max(width*1.5, height*1.7, 7);
-      const h = Math.max(height*1.5, w*.65);
-      animateViewBox([x+(width-w)/2,y+(height-h)/2,w,h]);
+      if(zonePicker.value)selectZone(zonePicker.value,true);
+      else{state.selectedZone=null;zoneUnderlyingRegion=null;renderZones();syncLink();}
     });
 
     const camBar = document.getElementById("cameraBar");
@@ -1113,6 +1267,7 @@
       contestedPattern.setAttribute("patternTransform", `scale(${px}) rotate(45)`);
       renderLabels();
       renderMarkers();
+      if(linkReady)syncLink();
     }
 
     function animateViewBox(target) {
@@ -1349,21 +1504,112 @@
       AGO: "AGO", MOZ: "MOZ", ZMB: "ZMB", MDG: "MDG", CUB_RED: "CUB"
     };
 
-    function visibleMarker(m, zoom) {
-      return activeAt(m,state.year) && (state.year<=RIFT_YEAR || m.fromYear>RIFT_YEAR ||
-        ["M-PANNONIA","M-WHALE","M-ESSERBORN","M-BEYOND"].includes(m.id)) && (!m.zoomOnly || zoom >= 12);
+    // Physical points keep their identity. Versions change only the site's documented use.
+    const markerNodes=new Map();
+    const legacyMarkerRegions={
+      "M-PANNONIA":"HUN","M-WHALE":"HUN","M-ESSERBORN":"SVK","M-BEYOND":"UA-WEST","M-SPORE":"HUN",
+      "M-KYIV":"UA-EAST","M-NANJING":"CN-JS-N","M-YUNNAN":"CN-YN","M-HUANAN":"CN-GD","M-KATANGA":"COD-S",
+      "M-ANDES":"BOL","M-NORILSK":"RUS","M-ROCKY":"USA","M-ALTAI":"CN-XJ","M-SIBSCAR":"RUS",
+      "M-GUINEA":"GIN","M-SAHEL":"NER"
+    };
+    const originalSiteEvidence={
+      "M-PANNONIA":["E2440-1"],"M-SPORE":["E2440-4"],"M-NANJING":["E10-ASIA"],
+      "M-KATANGA":["E97S5-1","E2430-2"],"M-SAHEL":["E94S5-1","E60S5-1","E2430-2"],
+      "M-LATE-SUEZ-PORT":["E2424-2"],"M-LATE-YANGTZE-CROSSING":["E2421-2"],
+      "M-LATE-YENISEI-PORT":["E2421-1"]
+    };
+    const siteOrigin=new Map();
+    for(const m of markers){
+      const id=m.siteId||m.id;
+      if(!siteOrigin.has(id))siteOrigin.set(id,m);
     }
-    function markerText(m, zoom, px) {
-      if (zoom < 2.6 && !(m.id === "M-PANNONIA" && mapSvg.clientWidth >= 650) && !(m.global && m.scope)) return null;
-      const [x,y] = m.pos;
-      const left = m.id === "M-PANNONIA" && zoom >= 12;
-      const below = m.id === "M-SPORE" || m.id === "M-WHALE";
-      const size = 11.3 * px;
-      const tx = x+(left?-1:1)*6.1*px;
-      const ty = y+(below?1.12:-.48)*size;
-      const width = (m.short.length+.5)*size;
-      return { x:tx, y:ty, align:left?"end":"start", size,
-        box:[left ? tx-width : tx, ty-size, width] };
+    function yearMarkers(year,zoom=Infinity) {
+      const active=new Map();
+      for(const m of markers){
+        if(!activeAt(m,year)||(m.zoomOnly&&zoom<12))continue;
+        active.set(m.siteId||m.id,m);
+      }
+      return active;
+    }
+    function markerCaption(m, zoom, px) {
+      const id=m.siteId||m.id;
+      const left = id === "M-PANNONIA" && zoom >= 12;
+      const below = id === "M-SPORE" || id === "M-WHALE";
+      const [x,y]=m.pos, size=11.3*px;
+      const offset=state.year>RIFT_YEAR&&zoom>=12&&id==="M-SPORE"?2.2:below?1.12:-.48;
+      const tx=x+(left?-1:1)*6.1*px, ty=y+offset*size;
+      const width=(m.short.length+.5)*size;
+      return {x:tx,y:ty,align:left?"end":"start",size,box:[left?tx-width:tx,ty-size,width,size*1.25]};
+    }
+    function markerCaptions(active,zoom,px){
+      const out=new Map(), taken=[];
+      if(state.year<=RIFT_YEAR){
+        for(const [id,m] of active){
+          if(zoom>=2.6||(id==="M-PANNONIA"&&mapSvg.clientWidth>=650))out.set(id,markerCaption(m,zoom,px));
+        }
+        return out;
+      }
+      const priority=([id,m])=>id===state.selectedSite?20 : m.eventId&&m.fromYear===state.year?8 : id==="M-PANNONIA"?5 : m.eventId?3:1;
+      const max=zoom<2.6?(mapSvg.clientWidth<650?5:12):30;
+      for(const [id,m] of [...active].sort((a,b)=>priority(b)-priority(a))){
+        if(out.size>=max)break;
+        if(zoom<2.6 && m.eventId && m.fromYear!==state.year && id!==state.selectedSite) {
+          // All sites remain map points; at global scale labels favor selected and changed sites.
+          if(out.size>=(mapSvg.clientWidth<650?2:6))continue;
+        }
+        const caption=markerCaption(m,zoom,px),[x,y,w,h]=caption.box;
+        if(x<state.vb[0]||y<state.vb[1]||x+w>state.vb[0]+state.vb[2]||y+h>state.vb[1]+state.vb[3])continue;
+        if(taken.some(([a,b,c,d])=>a+c+px*2>x&&x+w+px*2>a&&b+d+px>y&&y+h+px>b))continue;
+        taken.push(caption.box);out.set(id,caption);
+      }
+      return out;
+    }
+    function renderSiteDetails(){
+      const root=document.getElementById("siteCase"),body=document.getElementById("siteCaseBody");
+      const id=state.selectedSite, origin=siteOrigin.get(id);
+      root.hidden=!origin;
+      if(!origin){body.replaceChildren();return;}
+      const m=yearMarkers(state.year).get(id);
+      const historic=m&&!m.eventId&&state.year>RIFT_YEAR;
+      const announced=m?historic?"原位置末報，後況未核":m.eventId?
+        (m.fromYear===state.year?"本年 C 節點":"沿用約 "+m.fromYear+" 年的 C 紀事，未另覆核"):"當年原地標":"本年未列此點";
+      document.getElementById("siteCaseSummary").textContent=origin.short+" ｜ "+announced;
+      const close=makeButton("清除選取",()=>{state.selectedSite=null;root.open=false;renderLabels();renderMarkers();renderSiteDetails();syncLink();});
+      close.className="zone-close";
+      const line=document.createElement("p");
+      line.textContent=m?(historic?m.name+"；原位置仍可查，不代表設施仍運作。":m.name):"未另列此年份的地標紀事，不能推定此地已消失。";
+      body.replaceChildren(close,line);
+      if(m?.note){
+        const note=document.createElement("p");note.textContent=m.note;body.append(note);
+      }
+      const actions=document.createElement("div");actions.className="c-source-links";
+      const rid=m?.rid||origin.rid||legacyMarkerRegions[id];
+      if(rid&&regionMap.has(rid))actions.append(makeButton("地區沿革："+regionMap.get(rid).name,()=>selectRegion(rid)));
+      for(const sid of originalSiteEvidence[id]||[]){
+        const source=eventLookup.get(sid);
+        if(source)actions.append(makeButton("原紀事："+source.e.title,()=>jumpToEvent(sid)));
+      }
+      const e=eventLookup.get(m?.eventId);
+      if(e){
+        const windowText=document.createElement("p");
+        windowText.textContent=provenance(e.e)+"。位置只供定位，非當年實測。";
+        body.append(windowText);
+        actions.append(makeButton("查看紀事："+e.e.title,()=>jumpToEvent(m.eventId)));
+      }else if(!m){
+        actions.append(makeButton("前往首個地標年 "+origin.fromYear,()=>{
+          stopPlay();setYear(origin.fromYear);selectSite(id,true);
+        }));
+      }
+      body.append(actions);
+    }
+    function selectSite(id,zoom=false,reveal=false){
+      const m=yearMarkers(state.year).get(id)||siteOrigin.get(id);
+      if(!m)return;
+      stopPlay();state.selectedSite=id;
+      const box=document.getElementById("siteCase");box.open=true;
+      renderLabels();renderMarkers();renderSiteDetails();syncLink();
+      if(zoom){const [x,y]=m.pos;animateViewBox([x-51,y-36,102,72]);}
+      if(reveal)box.scrollIntoView({block:"nearest"});
     }
 
     function renderLabels() {
@@ -1383,10 +1629,10 @@
       // Place site names first so overlaid country labels cannot obscure them on a phone.
       const boxes = [];
       if (state.showMarkers) {
-        for (const m of markers) {
-          if (!visibleMarker(m,zoomScale)) continue;
-          const caption = markerText(m,zoomScale,px);
-          if (caption) boxes.push(caption.box);
+        const active=yearMarkers(state.year,zoomScale), captions=markerCaptions(active,zoomScale,px);
+        for (const [id,m] of active) {
+          const caption=captions.get(id);
+          if(caption)boxes.push(caption.box);
           boxes.push([m.pos[0]-4*px, m.pos[1]-4*px, 8*px]);
         }
       }
@@ -1417,41 +1663,48 @@
       }
     }
 
+    const lateMarkerColors={reduced:"#f2c187",local:"#8ed9d3",seasonal:"#e8d58e",withdrawn:"#f2a1cd",network:"#b4e2a2",unknown:"#a3bac8"};
     function renderMarkers() {
-      markersLayer.innerHTML = "";
-      if (!state.showMarkers) return;
-      const zoomScale = 1400 / state.vb[2];
-      const px = worldPerPixel();
-      const rDot = 3.2 * px;
-      for (const m of markers) {
-        if (!visibleMarker(m,zoomScale)) continue;
-        const [x, y] = m.pos;
-        const isActive = !m.activeYear || state.year >= m.activeYear;
-        const lateColors={reduced:"#f2c187",local:"#8ed9d3",seasonal:"#e8d58e",withdrawn:"#f2a1cd",network:"#b4e2a2",unknown:"#a3bac8"};
-        const color = m.state ? lateColors[m.state]||"#a7daf6" : m.type === "future" ? "#7ff2d3" : m.type === "mineral" ? "#fcd34d" : "#a7daf6";
-        const interactive=m.rid&&regionMap.has(m.rid);
-        const g = el("g", {"data-id":m.id, "pointer-events":interactive?"auto":"none"});
-        const opened=m.scope==="c"&&m.fromYear===state.year;
-        g.appendChild(el("rect", {x:x-rDot,y:y-rDot,width:rDot*2,height:rDot*2,
-          transform:`rotate(45 ${x} ${y})`,fill:m.state==="withdrawn"||m.state==="unknown"?"#172c3d":color,opacity:isActive ? 1 : .65,
-          stroke:opened?"#fff4af":m.state==="withdrawn"||m.state==="unknown"?color:"#0b1723","stroke-width":opened?2.25:1.1,"vector-effect":"non-scaling-stroke"}));
-        if(interactive){
-          g.setAttribute("role","button");g.setAttribute("tabindex","0");g.setAttribute("aria-label",m.name);
-          const open=e=>{e.stopPropagation();if(!suppressClick)selectRegion(m.rid);};
+      const zoomScale=1400/state.vb[2], px=worldPerPixel(), rDot=3.2*px;
+      const active=state.showMarkers?yearMarkers(state.year,zoomScale):new Map();
+      const captions=markerCaptions(active,zoomScale,px);
+      for(const [id,node] of markerNodes){
+        if(!active.has(id)){node.g.remove();markerNodes.delete(id);}
+      }
+      for(const [id,m] of active){
+        let node=markerNodes.get(id);
+        if(!node){
+          const g=el("g",{ "data-id":id }), dot=el("rect"), text=el("text",{class:"map-label"}), title=el("title");
+          g.append(dot,text,title); markersLayer.append(g);
+          node={g,dot,text,title};
+          const open=e=>{e.stopPropagation();if(!suppressClick)selectSite(id,false,true);};
           g.addEventListener("click",open);
           g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open(e);}});
+          markerNodes.set(id,node);
         }
-        const caption = markerText(m,zoomScale,px);
-        if (caption) {
-          const t = el("text", { x:caption.x, y:caption.y, "text-anchor":caption.align,
-            "font-size":caption.size, fill:color, class:"map-label" });
-          t.textContent = m.short;
-          g.appendChild(t);
-        }
-        const title = el("title");
-        title.textContent = m.name;
-        g.appendChild(title);
-        markersLayer.appendChild(g);
+        const {g,dot,text,title}=node;
+        const [x,y]=m.pos, historic=state.year>RIFT_YEAR&&!m.eventId;
+        const stateColor=m.state?(lateMarkerColors[m.state]||"#a7daf6"):m.type==="future"?"#7ff2d3":m.type==="mineral"?"#fcd34d":"#a7daf6";
+        const color=historic?"#b1c7d3":stateColor;
+        const opened=!!m.eventId&&m.fromYear===state.year;
+        const empty=historic||m.state==="withdrawn"||m.state==="unknown";
+        const interactive=!!m.rid||(state.year>RIFT_YEAR&&!!legacyMarkerRegions[id]);
+        g.dataset.version=m.id;
+        if(m.sourceSite)g.dataset.site=m.sourceSite;else delete g.dataset.site;
+        g.dataset.scope=historic?"archive":m.eventId?"c":"record";
+        g.classList.toggle("marker-focus",id===state.selectedSite);
+        g.setAttribute("pointer-events",interactive?"auto":"none");
+        if(interactive){g.setAttribute("role","button");g.setAttribute("tabindex","0");g.setAttribute("aria-label",m.short+(historic?"，原位置末報":m.eventId?"，C 紀事":""));}
+        else{g.removeAttribute("role");g.removeAttribute("tabindex");g.removeAttribute("aria-label");}
+        for(const [k,v] of Object.entries({x:x-rDot,y:y-rDot,width:rDot*2,height:rDot*2,transform:`rotate(45 ${x} ${y})`,
+          fill:empty?"#172c3d":color,opacity:(!m.activeYear||state.year>=m.activeYear)?1:.65,
+          stroke:opened?"#fff4af":empty?color:"#0b1723","stroke-width":opened?2.25:1.1,"vector-effect":"non-scaling-stroke"}))dot.setAttribute(k,v);
+        const caption=captions.get(id);
+        if(caption){
+          for(const [k,v] of Object.entries({x:caption.x,y:caption.y,"text-anchor":caption.align,"font-size":caption.size,fill:color}))text.setAttribute(k,v);
+          text.textContent=m.short;text.removeAttribute("display");
+        }else{text.textContent="";text.setAttribute("display","none");}
+        title.textContent=m.name+(historic?"（原位置末報；後況未核）":"");
       }
     }
 
@@ -1492,9 +1745,11 @@
       document.getElementById("hudEra").textContent = yobj.era;
       document.getElementById("hudTech").textContent = yobj.tech;
       const focusEvent=state.year>RIFT_YEAR&&state.selectedRegion?yobj.events.find(e=>e.focus?.includes(state.selectedRegion)):null;
-      document.getElementById("headlineText").textContent=focusEvent ?
+      const headlineText=focusEvent ?
         "約 "+state.year+" 年｜"+regionMap.get(state.selectedRegion).name+"："+focusEvent.title :
         (state.year>RIFT_YEAR&&state.selectedRegion&&yobj.events.length?"本區未列新轉折；全球："+yobj.headline:yobj.headline);
+      const headlineNode=document.getElementById("headlineText");
+      headlineNode.textContent=headlineText;headlineNode.title=headlineText;
       document.getElementById("yearSlider").value = state.year;
 
       document.getElementById("btnJumpS1").classList.toggle("active", yobj.stage === 1);
@@ -1508,9 +1763,6 @@
       document.getElementById("basinDetail").disabled=state.year<RIFT_YEAR;
       document.getElementById("btnModeBloc").textContent=state.year>RIFT_YEAR?"末報陣營":"陣營";
       document.getElementById("btnModeCountry").textContent=state.year>RIFT_YEAR?"末報／地方":"實控區";
-      document.getElementById("zoneNote").textContent=state.year>RIFT_YEAR?
-        "淡斜線：2440 末報；亮斜紋：盆地設定／C 閱讀窗。窗外未重測，不等淨化。":
-        "斜紋為暴露範圍，不代表治理移轉。";
 
       let activeKey = minYear;
       for (const ky of keyYearNums) {
@@ -1568,6 +1820,7 @@
       renderZones();
       renderLabels();
       renderMarkers();
+      renderSiteDetails();
       renderBriefing(yobj);
       renderLegend(owners);
       if (state.selectedRegion) renderInspector(state.selectedRegion);
@@ -1649,8 +1902,8 @@
           if (ev.mapPoint) {
             const [x,y]=ev.mapPoint,w=102,h=72;
             animateViewBox([x-w/2,y-h/2,w,h]);
-            const landmark=Array.from(markersLayer.children).find(n=>n.dataset.id?.startsWith("M-LATE-"+ev.site.toUpperCase()+"-"));
-            if(landmark){landmark.classList.remove("flash");void landmark.getBBox();landmark.classList.add("flash");}
+            const site=[...yearMarkers(state.year)].find(([,m])=>m.sourceSite===ev.site);
+            if(site)selectSite(site[0]);
           } else {
             panToTheater(ev.theater, focusIds);
             if (focusIds.length) flashRegions(focusIds);
@@ -1765,6 +2018,15 @@
           }).join("")}
         </div>
       `;
+      const cases=hazardZones.filter(z=>z.scope&&(z.scope==="setting"?rid==="HUN":
+        eventLookup.get(z.eventId)?.e.focus?.includes(rid)));
+      if(cases.length){
+        const box=document.createElement("div"); box.className="ledger-box zone-region-sources";
+        const heading=document.createElement("strong");heading.textContent="此區可查的失相／限制案例";box.append(heading);
+        const buttons=document.createElement("div");buttons.className="c-source-links";
+        for(const z of cases)buttons.append(makeButton(z.fromYear+" 起："+z.name,()=>selectZone(z.id,false,true)));
+        box.append(buttons);body.prepend(box);
+      }
       body.querySelectorAll(".hist-btn").forEach(btn => {
         btn.addEventListener("click", () => { stopPlay(); setYear(Number(btn.dataset.yr)); });
       });
@@ -1830,9 +2092,19 @@
       const matches = regions.filter(r => r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
       const byOwner = regions.filter(r => polities[yearlyStates[state.year][r.id]].short.toLowerCase().includes(q) && !matches.includes(r));
       matches.push(...byOwner);
-      searchResults.innerHTML = matches.length
+      const siteMatches=state.year>=RIFT_YEAR?[...siteOrigin].filter(([id,m])=>m.short.toLowerCase().includes(q)||id.toLowerCase().includes(q)):[];
+      searchResults.innerHTML = matches.length||siteMatches.length
         ? matches.map(r => `<button data-rid="${r.id}"><span>${r.name}</span><span class="mono-muted">${r.id}</span></button>`).join("")
-        : `<div style="padding:8px 10px;color:var(--muted);">找不到符合區塊</div>`;
+        : `<div style="padding:8px 10px;color:var(--muted);">找不到符合區塊或地標</div>`;
+      const local=yearMarkers(state.year);
+      for(const [id,m] of siteMatches){
+        const b=makeButton(m.short+(local.has(id)?"｜地標":"｜這年未列"),()=>{
+          searchResults.classList.add("hidden");
+          searchInput.value=m.short;
+          selectSite(id,true,true);
+        });
+        searchResults.append(b);
+      }
       searchResults.classList.remove("hidden");
       searchResults.querySelectorAll("button[data-rid]").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -1854,14 +2126,31 @@
     }
     document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
 
-    let replaceTimer;
+    let replaceTimer, linkReady=false;
     function syncLink() {
       clearTimeout(replaceTimer);
       replaceTimer=setTimeout(()=>{
-        const url=new URL(location.href);url.searchParams.set("year",state.year);url.searchParams.delete("era");
-        if(state.selectedRegion)url.searchParams.set("region",state.selectedRegion);else url.searchParams.delete("region");
+        const url=new URL(location.href), query=url.searchParams;
+        query.set("year",state.year);query.delete("era");
+        if(state.selectedRegion)query.set("region",state.selectedRegion);else query.delete("region");
+        const preset=CAMERAS.find(c=>c.vb.every((n,i)=>Math.abs(n-state.vb[i])<.002));
+        if(preset){
+          if(preset.id==="world")query.delete("view");else query.set("view",preset.id);
+          query.delete("vb");
+        }else{
+          query.delete("view");query.set("vb",state.vb.map(n=>Number(n.toFixed(3))).join(","));
+        }
+        if(state.selectedZone)query.set("zone",state.selectedZone);else query.delete("zone");
+        if(state.showOldHazards)query.set("archive","2440");else query.delete("archive");
+        if(state.selectedSite)query.set("site",state.selectedSite);else query.delete("site");
+        if(state.basin){
+          query.set("detail","basin");query.set("basinYear",state.basin.year);
+          if(state.basin.place)query.set("place",state.basin.place);else query.delete("place");
+        }else{
+          query.delete("detail");query.delete("basinYear");query.delete("place");
+        }
         if(url.href!==location.href)history.replaceState(null,"",url);
-      },180);
+      },120);
     }
     function setYear(yr) {
       state.year = Math.max(minYear, Math.min(maxYear, Math.round(yr)));
@@ -1914,9 +2203,20 @@
     document.getElementById("btnJumpS6").addEventListener("click", () => { stopPlay(); setYear(2410); });
     document.getElementById("btnJumpRift").addEventListener("click",()=>{stopPlay();setYear(RIFT_YEAR);});
     document.getElementById("btnJumpPresent").addEventListener("click",()=>{stopPlay();setYear(maxYear);});
-    const openLocal=async region=>{
-      stopPlay();if(state.year<RIFT_YEAR)return;
-      try{await window.openEphyraBasin(state.year,region||"");}catch(e){console.error(e);}
+    const openLocal=async (region,year=state.year)=>{
+      stopPlay();if(state.year<RIFT_YEAR||state.openingBasin||document.getElementById("basinDialog")?.open)return;
+      state.openingBasin=true;
+      try{
+        await window.openEphyraBasin(year,region||"",{
+          hazardNotes:zoneById.get("HZ-LATE-BASIN-RING-2441")?.notes||[],
+          change:current=>{state.basin=current;syncLink();},
+          close:()=>{state.basin=null;syncLink();}
+        });
+      }catch{
+        const hint=document.getElementById("basinDetail");
+        hint.title="細圖暫時無法載入，稍後可重新開啟。";
+        document.getElementById("headlineText").textContent="盆地細圖暫時無法載入；世界圖仍可使用。";
+      }finally{state.openingBasin=false;}
     };
     document.getElementById("basinDetail").addEventListener("click",()=>openLocal(""));
     document.getElementById("yearSlider").addEventListener("input", (e) => { stopPlay(); setYear(Number(e.target.value)); });
@@ -1927,12 +2227,17 @@
     document.getElementById("chkLabels").addEventListener("change", (e) => { state.showLabels = e.target.checked; renderLabels(); });
     document.getElementById("chkMarkers").addEventListener("change", (e) => { state.showMarkers = e.target.checked; renderLabels(); renderMarkers(); });
     document.getElementById("chkHazard").addEventListener("change", (e) => { state.showHazard = e.target.checked; renderYear(); });
-    document.getElementById("chkOldHazards").addEventListener("change",e=>{state.showOldHazards=e.target.checked;renderZones();});
+    document.getElementById("chkOldHazards").addEventListener("change",e=>{state.showOldHazards=e.target.checked;renderZones();syncLink();});
     document.getElementById("chkSubBorders").addEventListener("change", (e) => { state.showSubBorders = e.target.checked; renderYear(); });
 
     window.addEventListener("keydown", (e) => {
-      if (["INPUT","SELECT"].includes(document.activeElement.tagName)) return;
-      if (e.code === "Space") { e.preventDefault(); state.playing ? stopPlay() : startPlay(); }
+      if (e.defaultPrevented||document.getElementById("basinDialog")?.open||state.openingBasin) return;
+      const target=document.activeElement;
+      if (["INPUT","SELECT","TEXTAREA"].includes(target.tagName)||target.isContentEditable) return;
+      if (e.code === "Space") {
+        if(target.closest("button,summary,[role=button],a[href]"))return;
+        e.preventDefault();state.playing?stopPlay():startPlay();
+      }
       else if (e.code === "ArrowRight") { stopPlay(); const n = state.playStep === "key" ? nextKeyYear(state.year) : state.year + 1; if (n !== null) setYear(n); }
       else if (e.code === "ArrowLeft") { stopPlay(); const p = state.playStep === "key" ? prevKeyYear(state.year) : state.year - 1; if (p !== null) setYear(p); }
     });
@@ -1940,11 +2245,14 @@
     window.addEventListener("resize", applyViewBox);
     applyViewBox();
     renderYear();
+    if(state.selectedZone)zoneCase.open=true;
+    if(state.selectedSite)document.getElementById("siteCase").open=true;
     if(state.selectedRegion)switchTab("inspect");
-    if(openBasinOnLoad) {
-      if(document.readyState==="complete")openLocal(queryRegion);
-      else window.addEventListener("load",()=>openLocal(queryRegion),{once:true});
-    } else if(params.get("era")==="post")syncLink();
+    linkReady=true;
+    if(openBasinOnLoad){
+      if(window.openEphyraBasin||document.readyState==="complete")openLocal(initBasinPlace,initBasinYear);
+      else window.addEventListener("DOMContentLoaded",()=>openLocal(initBasinPlace,initBasinYear),{once:true});
+    }else if(params.has("era")||requestedView==="basin")syncLink();
   }
 
   boot();
